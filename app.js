@@ -1,10 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { CATEGORIES, FLOWS, ISLANDS } from './data.js';
+import { ISLANDS } from './data.js';
 import { createEnvironment } from './environment.js';
 import { axialToWorld, createWorld } from './world.js';
 import { createChibiWalker } from './characters.js';
+import { createAudioEngine } from './audio.js';
+
+const audio = createAudioEngine();
+window.__monopolyAudio = audio;
+
+function unlockAudioOnce() {
+  audio.unlock();
+  document.body.dataset.audioState = audio.getContextState();
+}
+window.addEventListener('pointerdown', unlockAudioOnce, { once: true, capture: true });
+window.addEventListener('keydown', unlockAudioOnce, { once: true, capture: true });
 
 const stageEl = document.getElementById('stage');
 const canvasEl = document.getElementById('webgl-canvas');
@@ -34,10 +45,10 @@ labelsEl.appendChild(labelRenderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.2, 320);
 
-const OVERVIEW_TARGET = new THREE.Vector3(1.2, 0.6, 0.2);
+const OVERVIEW_TARGET = new THREE.Vector3(1.5, 0.7, 0.3);
 const OVERVIEW_DIR = new THREE.Vector3(0.18, 0.62, 0.76).normalize();
 function getOverviewPos() {
-  const dist = Math.min(48, Math.max(24, 30.0 / Math.max(0.55, camera.aspect)));
+  const dist = Math.min(54, Math.max(28, 34.5 / Math.max(0.55, camera.aspect)));
   return OVERVIEW_TARGET.clone().addScaledVector(OVERVIEW_DIR, dist);
 }
 
@@ -61,7 +72,7 @@ function resize() {
 window.addEventListener('resize', resize);
 new ResizeObserver(resize).observe(stageEl);
 resize();
-camera.position.copy(getOverviewPos());
+camera.position.copy(getOverviewPos()).add(new THREE.Vector3(0, 8, 10));
 
 // CSS2D 島嶼名牌：置於島嶼下方前緣，不遮擋 3D 地標
 const labelObjects = new Map();
@@ -81,7 +92,7 @@ ISLANDS.forEach((isl) => {
 
   const labelObj = new CSS2DObject(btn);
   const pos = axialToWorld(isl.q, isl.r, isl.elevation - 0.15);
-  pos.z += 1.55;
+  pos.z += 1.55 * (isl.islandScale || 1.0);
   labelObj.position.copy(pos);
   scene.add(labelObj);
   labelObjects.set(isl.id, { btn, obj: labelObj });
@@ -116,6 +127,32 @@ const world = createWorld(scene, env, renderer, {
   }
 });
 
+const worldClockIconEl = document.getElementById('world-clock-icon');
+const worldClockTimeEl = document.getElementById('world-clock-time');
+const worldClockPhaseEl = document.getElementById('world-clock-phase');
+
+let worldHour = 8;
+
+function applyWorldHour(hour, { playSound = false } = {}) {
+  worldHour = ((hour % 24) + 24) % 24;
+  env.setWorldHour(worldHour);
+  const phase = env.getTimePhase(worldHour);
+  const timeStr = `${String(worldHour).padStart(2, '0')}:00`;
+  worldClockIconEl.textContent = phase.icon;
+  worldClockTimeEl.textContent = timeStr;
+  worldClockPhaseEl.textContent = phase.label;
+  document.body.dataset.worldHour = String(worldHour);
+  audio.setTimeOfDay(phase.key);
+  if (playSound) audio.playTimeShift(phase.key);
+  return `${phase.icon} ${timeStr}（${phase.label}）`;
+}
+
+function advanceWorldHour() {
+  return applyWorldHour(worldHour + 1, { playSound: true });
+}
+
+window.__advanceWorldHour = advanceWorldHour;
+applyWorldHour(8);
 // 相機飛行動畫與玩家跟隨 (使用者隨時可拖曳/縮放覆蓋)
 let camGoalPos = null;
 let camGoalTarget = null;
@@ -162,75 +199,127 @@ function showToast(msg) {
 // =========================================================
 const CHARACTER_ROSTER = [
   {
-    id: 'red_tycoon',
-    name: '紅帽小富翁',
-    role: '熱血衝刺型・戴著招牌紅色鴨舌帽',
-    style: 'cap',
-    emoji: '🧢',
-    colorHex: '#ff2e4c',
-    shirtColor: 0xfacc15,
-    pantsColor: 0x1d4ed8,
-    hatColor: 0xff2e4c
+    id: 'richie',
+    name: '財多多',
+    enName: 'Richie',
+    role: '紅髮黃帽T小富翁・活力衝刺型',
+    style: 'richie',
+    emoji: '🔴',
+    colorHex: '#ef4444',
+    bgTint: '#fef9c3',
+    portrait2d: './assets/richie_2d.png',
+    shirtColor: 0xfcd034,
+    pantsColor: 0x3b63b8,
+    hatColor: 0xe63b52
   },
   {
-    id: 'blue_explorer',
-    name: '藍衣探險家',
-    role: '冷靜投資型・棕髮搭配探險護目鏡',
-    style: 'explorer',
-    emoji: '🧭',
-    colorHex: '#00d4ff',
-    shirtColor: 0x00d4ff,
-    pantsColor: 0x1e293b,
-    hatColor: 0x92400e
+    id: 'rocky',
+    name: '洛奇',
+    enName: 'Rocky',
+    role: '藍衣背包探險家・冷靜投資型',
+    style: 'rocky',
+    emoji: '🔵',
+    colorHex: '#0ea5e9',
+    bgTint: '#e0f2fe',
+    portrait2d: './assets/rocky_2d.png',
+    shirtColor: 0x2ab3f3,
+    pantsColor: 0x4d4f56,
+    hatColor: 0xb5651d
   },
   {
-    id: 'purple_wizard',
-    name: '紫星魔法師',
-    role: '幸運抽卡型・戴著高尖巫師魔法帽',
-    style: 'wizard',
-    emoji: '🪄',
-    colorHex: '#a855f7',
-    shirtColor: 0xa855f7,
-    pantsColor: 0x312e81,
-    hatColor: 0x7e22ce
+    id: 'zimilu',
+    name: '紫米露',
+    enName: 'Zimilu',
+    role: '紫帽斗篷魔法師・幸運抽卡型',
+    style: 'zimilu',
+    emoji: '🟣',
+    colorHex: '#9333ea',
+    bgTint: '#f3e8ff',
+    portrait2d: './assets/zimilu_2d.png',
+    shirtColor: 0x7d4ca8,
+    pantsColor: 0x4e4c59,
+    hatColor: 0x7b4ca8
   },
   {
-    id: 'green_magnate',
-    name: '綠野大亨',
-    role: '穩健收租型・紳士高禮帽與小鬍子',
-    style: 'magnate',
-    emoji: '🍀',
-    colorHex: '#10b981',
-    shirtColor: 0x10b981,
-    pantsColor: 0x78350f,
-    hatColor: 0xfb923c
+    id: 'afu',
+    name: '阿福',
+    enName: 'A-Fu',
+    role: '綠衣圓滾滾大亨・穩健收租型',
+    style: 'afu',
+    emoji: '🟢',
+    colorHex: '#16a34a',
+    bgTint: '#dcfce7',
+    portrait2d: './assets/afu_2d.png',
+    shirtColor: 0x47a45b,
+    pantsColor: 0x7c5838,
+    hatColor: 0x8c6244
   }
 ];
 
 let selectedCharIdx = 0;
-let selectedGameMode = 'timed30'; // 'timed30' | 'bankrupt'
-let remainingSeconds = 30 * 60;
+let selectedGameMode = 'quick20'; // 'quick20' | 'endurance'
+let remainingSeconds = 20 * 60;
 let timerInterval = null;
 
+const titleScreenEl = document.getElementById('title-screen');
+const titleFlashEl = document.getElementById('title-transition-flash');
 const introOverlayEl = document.getElementById('intro-overlay');
 const charOverlayEl = document.getElementById('char-select-overlay');
 const charGridEl = document.getElementById('char-grid');
 const startGameBtn = document.getElementById('btn-start-game');
 const gameTimerPillEl = document.getElementById('game-timer-pill');
 
+let titleDismissed = false;
+function enterFromTitleScreen() {
+  if (titleDismissed || !titleScreenEl) return;
+  titleDismissed = true;
+  audio.unlock();
+  document.body.dataset.audioState = audio.getContextState();
+  audio.playGameStart();
+
+  titleScreenEl.classList.add('leaving');
+  if (titleFlashEl) titleFlashEl.classList.add('active');
+  flyTo(getOverviewPos(), OVERVIEW_TARGET);
+
+  setTimeout(() => {
+    introOverlayEl.classList.remove('hidden');
+  }, 280);
+
+  setTimeout(() => {
+    titleScreenEl.style.display = 'none';
+    if (titleFlashEl) titleFlashEl.classList.remove('active');
+  }, 700);
+}
+
+if (titleScreenEl) {
+  titleScreenEl.addEventListener('click', enterFromTitleScreen);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (!titleDismissed && (e.code === 'Space' || e.key === ' ' || e.key === 'Enter')) {
+    e.preventDefault();
+    enterFromTitleScreen();
+  }
+});
+
 document.querySelectorAll('.mode-card').forEach((card) => {
   card.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
     selectedGameMode = card.dataset.mode;
     document.querySelectorAll('.mode-card').forEach((c) => c.classList.toggle('selected', c === card));
   });
 });
 
 document.getElementById('btn-go-char-select').addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
   introOverlayEl.classList.add('hidden');
   charOverlayEl.classList.remove('hidden');
 });
 
 document.getElementById('btn-back-intro').addEventListener('click', () => {
+  audio.playUiClick();
   charOverlayEl.classList.add('hidden');
   introOverlayEl.classList.remove('hidden');
 });
@@ -238,21 +327,26 @@ document.getElementById('btn-back-intro').addEventListener('click', () => {
 // 使用離屏 WebGL 渲染器為每位 3D 角色拍攝專屬大頭照預覽
 function generateCharacterPreviews() {
   const previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  previewRenderer.setSize(160, 160);
+  previewRenderer.setSize(220, 220);
   previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+  previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+  previewRenderer.toneMappingExposure = 1.16;
 
   const previewScene = new THREE.Scene();
   const previewCam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
-  previewCam.position.set(0.75, 0.88, 1.55);
-  previewCam.lookAt(0, 0.48, 0);
+  previewCam.position.set(0.36, 0.58, 2.05);
+  previewCam.lookAt(0, 0.50, 0);
 
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.7);
-  dirLight.position.set(2, 3, 2);
-  previewScene.add(dirLight, new THREE.AmbientLight(0xffffff, 0.65));
+  const dirLight = new THREE.DirectionalLight(0xfff7e6, 2.1);
+  dirLight.position.set(2.2, 3.2, 2.4);
+  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.9);
+  rimLight.position.set(-2.0, 2.0, -1.8);
+  const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x38bdf8, 0.9);
+  previewScene.add(dirLight, rimLight, hemiLight);
 
   const urls = CHARACTER_ROSTER.map((c) => {
     const walker = createChibiWalker(c);
-    walker.mesh.rotation.y = 0.25;
+    walker.mesh.rotation.y = 0.22;
     previewScene.add(walker.mesh);
     previewRenderer.render(previewScene, previewCam);
     const dataUrl = previewRenderer.domElement.toDataURL('image/png');
@@ -270,11 +364,21 @@ function renderCharSelect() {
   charGridEl.innerHTML = CHARACTER_ROSTER.map(
     (c, idx) => `
     <button type="button" class="char-card ${idx === selectedCharIdx ? 'selected' : ''}" data-cidx="${idx}">
-      <div class="char-avatar" style="background:${c.colorHex}22">
-        <img class="char-preview-img" src="${charPreviewUrls[idx]}" alt="${c.name}" />
+      <div class="char-visuals">
+        <div class="char-avatar" style="background:${c.bgTint}">
+          <span class="char-view-tag">2D</span>
+          <img class="char-preview-img" src="${c.portrait2d}" alt="${c.name} 2D" />
+        </div>
+        <div class="char-avatar" style="background:${c.colorHex}22">
+          <span class="char-view-tag tag-3d">3D</span>
+          <img class="char-preview-img" src="${charPreviewUrls[idx]}" alt="${c.name} 3D" />
+        </div>
       </div>
       <div>
-        <div class="char-name">${c.name}</div>
+        <div class="char-name-row">
+          <span class="char-name">${c.emoji} ${c.name}</span>
+          <span class="char-en-name">${c.enName}</span>
+        </div>
         <div class="char-role">${c.role}</div>
       </div>
     </button>
@@ -283,6 +387,8 @@ function renderCharSelect() {
 
   charGridEl.querySelectorAll('.char-card').forEach((card) => {
     card.addEventListener('click', () => {
+      audio.unlock();
+      audio.playUiClick();
       selectedCharIdx = Number(card.dataset.cidx);
       renderCharSelect();
     });
@@ -301,7 +407,6 @@ const p2PillEl = document.getElementById('p2-pill');
 const rollDiceBtn = document.getElementById('btn-roll-dice');
 const jumpCurrentBtn = document.getElementById('btn-jump-current');
 const jumpDownBtn = document.getElementById('btn-jump-down');
-const jumpRoofBtn = document.getElementById('btn-jump-roof');
 const gameStatusEl = document.getElementById('game-status');
 
 const gameModalEl = document.getElementById('game-modal');
@@ -344,8 +449,9 @@ function initPlayersWithSelection() {
 
     const obj = new CSS2DObject(wrapper);
     obj.position.set(0, 1.35, 0);
+    obj.visible = false;
     tokenMesh.add(obj);
-    return { wrapper, textEl: span };
+    return { wrapper, textEl: span, obj };
   }
 
   const t1 = createChibiWalker({
@@ -450,11 +556,13 @@ const settlementReasonEl = document.getElementById('settlement-reason');
 const settlementGridEl = document.getElementById('settlement-grid');
 
 document.getElementById('btn-settle-reselect').addEventListener('click', () => {
+  audio.playUiClick();
   settlementOverlayEl.classList.add('hidden');
   introOverlayEl.classList.remove('hidden');
 });
 
 document.getElementById('btn-settle-replay').addEventListener('click', () => {
+  audio.playUiClick();
   settlementOverlayEl.classList.add('hidden');
   startNewGame();
 });
@@ -508,6 +616,7 @@ function finishGameWithResult(reasonText) {
   }
 
   updateGameHUD(titleText);
+  audio.playGameOver(winnerId === 0 ? 'win' : winnerId === 1 ? 'lose' : 'draw');
   settlementTitleEl.textContent = titleText;
   settlementReasonEl.textContent = reasonText;
 
@@ -552,14 +661,14 @@ function startNewGame() {
   currentTurn = 0;
   ownership.clear();
   ISLANDS.forEach((isl) => world.setIslandOwner(isl.id, null));
+  applyWorldHour(8);
   initPlayersWithSelection();
-  renderSidebar();
   updateGameHUD('輪到你擲骰子！');
   focusOnPlayer(players[0]);
 
   clearInterval(timerInterval);
-  if (selectedGameMode === 'timed30') {
-    remainingSeconds = 30 * 60;
+  if (selectedGameMode === 'quick20') {
+    remainingSeconds = 20 * 60;
     gameTimerPillEl.style.display = 'inline-block';
     gameTimerPillEl.textContent = `⏱️ ${formatMMSS(remainingSeconds)}`;
     timerInterval = setInterval(() => {
@@ -567,7 +676,7 @@ function startNewGame() {
       remainingSeconds = Math.max(0, remainingSeconds - 1);
       gameTimerPillEl.textContent = `⏱️ ${formatMMSS(remainingSeconds)}`;
       if (remainingSeconds <= 0) {
-        finishGameWithResult('⏱️ 30 分鐘時間到！');
+        finishGameWithResult('⏱️ 快速賽 20 分鐘時間到！');
       }
     }, 1000);
   } else {
@@ -576,13 +685,15 @@ function startNewGame() {
 }
 
 startGameBtn.addEventListener('click', () => {
+  audio.unlock();
+  audio.playGameStart();
   charOverlayEl.classList.add('hidden');
   startNewGame();
 });
 
 function endTurn() {
   if (players[0].money < 0 || players[1].money < 0) {
-    finishGameWithResult('💸 有玩家破產啦！');
+    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家破產啦！' : '💸 有玩家破產啦！');
     return;
   }
 
@@ -607,19 +718,36 @@ function endTurn() {
 
 let activeHop = null;
 
+const moveStepBannerEl = document.getElementById('move-step-banner');
+const moveStepAvatarEl = document.getElementById('move-step-avatar');
+const moveStepNameEl = document.getElementById('move-step-name');
+const moveStepTextEl = document.getElementById('move-step-text');
+
 function setMovingBubble(player, visible, text = '') {
-  if (!player || !player.bubble) return;
-  player.bubble.wrapper.style.display = visible ? 'block' : 'none';
-  if (text) player.bubble.textEl.textContent = text;
+  if (player && player.bubble) {
+    player.bubble.obj.visible = visible;
+    player.bubble.wrapper.style.display = visible ? 'block' : 'none';
+    if (text) player.bubble.textEl.textContent = text;
+  }
+  if (visible && player) {
+    moveStepAvatarEl.src = player.charPreviewUrl || '';
+    moveStepNameEl.textContent = player.name;
+    moveStepBannerEl.style.borderColor = player.color || '#111111';
+    moveStepTextEl.textContent = text;
+    moveStepBannerEl.classList.remove('hidden');
+  } else {
+    moveStepBannerEl.classList.add('hidden');
+  }
 }
 
-function animateSteps(player, steps, onFinish) {
+function animateSteps(player, steps, onFinish, stepCounter = 0) {
   if (steps <= 0) {
     setMovingBubble(player, false);
     onFinish();
     return;
   }
-  setMovingBubble(player, true, `衝啊！剩 ${steps} 步 💨`);
+  setMovingBubble(player, true, `剩 ${steps} 步 💨`);
+  audio.playHop(stepCounter);
 
   const fromIdx = player.tileIdx;
   const toIdx = (fromIdx + 1) % ISLANDS.length;
@@ -658,11 +786,13 @@ function animateSteps(player, steps, onFinish) {
       world.spawnShockwave(pB, new THREE.Color(player.color).getHex());
       if (toIdx === 0) {
         player.money += 2000;
-        updateGameHUD(`${player.name} 通過起點 +$2,000！`);
-        showToast(`🎉 ${player.name} 通過起點！領取 +$2,000！`);
+        const newTimeLabel = advanceWorldHour();
+        audio.playPassGo();
+        updateGameHUD(`${player.name} 通過起點 +$2,000！世界時間 ${newTimeLabel}`);
+        showToast(`🎉 ${player.name} 踩到起點！+$2,000｜⏰ ${newTimeLabel}`);
         world.spawnBurst(pB.clone().add(new THREE.Vector3(0, 1.0, 0)), [0xffe600, 0xfacc15, 0xffffff], 24);
       }
-      animateSteps(player, steps - 1, onFinish);
+      animateSteps(player, steps - 1, onFinish, stepCounter + 1);
     }
   };
 }
@@ -678,7 +808,7 @@ function jumpPlayerToRoof(islandId) {
   const pA = player.token.mesh.position.clone();
   const pB = spot.roofWorld.clone();
 
-  setMovingBubble(player, true, `BOING! 跳上${isl.name}屋頂！🦘`);
+  audio.playJumpRoof();
   isAnimatingMove = true;
   rollDiceBtn.disabled = true;
 
@@ -700,12 +830,12 @@ function jumpPlayerToRoof(islandId) {
       isAnimatingMove = false;
       player.isOnRoof = true;
       player.onRoofIslandId = isl.id;
+      audio.playRoofLand();
       updateGameHUD(`🦘 你跳上了「${isl.name}」屋頂！`);
       world.bounceIsland(isl.id);
       world.spawnBurst(pB, [0xffe600, 0xff2e4c, 0x00d4ff], 22);
       world.spawnShockwave(pB, 0xffe600);
       showToast(`🦘 BOING! 你跳上了「${isl.name}」建築物！`);
-      setTimeout(() => setMovingBubble(player, false), 1400);
     }
   };
 }
@@ -719,7 +849,7 @@ function jumpPlayerToPlaza() {
   const pA = player.token.mesh.position.clone();
   const pB = axialToWorld(currIsl.q, currIsl.r, currIsl.elevation + 0.2).add(player.offset);
 
-  setMovingBubble(player, true, `WHOOSH! 跳回地面空地！⬇️`);
+  audio.playJumpDown();
   isAnimatingMove = true;
   rollDiceBtn.disabled = true;
 
@@ -745,7 +875,6 @@ function jumpPlayerToPlaza() {
       world.bounceIsland(currIsl.id);
       world.spawnShockwave(pB, 0x00d4ff);
       showToast(`⬇️ 順利跳回「${currIsl.name}」地面空地！`);
-      setTimeout(() => setMovingBubble(player, false), 1200);
     }
   };
 }
@@ -755,6 +884,7 @@ function handleLanding(player) {
   focusOnPlayer(player);
 
   if (isl.id === 'volcano_spa') {
+    audio.playVolcanoBoom();
     world.bounceIsland('volcano_spa');
     const spot = world.landmarkSpots.get('volcano_spa');
     if (spot) {
@@ -766,11 +896,12 @@ function handleLanding(player) {
     setTimeout(() => {
       player.tileIdx = 0;
       player.money += 2000;
+      const newTimeLabel = advanceWorldHour();
       const startIsl = ISLANDS[0];
       player.token.mesh.position.copy(axialToWorld(startIsl.q, startIsl.r, startIsl.elevation + 0.2)).add(player.offset);
       world.bounceIsland(startIsl.id);
       world.spawnBurst(player.token.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0)), [0xffe600, 0xff7b00, 0xffffff], 24);
-      updateGameHUD(`${player.name} 回到起點領取 +$2,000！`);
+      updateGameHUD(`${player.name} 回到起點 +$2,000！世界時間 ${newTimeLabel}`);
       focusOnPlayer(player);
       setTimeout(endTurn, 850);
     }, 800);
@@ -778,6 +909,7 @@ function handleLanding(player) {
   }
 
   if (isl.id === 'jail_fort') {
+    audio.playJailBonk();
     player.skipTurn = true;
     updateGameHUD(`${player.name} 暫停一回合 ☕`);
     showToast(`🚔 BONK! ${player.name} 在積木要塞休息一回合！`);
@@ -809,6 +941,7 @@ function handleLanding(player) {
     ];
     const card = cards[Math.floor(Math.random() * cards.length)];
     player.money += card.delta;
+    audio.playChanceCard(card.delta >= 0);
     updateGameHUD(`${player.name}：${card.title}`);
 
     if (player.isAI) {
@@ -834,7 +967,7 @@ function handleLanding(player) {
           player.money -= isl.cost;
           ownership.set(isl.id, player.id);
           world.setIslandOwner(isl.id, player.color);
-          renderSidebar();
+          audio.playBuyProperty();
           updateGameHUD(`電腦買下 ${isl.name}！`);
         } else {
           updateGameHUD(`電腦略過購買 ${isl.name}`);
@@ -853,14 +986,14 @@ function handleLanding(player) {
                 player.money -= isl.cost;
                 ownership.set(isl.id, player.id);
                 world.setIslandOwner(isl.id, player.color);
+                audio.playBuyProperty();
                 const spot = world.landmarkSpots.get(isl.id);
                 if (spot) world.spawnBurst(spot.roofWorld, [0xff2e4c, 0xffe600, 0x00d4ff], 22);
-                renderSidebar();
                 updateGameHUD(`成功買下 ${isl.name}！`);
                 endTurn();
               }
             },
-            { label: '先不要', primary: false, onClick: endTurn }
+            { label: '先不要', primary: false, onClick: () => { audio.playUiClick(); endTurn(); } }
           ]
         });
       } else {
@@ -877,6 +1010,8 @@ function handleLanding(player) {
       showToast(`💸 ${player.shortName} 付給 ${owner.shortName} $${toll.toLocaleString()} 過路費！`);
 
       const isPlayerPaying = player.id === 0;
+      if (isPlayerPaying) audio.playPayRent();
+      else audio.playReceiveRent();
       showModal({
         badge: isPlayerPaying ? '💸 支付過路費通知' : '💰 收取過路費通知',
         title: isPlayerPaying
@@ -918,12 +1053,14 @@ function playDiceAnimation(player, dice, onDone) {
   diceCubeEl.style.transform = '';
   diceCubeEl.classList.add('rolling');
   diceOverlayEl.classList.remove('hidden');
+  audio.playDiceRoll(800);
 
   // 旋轉 800ms 後停在擲出的點數
   setTimeout(() => {
     diceCubeEl.classList.remove('rolling');
     diceCubeEl.style.transform = DICE_FACE_ROTATIONS[dice];
     diceResultBadgeEl.textContent = `💥 ${player.shortName} 骰出 ${dice} 點！`;
+    audio.playDiceResult(dice);
 
     // 停頓 550ms 讓玩家看清楚點數後再開始走
     setTimeout(() => {
@@ -954,24 +1091,15 @@ rollDiceBtn.addEventListener('click', () => {
 });
 
 // =========================================================
-// 左側詳情抽屜 & 右側可收合總覽欄
+// 島嶼點擊聚焦 & 屋頂跳躍互動 (無總覽/詳情面板)
 // =========================================================
-const detailCardEl = document.getElementById('detail-card');
-const detailEyebrowEl = document.getElementById('detail-eyebrow');
-const detailTitleEl = document.getElementById('detail-title');
-const detailSubtitleEl = document.getElementById('detail-subtitle');
-const detailSummaryEl = document.getElementById('detail-summary');
-const detailTransitEl = document.getElementById('detail-transit');
-const detailItemsEl = document.getElementById('detail-items');
-const detailChipsEl = document.getElementById('detail-chips');
-
 let selectedIslandId = null;
-let activeCategory = '全部';
-let searchQuery = '';
 
 function selectIsland(islandId) {
   const isl = world.islandById.get(islandId);
   if (!isl) return;
+  audio.unlock();
+  audio.playIslandClick(isl.elevation);
   selectedIslandId = islandId;
   world.bounceIsland(islandId);
   const spot = world.landmarkSpots.get(islandId);
@@ -981,62 +1109,16 @@ function selectIsland(islandId) {
     lbl.btn.classList.toggle('active', id === islandId);
   }
 
-  detailEyebrowEl.textContent = `TILE ${isl.num}・${isl.price}`;
-  detailTitleEl.textContent = isl.name;
-  detailSubtitleEl.textContent = `${isl.district}｜${isl.subtitle}`;
-  detailSummaryEl.textContent = isl.summary;
-  detailTransitEl.textContent = `🌉 ${isl.transit}`;
-
-  detailItemsEl.innerHTML = isl.items
-    .map(
-      (item) => `
-      <li>
-        <div class="item-top">
-          <span class="item-title">${item.title}</span>
-          <span class="item-tag">${item.tag}</span>
-        </div>
-        <div class="item-desc">${item.desc}</div>
-      </li>
-    `
-    )
-    .join('');
-
-  const relatedFlows = FLOWS.filter((f) => f.from === islandId || f.to === islandId);
-  detailChipsEl.innerHTML =
-    relatedFlows.length > 0
-      ? relatedFlows.map((f) => `<span class="flow-chip">${f.title}</span>`).join('')
-      : `<span class="item-desc">可經由相鄰木橋前往其他島嶼</span>`;
-
-  detailCardEl.classList.remove('hidden');
-  detailCardEl.removeAttribute('inert');
-
   const center = axialToWorld(isl.q, isl.r, isl.elevation + 0.8);
   flyTo(center.clone().add(new THREE.Vector3(4.5, 5.2, 6.8)), center);
-
-  renderSidebar();
 }
 
-function closeDetail() {
+function clearSelectedIsland() {
   selectedIslandId = null;
-  detailCardEl.classList.add('hidden');
-  detailCardEl.setAttribute('inert', '');
   for (const lbl of labelObjects.values()) {
     lbl.btn.classList.remove('active');
   }
-  renderSidebar();
 }
-
-document.getElementById('btn-close-detail').addEventListener('click', closeDetail);
-
-document.getElementById('btn-jump-roof').addEventListener('click', () => {
-  if (!selectedIslandId || !players[0]) return;
-  jumpPlayerToRoof(selectedIslandId);
-});
-
-document.getElementById('btn-jump-roof-down').addEventListener('click', () => {
-  if (!players[0]) return;
-  jumpPlayerToPlaza();
-});
 
 document.getElementById('btn-jump-current').addEventListener('click', () => {
   if (!players[0]) return;
@@ -1076,94 +1158,56 @@ canvasEl.addEventListener('pointerup', (e) => {
   }
 });
 
-// 右側欄渲染
-const catPillsEl = document.getElementById('cat-pills');
-const sidebarListEl = document.getElementById('sidebar-list');
-const searchInputEl = document.getElementById('search-input');
+// 音樂 / 音效 / 音量控制
+const toggleBgmBtn = document.getElementById('btn-toggle-bgm');
+const toggleSfxBtn = document.getElementById('btn-toggle-sfx');
+const bgmToggleText = document.getElementById('bgm-toggle-text');
+const sfxToggleText = document.getElementById('sfx-toggle-text');
+const audioVolumeInput = document.getElementById('audio-volume');
 
-function renderCategoryPills() {
-  catPillsEl.innerHTML = CATEGORIES.map(
-    (c) => `<button type="button" class="cat-pill ${c === activeCategory ? 'active' : ''}" data-cat="${c}">${c}</button>`
-  ).join('');
+function syncAudioUI() {
+  const bgmOn = audio.isBgmEnabled();
+  const sfxOn = audio.isSfxEnabled();
+  toggleBgmBtn.classList.toggle('muted', !bgmOn);
+  toggleBgmBtn.classList.toggle('active', bgmOn);
+  bgmToggleText.textContent = bgmOn ? '音樂' : '靜音';
 
-  catPillsEl.querySelectorAll('.cat-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeCategory = btn.dataset.cat;
-      renderCategoryPills();
-      renderSidebar();
-    });
-  });
+  toggleSfxBtn.classList.toggle('muted', !sfxOn);
+  toggleSfxBtn.classList.toggle('active', sfxOn);
+  sfxToggleText.textContent = sfxOn ? '音效' : '靜音';
+
+  audioVolumeInput.value = String(Math.round(audio.getVolume() * 100));
 }
+syncAudioUI();
 
-function renderSidebar() {
-  const q = searchQuery.trim().toLowerCase();
-  const filtered = ISLANDS.filter((isl) => {
-    const catOk = activeCategory === '全部' || isl.category === activeCategory;
-    const qOk =
-      !q ||
-      isl.name.toLowerCase().includes(q) ||
-      isl.subtitle.toLowerCase().includes(q) ||
-      isl.district.toLowerCase().includes(q);
-    return catOk && qOk;
-  });
-
-  sidebarListEl.innerHTML = filtered
-    .map((isl) => {
-      const ownerId = ownership.get(isl.id);
-      const ownerTag =
-        ownerId !== undefined && players[ownerId]
-          ? `<span class="owner-badge" style="background:${players[ownerId].color}">${players[ownerId].shortName}</span>`
-          : '';
-      return `
-      <div class="index-card ${isl.id === selectedIslandId ? 'active' : ''}" data-id="${isl.id}">
-        <div class="card-top">
-          <span class="card-num" style="background:${isl.accentColor}">${isl.num}</span>
-          <span class="card-price">${isl.price}・${Math.round(isl.elevation * 100)}m</span>
-        </div>
-        <div class="card-title">${isl.name}${ownerTag}</div>
-        <div class="card-sub">${isl.district}</div>
-      </div>
-    `;
-    })
-    .join('');
-
-  sidebarListEl.querySelectorAll('.index-card').forEach((card) => {
-    card.addEventListener('click', () => selectIsland(card.dataset.id));
-  });
-}
-
-searchInputEl.addEventListener('input', (e) => {
-  searchQuery = e.target.value;
-  renderSidebar();
+toggleBgmBtn.addEventListener('click', () => {
+  const next = !audio.isBgmEnabled();
+  audio.setBgmEnabled(next);
+  audio.playUiToggle(next);
+  syncAudioUI();
 });
 
-renderCategoryPills();
-renderSidebar();
-
-// 收起/展開格子總覽按鈕
-const toggleSidebarBtn = document.getElementById('btn-toggle-sidebar');
-const sidebarToggleText = document.getElementById('sidebar-toggle-text');
-toggleSidebarBtn.addEventListener('click', () => {
-  const collapsed = document.body.classList.toggle('sidebar-collapsed');
-  sidebarToggleText.textContent = collapsed ? '展開總覽' : '收起總覽';
+toggleSfxBtn.addEventListener('click', () => {
+  const next = !audio.isSfxEnabled();
+  audio.setSfxEnabled(next);
+  if (next) audio.playUiToggle(true);
+  syncAudioUI();
 });
 
-// 日夜時段切換
-document.querySelectorAll('[data-time]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('[data-time]').forEach((b) => b.classList.toggle('active', b === btn));
-    env.setTimeOfDay(btn.dataset.time);
-  });
+audioVolumeInput.addEventListener('input', (e) => {
+  audio.unlock();
+  audio.setVolume(Number(e.target.value) / 100);
 });
 
 document.getElementById('btn-overview').addEventListener('click', () => {
-  closeDetail();
+  audio.playUiClick();
+  clearSelectedIsland();
   flyTo(getOverviewPos(), OVERVIEW_TARGET);
 });
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    closeDetail();
+    clearSelectedIsland();
     flyTo(getOverviewPos(), OVERVIEW_TARGET);
   }
 });

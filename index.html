@@ -30,22 +30,35 @@
         </div>
 
         <div class="toolbar-row">
-          <div class="pill-group" role="group" aria-label="日夜時段切換">
-            <button class="pill-btn" data-time="dawn">🌅 清晨</button>
-            <button class="pill-btn active" data-time="day">☀️ 白天</button>
-            <button class="pill-btn" data-time="dusk">🌇 黃昏</button>
-            <button class="pill-btn" data-time="night">🌙 夜晚</button>
+          <div class="world-clock-pill" id="world-clock-pill" title="每次經過或踩到起點島，世界時間自動前進 1 小時">
+            <span id="world-clock-icon">☀️</span>
+            <span id="world-clock-time">08:00</span>
+            <span class="world-clock-phase" id="world-clock-phase">白天</span>
           </div>
+          <label class="volume-pill" title="調整整體音量">
+            <span>🎚️</span>
+            <input id="audio-volume" type="range" min="0" max="100" value="70" aria-label="整體音量" />
+          </label>
         </div>
       </header>
 
       <div class="hud-top-right">
+        <button class="quick-btn audio-btn active" id="btn-toggle-bgm" title="開啟/關閉背景音樂">
+          <span>🎵</span><span id="bgm-toggle-text">音樂</span>
+        </button>
+        <button class="quick-btn audio-btn active" id="btn-toggle-sfx" title="開啟/關閉遊戲音效">
+          <span>🔊</span><span id="sfx-toggle-text">音效</span>
+        </button>
         <button class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
           <span>↗</span><span>全景</span>
         </button>
-        <button class="quick-btn" id="btn-toggle-sidebar" title="收起/展開格子總覽">
-          <span>📋</span><span id="sidebar-toggle-text">收起總覽</span>
-        </button>
+      </div>
+
+      <!-- 擲骰走動步數橫幅 (僅於擲骰後移動步數時顯示) -->
+      <div class="move-step-banner hidden" id="move-step-banner" aria-live="polite">
+        <img class="moving-bubble-avatar" id="move-step-avatar" src="" alt="" />
+        <span class="move-step-name" id="move-step-name">你</span>
+        <span class="move-step-text" id="move-step-text">剩 3 步 💨</span>
       </div>
 
       <!-- 過起點 / 事件提示氣泡 -->
@@ -70,27 +83,18 @@
       <div class="monopoly-bar" id="monopoly-bar">
         <div class="player-pill active-turn" id="p1-pill">
           <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
-          <span id="p1-name">你 (紅帽小富翁)</span>
+          <span id="p1-name">你 (財多多)</span>
           <span class="player-money" id="p1-money">$5,000</span>
         </div>
-        <button type="button" class="dice-btn" id="btn-roll-dice" title="點擊擲骰子" aria-label="擲骰子">
-          <span class="dice-btn-die" aria-hidden="true">
-            <span class="mini-pip tl"></span>
-            <span class="mini-pip tr"></span>
-            <span class="mini-pip center red"></span>
-            <span class="mini-pip bl"></span>
-            <span class="mini-pip br"></span>
-          </span>
-          <span class="dice-btn-tag">ROLL</span>
-        </button>
+        <button type="button" class="dice-btn" id="btn-roll-dice">🎲 擲骰子</button>
         <button type="button" class="jump-roof-btn" id="btn-jump-current" title="跳上或持續在屋頂上跳躍">🦘 跳上屋頂</button>
         <button type="button" class="jump-roof-btn" id="btn-jump-down" style="display:none; background:#00d4ff;" title="跳回地面空地">⬇️ 跳回空地</button>
         <div class="player-pill" id="p2-pill">
           <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
-          <span id="p2-name">電腦 (藍衣探險家)</span>
+          <span id="p2-name">電腦 (洛奇)</span>
           <span class="player-money" id="p2-money">$5,000</span>
         </div>
-        <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 30:00</div>
+        <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
         <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
       </div>
 
@@ -102,57 +106,53 @@
         <div class="modal-actions" id="modal-actions"></div>
       </div>
 
-      <article id="detail-card" class="detail-card hidden" inert>
-        <div class="detail-header">
-          <div>
-            <div class="detail-eyebrow" id="detail-eyebrow">TILE 01</div>
-            <h2 class="detail-title" id="detail-title">GO 起點碼頭</h2>
-            <p class="detail-subtitle" id="detail-subtitle"></p>
-          </div>
-          <button class="close-btn" id="btn-close-detail" aria-label="關閉詳情">✕</button>
-        </div>
-        <p class="detail-summary" id="detail-summary"></p>
-        <div class="detail-transit" id="detail-transit"></div>
-        <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="jump-roof-btn" id="btn-jump-roof">🦘 跳上這棟屋頂！</button>
-          <button type="button" class="jump-roof-btn" id="btn-jump-roof-down" style="background:#00d4ff;">⬇️ 跳回空地</button>
-        </div>
-        <div class="detail-section">
-          <div class="section-label">格子地標與地形特色</div>
-          <ul class="detail-items" id="detail-items"></ul>
-        </div>
-        <div class="detail-section">
-          <div class="section-label">關聯環島動線</div>
-          <div class="chip-list" id="detail-chips"></div>
-        </div>
-      </article>
-
     </main>
 
+    <!-- 遊戲首頁封面 (點擊螢幕或按空白鍵開始) -->
+    <div class="title-screen" id="title-screen" role="button" tabindex="0" aria-label="點擊螢幕或按空白鍵開始遊戲">
+      <img class="title-bg-img" src="./assets/title_bg.jpg" alt="憶起完島嶼大富翁 Monopoly Islands" decoding="async" fetchpriority="high" />
+      <div class="title-vignette"></div>
+      <div class="title-sparkles" aria-hidden="true">
+        <span class="sparkle s1">✦</span>
+        <span class="sparkle s2">★</span>
+        <span class="sparkle s3">✦</span>
+        <span class="sparkle s4">★</span>
+        <span class="sparkle s5">✦</span>
+        <span class="sparkle s6">★</span>
+      </div>
+      <div class="title-cta-wrap">
+        <div class="title-cta-pill">
+          <span class="title-cta-main">✨ 點擊螢幕 或 按空白鍵 開始冒險 ✨</span>
+          <span class="title-cta-sub">CLICK ANYWHERE OR PRESS SPACE TO START</span>
+        </div>
+      </div>
+    </div>
+    <div class="title-transition-flash" id="title-transition-flash" aria-hidden="true"></div>
+
     <!-- 玩法介紹與勝利模式選擇介面 (開局第一頁) -->
-    <div class="char-select-overlay" id="intro-overlay" role="dialog" aria-modal="true">
+    <div class="char-select-overlay hidden" id="intro-overlay" role="dialog" aria-modal="true">
       <div class="char-panel intro-panel">
         <div class="modal-badge">📖 HOW TO PLAY・玩法介紹</div>
         <h2 class="char-heading">歡迎來到 3D 大富翁奇幻浮島！</h2>
         <ul class="rules-list">
-          <li>🎲 <strong>擲骰搶地</strong>：輪流擲骰跳躍跨島，通過「GO 起點」可領 <strong>+$2,000</strong>！</li>
+          <li>🎲 <strong>擲骰搶地</strong>：輪流擲骰跳躍跨島，每次經過或踩到「GO 起點」領 <strong>+$2,000</strong>，世界時間也會推進 <strong>1 小時</strong>！</li>
           <li>🏠 <strong>插旗收租</strong>：買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>。</li>
           <li>🌋 <strong>奇幻事件</strong>：踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
         </ul>
         <div class="mode-section-title">請選擇本局勝利模式：</div>
         <div class="mode-grid" id="mode-grid">
-          <button type="button" class="mode-card selected" data-mode="timed30">
-            <div class="mode-icon">⏱️</div>
+          <button type="button" class="mode-card selected" data-mode="quick20">
+            <div class="mode-icon">⚡</div>
             <div>
-              <div class="char-name">1. 30 分鐘總資產制</div>
-              <div class="char-role">30 分鐘內「現金＋地產價值」總資產最高者獲勝！</div>
+              <div class="char-name">1. 快速賽（計時 20 分鐘）</div>
+              <div class="char-role">限時 20 分鐘，時間到時「現金＋地產價值」總資產最高者獲勝！</div>
             </div>
           </button>
-          <button type="button" class="mode-card" data-mode="bankrupt">
-            <div class="mode-icon">💀</div>
+          <button type="button" class="mode-card" data-mode="endurance">
+            <div class="mode-icon">🔥</div>
             <div>
-              <div class="char-name">2. 經典破產決戰制</div>
-              <div class="char-role">不限時間，直到其中一位玩家破產（低於 $0）才結束！</div>
+              <div class="char-name">2. 持久賽（破產為止）</div>
+              <div class="char-role">不限時間持久對決，直到其中一位玩家破產（低於 $0）為止！</div>
             </div>
           </button>
         </div>
@@ -165,7 +165,7 @@
       <div class="char-panel">
         <div class="modal-badge">🎭 CHARACTER SELECT</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
-        <p class="char-sub">每位角色皆有專屬造型，電腦對手將自動挑選另一位角色與你對戰。</p>
+        <p class="char-sub">每位角色皆附 2D 形象與 3D 模型預覽，電腦對手將自動挑選另一位角色與你對戰。</p>
         <div class="char-grid" id="char-grid"></div>
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <button type="button" class="modal-btn secondary" id="btn-back-intro">← 返回玩法模式</button>
@@ -188,14 +188,6 @@
       </div>
     </div>
 
-    <aside id="sidebar" aria-label="大富翁格子索引">
-      <div class="sidebar-header">
-        <div class="sidebar-title-bar">🏝️ 大富翁格子總覽</div>
-        <input id="search-input" class="search-input" type="search" placeholder="搜尋格子名稱、地段或海拔…" />
-        <div id="cat-pills" class="cat-pills"></div>
-      </div>
-      <div id="sidebar-list" class="sidebar-body"></div>
-    </aside>
   </div>
 
   <script type="module" src="./app.js"></script>
