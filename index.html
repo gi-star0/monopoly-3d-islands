@@ -73,7 +73,16 @@
           <span id="p1-name">你 (紅帽小富翁)</span>
           <span class="player-money" id="p1-money">$5,000</span>
         </div>
-        <button type="button" class="dice-btn" id="btn-roll-dice">🎲 擲骰子</button>
+        <button type="button" class="dice-btn" id="btn-roll-dice" title="點擊擲骰子" aria-label="擲骰子">
+          <span class="dice-btn-die" aria-hidden="true">
+            <span class="mini-pip tl"></span>
+            <span class="mini-pip tr"></span>
+            <span class="mini-pip center red"></span>
+            <span class="mini-pip bl"></span>
+            <span class="mini-pip br"></span>
+          </span>
+          <span class="dice-btn-tag">ROLL</span>
+        </button>
         <button type="button" class="jump-roof-btn" id="btn-jump-current" title="跳上或持續在屋頂上跳躍">🦘 跳上屋頂</button>
         <button type="button" class="jump-roof-btn" id="btn-jump-down" style="display:none; background:#00d4ff;" title="跳回地面空地">⬇️ 跳回空地</button>
         <div class="player-pill" id="p2-pill">

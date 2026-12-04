@@ -780,29 +780,88 @@ body.sidebar-collapsed #sidebar {
 }
 
 .dice-btn {
-  border: 2.5px solid #111111;
-  background: linear-gradient(135deg, #ff2e4c, #ff7b00);
+  position: relative;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3.5px solid #111111;
+  background: radial-gradient(circle at 32% 28%, #ff7b00 0%, #ff2e4c 72%);
   color: #ffffff;
   font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 900;
-  padding: 9px 18px;
-  border-radius: 12px;
   cursor: pointer;
-  box-shadow: 3px 3px 0px #111111;
+  box-shadow: 0 0 0 3px #ffe600, 4px 5px 0px #111111;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: transform 0.12s ease;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
 }
 
 .dice-btn:hover:not(:disabled) {
-  transform: translate(-1px, -2px) scale(1.03);
+  transform: translateY(-3px) scale(1.08);
+  box-shadow: 0 0 0 4px #ffe600, 6px 7px 0px #111111;
+}
+
+.dice-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.95);
+}
+
+.dice-btn:hover:not(:disabled) .dice-btn-die {
+  transform: rotate(18deg) scale(1.1);
 }
 
 .dice-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
+  box-shadow: 2px 3px 0px #111111;
+}
+
+.dice-btn-die {
+  pointer-events: none;
+  position: relative;
+  width: 34px;
+  height: 34px;
+  background: #fffdf5;
+  border: 2.5px solid #111111;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0px #111111;
+  transform: rotate(-10deg);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: block;
+}
+
+.mini-pip {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #111111;
+}
+
+.mini-pip.tl { top: 4px; left: 4px; }
+.mini-pip.tr { top: 4px; right: 4px; }
+.mini-pip.center { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 7px; height: 7px; }
+.mini-pip.center.red { background: #ff2e4c; }
+.mini-pip.bl { bottom: 4px; left: 4px; }
+.mini-pip.br { bottom: 4px; right: 4px; }
+
+.dice-btn-tag {
+  pointer-events: none;
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: #ffe600;
+  color: #111111;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
 }
 
 .game-status-pill {
