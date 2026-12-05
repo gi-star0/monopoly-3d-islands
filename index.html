@@ -86,9 +86,13 @@
           <span id="p1-name">你 (財多多)</span>
           <span class="player-money" id="p1-money">$5,000</span>
         </div>
-        <button type="button" class="dice-btn" id="btn-roll-dice">🎲 擲骰子</button>
         <button type="button" class="jump-roof-btn" id="btn-jump-current" title="跳上或持續在屋頂上跳躍">🦘 跳上屋頂</button>
         <button type="button" class="jump-roof-btn" id="btn-jump-down" style="display:none; background:#00d4ff;" title="跳回地面空地">⬇️ 跳回空地</button>
+        <button type="button" class="skill-btn locked" id="btn-use-skill" disabled title="付給同一位對手 5 次過路費後即可使用專屬必殺技">
+          <span class="skill-btn-icon">⚡</span>
+          <span class="skill-btn-label" id="skill-btn-label">必殺技能</span>
+          <span class="skill-charge-pill" id="skill-charge-pill">0/5</span>
+        </button>
         <div class="player-pill" id="p2-pill">
           <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
           <span id="p2-name">電腦 (洛奇)</span>
@@ -96,6 +100,39 @@
         </div>
         <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
         <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
+      </div>
+
+      <!-- 最右側大型圓底擲骰按鈕 -->
+      <div class="dice-dock" id="dice-dock">
+        <div class="dice-dock-halo" aria-hidden="true"></div>
+        <div class="dice-dock-base" aria-hidden="true"></div>
+        <button type="button" class="dice-dock-btn" id="btn-roll-dice" aria-label="擲骰子">
+          <span class="dice-dock-cube" aria-hidden="true">
+            <span class="dock-pip p1"></span>
+            <span class="dock-pip p2"></span>
+            <span class="dock-pip p3 red"></span>
+            <span class="dock-pip p4"></span>
+            <span class="dock-pip p5"></span>
+          </span>
+          <span class="dice-dock-label">擲骰子</span>
+        </button>
+      </div>
+
+      <!-- 技能發動全螢幕特效提示彈層 -->
+      <div class="skill-fx-overlay hidden" id="skill-fx-overlay" role="dialog" aria-modal="true">
+        <div class="skill-fx-rays" aria-hidden="true"></div>
+        <div class="skill-fx-card" id="skill-fx-card">
+          <div class="skill-fx-badge">⚡ ULTIMATE SKILL・專屬必殺技發動！</div>
+          <div class="skill-fx-body">
+            <img class="skill-fx-avatar" id="skill-fx-avatar" src="" alt="" />
+            <div class="skill-fx-info">
+              <div class="skill-fx-caster" id="skill-fx-caster">財多多 CaidouDuo</div>
+              <h3 class="skill-fx-title" id="skill-fx-title">黃金大撒幣</h3>
+              <p class="skill-fx-desc" id="skill-fx-desc"></p>
+            </div>
+          </div>
+          <button type="button" class="start-game-btn" id="btn-close-skill-fx">✨ 太帥啦！繼續冒險</button>
+        </div>
       </div>
 
       <!-- 購地 / 事件彈窗 -->
@@ -160,26 +197,32 @@
       </div>
     </div>
 
-    <!-- 開局角色選擇介面 -->
+    <!-- 開局角色選擇介面 (附圖互動選角 + 技能說明) -->
     <div class="char-select-overlay hidden" id="char-select-overlay" role="dialog" aria-modal="true">
-      <div class="char-panel">
-        <div class="modal-badge">🎭 CHARACTER SELECT</div>
+      <div class="char-panel char-panel-wide">
+        <div class="modal-badge">🎭 CHARACTER SELECT・點擊角色選擇夥伴</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
-        <p class="char-sub">每位角色皆附 2D 形象與 3D 模型預覽，電腦對手將自動挑選另一位角色與你對戰。</p>
-        <div class="char-grid" id="char-grid"></div>
-        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <div class="char-stage" id="char-stage">
+          <img class="char-stage-base" src="./assets/char_select_bg.jpg" alt="角色選擇插畫" />
+          <div class="char-hotspots" id="char-hotspots"></div>
+        </div>
+        <div class="char-selected-info" id="char-selected-info"></div>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
           <button type="button" class="modal-btn secondary" id="btn-back-intro">← 返回玩法模式</button>
           <button type="button" class="start-game-btn" id="btn-start-game">🎮 開始大富翁冒險！</button>
         </div>
       </div>
     </div>
 
-    <!-- 遊戲結束結算畫面 -->
+    <!-- 遊戲結束結算畫面 (勝負插畫 + 資產總表) -->
     <div class="char-select-overlay hidden" id="settlement-overlay" role="dialog" aria-modal="true">
       <div class="char-panel settlement-panel">
         <div class="modal-badge" id="settlement-badge">🏆 FINAL SETTLEMENT・遊戲結算</div>
         <h2 class="char-heading" id="settlement-title">恭喜獲勝！</h2>
         <p class="char-sub" id="settlement-reason"></p>
+        <div class="settlement-art-wrap" id="settlement-art-wrap">
+          <div class="settlement-art-sprite" id="settlement-art-sprite"></div>
+        </div>
         <div class="settlement-grid" id="settlement-grid"></div>
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <button type="button" class="modal-btn secondary" id="btn-settle-reselect">📖 重選玩法／角色</button>

@@ -553,6 +553,30 @@ export function createAudioEngine() {
     }
   }
 
+  function playSkillReady() {
+    duckBgm(0.6);
+    const notes = [NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.B5, NOTE_FREQ.E6];
+    notes.forEach((f, i) => {
+      tone(f, { delay: i * 0.055, dur: 0.22, type: 'sine', gain: 0.16 });
+    });
+  }
+
+  function playSkillActivate() {
+    duckBgm(1.1);
+    noiseBurst({ dur: 0.34, filterType: 'bandpass', freq: 420, endFreq: 3200, q: 1.5, gain: 0.22 });
+    const fanfare = [
+      [NOTE_FREQ.C5, 0.04, 0.14],
+      [NOTE_FREQ.G5, 0.11, 0.14],
+      [NOTE_FREQ.C6, 0.18, 0.22],
+      [NOTE_FREQ.E6, 0.26, 0.42],
+      [NOTE_FREQ.G6, 0.34, 0.46]
+    ];
+    fanfare.forEach(([f, d, dur]) => {
+      tone(f, { delay: d, dur, type: 'triangle', gain: 0.22 });
+    });
+    tone(NOTE_FREQ.C4, { delay: 0.18, dur: 0.45, type: 'sine', gain: 0.2 });
+  }
+
   function playGameOver(outcome = 'win') {
     duckBgm(1.4);
     if (outcome === 'win') {
@@ -640,6 +664,8 @@ export function createAudioEngine() {
     playVolcanoBoom,
     playJailBonk,
     playTimeShift,
+    playSkillReady,
+    playSkillActivate,
     playGameOver
   };
 }

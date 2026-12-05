@@ -201,13 +201,20 @@ const CHARACTER_ROSTER = [
   {
     id: 'richie',
     name: '財多多',
-    enName: 'Richie',
+    enName: 'CaidouDuo',
     role: '紅髮黃帽T小富翁・活力衝刺型',
     style: 'richie',
     emoji: '🔴',
     colorHex: '#ef4444',
     bgTint: '#fef9c3',
     portrait2d: './assets/richie_2d.png',
+    hotspot: { left: 13, top: 2, width: 39, height: 45 },
+    tagPos: 'top: 8px; right: 6px;',
+    skill: {
+      name: '黃金大撒幣',
+      condition: '付給同一位對手 5 次過路費後即可使用',
+      desc: '向對手強制徵收 $1,500 財富回補，並額外獲得 $500 幸運紅包（共 +$2,000）！'
+    },
     shirtColor: 0xfcd034,
     pantsColor: 0x3b63b8,
     hatColor: 0xe63b52
@@ -222,6 +229,13 @@ const CHARACTER_ROSTER = [
     colorHex: '#0ea5e9',
     bgTint: '#e0f2fe',
     portrait2d: './assets/rocky_2d.png',
+    hotspot: { left: 50, top: 2, width: 45, height: 46 },
+    tagPos: 'bottom: 10px; right: 6px;',
+    skill: {
+      name: '探險大搶地',
+      condition: '付給同一位對手 5 次過路費後即可使用',
+      desc: '直接奪取對手最昂貴的 1 座地產改插你的旗幟（若對手無地產則改獲 +$1,800）！'
+    },
     shirtColor: 0x2ab3f3,
     pantsColor: 0x4d4f56,
     hatColor: 0xb5651d
@@ -229,13 +243,20 @@ const CHARACTER_ROSTER = [
   {
     id: 'zimilu',
     name: '紫米露',
-    enName: 'Zimilu',
+    enName: 'ZimiLu',
     role: '紫帽斗篷魔法師・幸運抽卡型',
     style: 'zimilu',
     emoji: '🟣',
     colorHex: '#9333ea',
     bgTint: '#f3e8ff',
     portrait2d: './assets/zimilu_2d.png',
+    hotspot: { left: 4, top: 38, width: 45, height: 59 },
+    tagPos: 'bottom: 10px; left: 10px;',
+    skill: {
+      name: '星光逆轉咒',
+      condition: '付給同一位對手 5 次過路費後即可使用',
+      desc: '將對手隨機 1 座地產淨化變回空地，並從對手吸取 $1,200 魔力金幣！'
+    },
     shirtColor: 0x7d4ca8,
     pantsColor: 0x4e4c59,
     hatColor: 0x7b4ca8
@@ -243,18 +264,40 @@ const CHARACTER_ROSTER = [
   {
     id: 'afu',
     name: '阿福',
-    enName: 'A-Fu',
+    enName: 'Afu',
     role: '綠衣圓滾滾大亨・穩健收租型',
     style: 'afu',
     emoji: '🟢',
     colorHex: '#16a34a',
     bgTint: '#dcfce7',
     portrait2d: './assets/afu_2d.png',
+    hotspot: { left: 52, top: 41, width: 45, height: 57 },
+    tagPos: 'bottom: 10px; right: 10px;',
+    skill: {
+      name: '大亨免租盾',
+      condition: '付給同一位對手 5 次過路費後即可使用',
+      desc: '立即獲得 $1,000 補償金，並啟動「接下來 3 次踩到對手地產完全免付過路費」護盾！'
+    },
     shirtColor: 0x47a45b,
     pantsColor: 0x7c5838,
     hatColor: 0x8c6244
   }
 ];
+
+const WIN_LOSE_SPRITE_MAP = {
+  richie_rocky: [0, 0],
+  rocky_richie: [1, 0],
+  richie_zimilu: [2, 0],
+  zimilu_richie: [3, 0],
+  richie_afu: [0, 1],
+  afu_richie: [1, 1],
+  rocky_zimilu: [2, 1],
+  zimilu_rocky: [3, 1],
+  rocky_afu: [0, 2],
+  afu_rocky: [1, 2],
+  zimilu_afu: [2, 2],
+  afu_zimilu: [3, 2]
+};
 
 let selectedCharIdx = 0;
 let selectedGameMode = 'quick20'; // 'quick20' | 'endurance'
@@ -265,7 +308,8 @@ const titleScreenEl = document.getElementById('title-screen');
 const titleFlashEl = document.getElementById('title-transition-flash');
 const introOverlayEl = document.getElementById('intro-overlay');
 const charOverlayEl = document.getElementById('char-select-overlay');
-const charGridEl = document.getElementById('char-grid');
+const charHotspotsEl = document.getElementById('char-hotspots');
+const charSelectedInfoEl = document.getElementById('char-selected-info');
 const startGameBtn = document.getElementById('btn-start-game');
 const gameTimerPillEl = document.getElementById('game-timer-pill');
 
@@ -361,35 +405,56 @@ function generateCharacterPreviews() {
 const charPreviewUrls = generateCharacterPreviews();
 
 function renderCharSelect() {
-  charGridEl.innerHTML = CHARACTER_ROSTER.map(
-    (c, idx) => `
-    <button type="button" class="char-card ${idx === selectedCharIdx ? 'selected' : ''}" data-cidx="${idx}">
-      <div class="char-visuals">
-        <div class="char-avatar" style="background:${c.bgTint}">
-          <span class="char-view-tag">2D</span>
-          <img class="char-preview-img" src="${c.portrait2d}" alt="${c.name} 2D" />
-        </div>
-        <div class="char-avatar" style="background:${c.colorHex}22">
-          <span class="char-view-tag tag-3d">3D</span>
-          <img class="char-preview-img" src="${charPreviewUrls[idx]}" alt="${c.name} 3D" />
-        </div>
-      </div>
-      <div>
-        <div class="char-name-row">
-          <span class="char-name">${c.emoji} ${c.name}</span>
-          <span class="char-en-name">${c.enName}</span>
-        </div>
-        <div class="char-role">${c.role}</div>
-      </div>
-    </button>
-  `
-  ).join('');
+  charHotspotsEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => {
+    const h = c.hotspot;
+    const isSel = idx === selectedCharIdx;
+    const imgW = (100 / h.width) * 100;
+    const imgH = (100 / h.height) * 100;
+    const imgL = -(h.left / h.width) * 100;
+    const imgT = -(h.top / h.height) * 100;
+    return `
+      <button
+        type="button"
+        class="char-hotspot ${isSel ? 'active' : ''}"
+        data-cidx="${idx}"
+        aria-label="選擇 ${c.name} ${c.enName}"
+        style="left:${h.left}%; top:${h.top}%; width:${h.width}%; height:${h.height}%; --char-glow:${c.colorHex};"
+      >
+        <span class="char-hotspot-cutout">
+          <img src="./assets/char_select_bg.jpg" alt="" style="width:${imgW}%; height:${imgH}%; left:${imgL}%; top:${imgT}%;" />
+        </span>
+        <span class="char-hotspot-tag" style="${c.tagPos || ''}">✓ ${c.name}</span>
+      </button>
+    `;
+  }).join('');
 
-  charGridEl.querySelectorAll('.char-card').forEach((card) => {
-    card.addEventListener('click', () => {
+  const sel = CHARACTER_ROSTER[selectedCharIdx];
+  charSelectedInfoEl.innerHTML = `
+    <div class="char-info-3d" style="background:${sel.bgTint}">
+      <span class="char-view-tag tag-3d">3D</span>
+      <img class="char-preview-img" src="${charPreviewUrls[selectedCharIdx]}" alt="${sel.name} 3D" />
+    </div>
+    <div style="flex:1; min-width:0;">
+      <div class="char-name-row">
+        <span class="char-name">${sel.emoji} ${sel.name}</span>
+        <span class="char-en-name">${sel.enName}</span>
+        <span class="char-role">${sel.role}</span>
+      </div>
+      <div class="char-skill-box">
+        <div class="char-skill-header">
+          <span>⚡ 專屬技能：${sel.skill.name}</span>
+          <span class="char-skill-cond">🔓 ${sel.skill.condition}</span>
+        </div>
+        <div>${sel.skill.desc}</div>
+      </div>
+    </div>
+  `;
+
+  charHotspotsEl.querySelectorAll('.char-hotspot').forEach((btn) => {
+    btn.addEventListener('click', () => {
       audio.unlock();
       audio.playUiClick();
-      selectedCharIdx = Number(card.dataset.cidx);
+      selectedCharIdx = Number(btn.dataset.cidx);
       renderCharSelect();
     });
   });
@@ -404,7 +469,16 @@ const p1MoneyEl = document.getElementById('p1-money');
 const p2MoneyEl = document.getElementById('p2-money');
 const p1PillEl = document.getElementById('p1-pill');
 const p2PillEl = document.getElementById('p2-pill');
+const diceDockEl = document.getElementById('dice-dock');
 const rollDiceBtn = document.getElementById('btn-roll-dice');
+const useSkillBtn = document.getElementById('btn-use-skill');
+const skillBtnLabelEl = document.getElementById('skill-btn-label');
+const skillChargePillEl = document.getElementById('skill-charge-pill');
+const skillFxOverlayEl = document.getElementById('skill-fx-overlay');
+const skillFxAvatarEl = document.getElementById('skill-fx-avatar');
+const skillFxCasterEl = document.getElementById('skill-fx-caster');
+const skillFxTitleEl = document.getElementById('skill-fx-title');
+const skillFxDescEl = document.getElementById('skill-fx-desc');
 const jumpCurrentBtn = document.getElementById('btn-jump-current');
 const jumpDownBtn = document.getElementById('btn-jump-down');
 const gameStatusEl = document.getElementById('game-status');
@@ -472,6 +546,8 @@ function initPlayersWithSelection() {
   players = [
     {
       id: 0,
+      charId: c1.id,
+      charEnName: c1.enName,
       name: `你 (${c1.name})`,
       shortName: '你',
       color: c1.colorHex,
@@ -481,6 +557,12 @@ function initPlayersWithSelection() {
       skipTurn: false,
       isOnRoof: false,
       onRoofIslandId: null,
+      tollPaidByTarget: {},
+      skillReady: false,
+      skillTargetId: null,
+      freeRentShields: 0,
+      skill: c1.skill,
+      portrait2d: c1.portrait2d,
       token: t1,
       charPreviewUrl: charPreviewUrls[c1Idx],
       bubble: attachMovingBubble(t1.mesh, charPreviewUrls[c1Idx]),
@@ -488,6 +570,8 @@ function initPlayersWithSelection() {
     },
     {
       id: 1,
+      charId: c2.id,
+      charEnName: c2.enName,
       name: `電腦 (${c2.name})`,
       shortName: '電腦',
       color: c2.colorHex,
@@ -495,6 +579,12 @@ function initPlayersWithSelection() {
       money: 5000,
       tileIdx: 0,
       skipTurn: false,
+      tollPaidByTarget: {},
+      skillReady: false,
+      skillTargetId: null,
+      freeRentShields: 0,
+      skill: c2.skill,
+      portrait2d: c2.portrait2d,
       token: t2,
       charPreviewUrl: charPreviewUrls[c2Idx],
       bubble: attachMovingBubble(t2.mesh, charPreviewUrls[c2Idx]),
@@ -522,10 +612,22 @@ function updateGameHUD(statusText) {
   p1PillEl.classList.toggle('active-turn', currentTurn === 0 && !gameOver);
   p2PillEl.classList.toggle('active-turn', currentTurn === 1 && !gameOver);
   if (statusText) gameStatusEl.textContent = statusText;
-  rollDiceBtn.disabled = !gameStarted || isAnimatingMove || currentTurn === 1 || gameOver;
+  const isP1Turn = gameStarted && !isAnimatingMove && currentTurn === 0 && !gameOver;
+  rollDiceBtn.disabled = !isP1Turn;
+  if (diceDockEl) diceDockEl.classList.toggle('player-turn', isP1Turn);
   if (players[0]) {
     jumpCurrentBtn.textContent = players[0].isOnRoof ? '🦘 在屋頂跳跳！' : '🦘 跳上屋頂';
     jumpDownBtn.style.display = players[0].isOnRoof ? 'inline-flex' : 'none';
+
+    const p1 = players[0];
+    const maxTolls = Math.min(5, Math.max(0, ...Object.values(p1.tollPaidByTarget || {})));
+    const readyNow = p1.skillReady;
+    useSkillBtn.disabled = !(readyNow && isP1Turn);
+    useSkillBtn.classList.toggle('ready', readyNow);
+    useSkillBtn.classList.toggle('locked', !readyNow);
+    skillBtnLabelEl.textContent = readyNow ? p1.skill.name : '必殺技能';
+    skillChargePillEl.textContent = readyNow ? 'MAX!' : `${maxTolls}/5`;
+    useSkillBtn.title = `${p1.skill.name}（${p1.skill.condition}）：${p1.skill.desc}`;
   }
 }
 
@@ -553,6 +655,8 @@ function showModal({ badge, title, desc, themeClass = '', buttons }) {
 const settlementOverlayEl = document.getElementById('settlement-overlay');
 const settlementTitleEl = document.getElementById('settlement-title');
 const settlementReasonEl = document.getElementById('settlement-reason');
+const settlementArtWrapEl = document.getElementById('settlement-art-wrap');
+const settlementArtSpriteEl = document.getElementById('settlement-art-sprite');
 const settlementGridEl = document.getElementById('settlement-grid');
 
 document.getElementById('btn-settle-reselect').addEventListener('click', () => {
@@ -619,6 +723,20 @@ function finishGameWithResult(reasonText) {
   audio.playGameOver(winnerId === 0 ? 'win' : winnerId === 1 ? 'lose' : 'draw');
   settlementTitleEl.textContent = titleText;
   settlementReasonEl.textContent = reasonText;
+
+  if (winnerId !== -1 && players[0] && players[1]) {
+    const winner = players[winnerId];
+    const loser = players[1 - winnerId];
+    const coords = WIN_LOSE_SPRITE_MAP[`${winner.charId}_${loser.charId}`];
+    if (coords) {
+      settlementArtWrapEl.style.display = 'block';
+      settlementArtSpriteEl.style.backgroundPosition = `${(coords[0] / 3) * 100}% ${(coords[1] / 2) * 100}%`;
+    } else {
+      settlementArtWrapEl.style.display = 'none';
+    }
+  } else {
+    settlementArtWrapEl.style.display = 'none';
+  }
 
   settlementGridEl.innerHTML = players
     .map((p) => {
@@ -1003,14 +1121,37 @@ function handleLanding(player) {
       return;
     } else if (ownerId !== player.id) {
       const owner = players[ownerId];
+      if (player.freeRentShields > 0) {
+        player.freeRentShields -= 1;
+        audio.playSkillReady();
+        showToast(`🛡️ 大亨免租盾發動！免付 ${owner.shortName} 過路費（剩 ${player.freeRentShields} 次）`);
+        updateGameHUD(`${player.name} 免疫過路費！`);
+        setTimeout(endTurn, 900);
+        return;
+      }
+
       const toll = Math.round(isl.cost * 0.35);
       player.money -= toll;
       owner.money += toll;
+      player.tollPaidByTarget[ownerId] = (player.tollPaidByTarget[ownerId] || 0) + 1;
+      const paidCount = player.tollPaidByTarget[ownerId];
+      let unlockedNow = false;
+      if (paidCount >= 5 && !player.skillReady) {
+        player.skillReady = true;
+        player.skillTargetId = ownerId;
+        unlockedNow = true;
+      }
+
       updateGameHUD(`${player.name} 付過路費 $${toll.toLocaleString()}！`);
-      showToast(`💸 ${player.shortName} 付給 ${owner.shortName} $${toll.toLocaleString()} 過路費！`);
+      showToast(
+        unlockedNow
+          ? `⚡ 付滿 5 次過路費！必殺技「${player.skill.name}」已解鎖！`
+          : `💸 ${player.shortName} 付給 ${owner.shortName} $${toll.toLocaleString()} 過路費！（${Math.min(5, paidCount)}/5）`
+      );
 
       const isPlayerPaying = player.id === 0;
-      if (isPlayerPaying) audio.playPayRent();
+      if (unlockedNow) audio.playSkillReady();
+      else if (isPlayerPaying) audio.playPayRent();
       else audio.playReceiveRent();
       showModal({
         badge: isPlayerPaying ? '💸 支付過路費通知' : '💰 收取過路費通知',
@@ -1018,7 +1159,7 @@ function handleLanding(player) {
           ? `踩到 ${owner.name} 的「${isl.name}」！`
           : `${player.name} 踩到你的「${isl.name}」！`,
         desc: isPlayerPaying
-          ? `必須支付 35% 過路費 $${toll.toLocaleString()} 給 ${owner.name}！（目前餘額 $${player.money.toLocaleString()}）`
+          ? `必須支付 35% 過路費 $${toll.toLocaleString()} 給 ${owner.name}！（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
           : `對方支付給你 $${toll.toLocaleString()} 過路費！（你目前餘額 $${owner.money.toLocaleString()}）`,
         buttons: [
           {
@@ -1089,6 +1230,104 @@ function rollDiceAndMove() {
 rollDiceBtn.addEventListener('click', () => {
   if (currentTurn === 0) rollDiceAndMove();
 });
+
+function activatePlayerSkill() {
+  if (!gameStarted || gameOver || isAnimatingMove || currentTurn !== 0 || !players[0] || !players[0].skillReady) {
+    return;
+  }
+  const p = players[0];
+  const opp = players[1];
+  const targetId = p.skillTargetId ?? 1;
+  p.tollPaidByTarget[targetId] = 0;
+  p.skillReady = false;
+  p.skillTargetId = null;
+
+  let resultText = p.skill.desc;
+  if (p.charId === 'richie') {
+    const steal = Math.min(1500, Math.max(0, opp.money));
+    opp.money -= steal;
+    p.money += steal + 500;
+    resultText = `強勢徵收對手 $${steal.toLocaleString()} 並獲得 +$500 幸運紅包（實得 +$${(steal + 500).toLocaleString()}）！`;
+  } else if (p.charId === 'rocky') {
+    const oppOwned = getOwnedIslands(opp).sort((a, b) => b.cost - a.cost);
+    if (oppOwned.length > 0) {
+      const seized = oppOwned[0];
+      ownership.set(seized.id, p.id);
+      world.setIslandOwner(seized.id, p.color);
+      world.bounceIsland(seized.id);
+      resultText = `成功搶下對手最昂貴的「${seized.name}」（價值 $${seized.cost.toLocaleString()}）並插上你的旗幟！`;
+    } else {
+      p.money += 1800;
+      resultText = `對手目前尚無地產，改為發現隱藏寶藏，直接獲得 +$1,800！`;
+    }
+  } else if (p.charId === 'zimilu') {
+    const oppOwned = getOwnedIslands(opp);
+    const drain = Math.min(1200, Math.max(0, opp.money));
+    opp.money -= drain;
+    p.money += drain;
+    if (oppOwned.length > 0) {
+      const targetIsl = oppOwned[Math.floor(Math.random() * oppOwned.length)];
+      ownership.delete(targetIsl.id);
+      world.setIslandOwner(targetIsl.id, null);
+      world.bounceIsland(targetIsl.id);
+      resultText = `將對手的「${targetIsl.name}」淨化變回空地，並吸取 $${drain.toLocaleString()} 魔力金幣！`;
+    } else {
+      resultText = `吸取了對手 $${drain.toLocaleString()} 魔力金幣！`;
+    }
+  } else {
+    p.money += 1000;
+    p.freeRentShields += 3;
+    resultText = `立即獲得 +$1,000 補償金，並獲得 ${p.freeRentShields} 次免付過路費護盾！`;
+  }
+
+  audio.playSkillActivate();
+  const isl = ISLANDS[p.tileIdx];
+  const burstPos = axialToWorld(isl.q, isl.r, isl.elevation + 0.9);
+  world.bounceIsland(isl.id);
+  world.spawnBurst(burstPos, [0xffe600, 0xff2e93, 0x06b6d4], 32);
+  world.spawnShockwave(axialToWorld(isl.q, isl.r, isl.elevation + 0.2), 0xff2e93);
+
+  skillFxAvatarEl.src = p.portrait2d;
+  skillFxCasterEl.textContent = `${p.name}・${p.charEnName}`;
+  skillFxTitleEl.textContent = `⚡ ${p.skill.name}`;
+  skillFxDescEl.textContent = resultText;
+  skillFxOverlayEl.classList.remove('hidden');
+  updateGameHUD(`⚡ 發動必殺技「${p.skill.name}」！`);
+}
+
+useSkillBtn.addEventListener('click', activatePlayerSkill);
+document.getElementById('btn-close-skill-fx').addEventListener('click', () => {
+  audio.playUiClick();
+  skillFxOverlayEl.classList.add('hidden');
+});
+
+window.__debugFillSkill = () => {
+  if (!players[0]) return;
+  players[0].tollPaidByTarget[1] = 5;
+  players[0].skillReady = true;
+  players[0].skillTargetId = 1;
+  audio.playSkillReady();
+  updateGameHUD(`⚡ 必殺技「${players[0].skill.name}」已就緒！`);
+};
+
+window.__debugEndGame = (winnerIdx = 0) => {
+  if (!players[0] || !players[1]) return;
+  if (winnerIdx === 0) {
+    players[0].money = 8800;
+    players[1].money = 1200;
+  } else {
+    players[0].money = -200;
+    players[1].money = 6400;
+  }
+  finishGameWithResult('🏆 測試結算畫面展示');
+};
+
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && e.shiftKey && e.code === 'KeyS') window.__debugFillSkill();
+    if (e.altKey && e.shiftKey && e.code === 'KeyW') window.__debugEndGame(0);
+  });
+}
 
 // =========================================================
 // 島嶼點擊聚焦 & 屋頂跳躍互動 (無總覽/詳情面板)
