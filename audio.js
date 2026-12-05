@@ -577,6 +577,16 @@ export function createAudioEngine() {
     tone(NOTE_FREQ.C4, { delay: 0.18, dur: 0.45, type: 'sine', gain: 0.2 });
   }
 
+  function playFlagVanish() {
+    duckBgm(0.8);
+    noiseBurst({ dur: 0.45, filterType: 'bandpass', freq: 2400, endFreq: 520, q: 1.8, gain: 0.16 });
+    const chime = [NOTE_FREQ.B5, NOTE_FREQ.G5, NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.C6, NOTE_FREQ.E6];
+    chime.forEach((f, i) => {
+      tone(f, { delay: i * 0.08, dur: 0.24, type: 'sine', gain: 0.16 });
+    });
+    tone(NOTE_FREQ.G6, { delay: 0.56, dur: 0.42, type: 'triangle', gain: 0.18 });
+  }
+
   function playGameOver(outcome = 'win') {
     duckBgm(1.4);
     if (outcome === 'win') {
@@ -666,6 +676,7 @@ export function createAudioEngine() {
     playTimeShift,
     playSkillReady,
     playSkillActivate,
+    playFlagVanish,
     playGameOver
   };
 }

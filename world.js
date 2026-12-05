@@ -1702,6 +1702,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
   // =========================================================
   const activeParticles = [];
   const activeRings = [];
+  const removingFlags = [];
 
   function spawnBurst(worldPos, colors = [0xffe600, 0xff2e4c, 0x00d4ff], count = 18) {
     for (let i = 0; i < count; i++) {
@@ -1741,6 +1742,65 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
 
   function bounceIsland(islandId) {
     bounceTimers.set(islandId, 1.0);
+  }
+
+  function getFlagWorldPos(islandId) {
+    const isl = islandById.get(islandId);
+    const flagGrp = ownerFlags.get(islandId);
+    if (flagGrp) {
+      flagGrp.updateWorldMatrix(true, false);
+      const pos = new THREE.Vector3();
+      flagGrp.getWorldPosition(pos);
+      return pos;
+    }
+    if (!isl) return new THREE.Vector3();
+    const scale = isl.islandScale || 1.0;
+    return axialToWorld(isl.q, isl.r, isl.elevation + 0.18).add(
+      new THREE.Vector3(-1.18 * scale, 0, 0.88 * scale)
+    );
+  }
+
+  function animateRemoveIslandOwner(islandId, onComplete) {
+    const grp = islandGroups.get(islandId);
+    const isl = islandById.get(islandId);
+    const flagGrp = ownerFlags.get(islandId);
+    if (!grp || !isl || !flagGrp) {
+      if (onComplete) onComplete();
+      return;
+    }
+
+    ownerFlags.delete(islandId);
+
+    const ringGeo = new THREE.TorusGeometry(0.45, 0.045, 10, 28);
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0xa855f7,
+      emissive: 0xfacc15,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.95
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(flagGrp.position.x, flagGrp.position.y + 0.15, flagGrp.position.z);
+    ring.scale.setScalar(0.7);
+    grp.add(ring);
+
+    const worldPos = getFlagWorldPos(islandId);
+    bounceIsland(islandId);
+    spawnShockwave(worldPos, 0xa855f7);
+
+    removingFlags.push({
+      grp,
+      islandId,
+      flagGrp,
+      ring,
+      startY: flagGrp.position.y,
+      elapsed: 0,
+      duration: 1.45,
+      lastBurst: 0,
+      onComplete
+    });
   }
 
   function setIslandOwner(islandId, colorHex) {
@@ -1820,6 +1880,48 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       const p = 1 - r.life / r.maxLife;
       r.mesh.scale.setScalar(1 + p * 3.8);
       r.mesh.material.opacity = (1 - p) * 0.9;
+    }
+
+    // Animated flag vanishing sequence
+    for (let i = removingFlags.length - 1; i >= 0; i--) {
+      const item = removingFlags[i];
+      item.elapsed += dt;
+      const p = Math.min(1, item.elapsed / item.duration);
+      const { flagGrp, ring } = item;
+
+      if (p < 0.3) {
+        flagGrp.rotation.z = Math.sin(p * 85) * 0.22;
+        ring.rotation.z += dt * 7;
+        ring.scale.setScalar(0.7 + p * 2.2);
+      } else {
+        const k = (p - 0.3) / 0.7;
+        flagGrp.rotation.z = 0;
+        flagGrp.rotation.y += dt * 18;
+        flagGrp.scale.set(1 - k * 0.88, Math.max(0.02, 1 - k * 0.96), 1 - k * 0.88);
+        flagGrp.position.y = item.startY - k * 0.42;
+
+        ring.position.y = item.startY + 0.15 + k * 0.9;
+        ring.rotation.z += dt * 11;
+        ring.material.opacity = Math.max(0, 1 - k * 0.85);
+
+        if (item.elapsed - item.lastBurst >= 0.18) {
+          item.lastBurst = item.elapsed;
+          const burstPos = getFlagWorldPos(item.islandId).add(new THREE.Vector3(0, 0.45, 0));
+          spawnBurst(burstPos, [0xa855f7, 0xfacc15, 0x38bdf8, 0xffffff], 8);
+        }
+      }
+
+      if (p >= 1) {
+        const finalPos = getFlagWorldPos(item.islandId).add(new THREE.Vector3(0, 0.3, 0));
+        spawnBurst(finalPos, [0xa855f7, 0xfacc15, 0xffffff], 32);
+        spawnShockwave(finalPos, 0xfacc15);
+        item.grp.remove(ring);
+        ring.geometry.dispose();
+        ring.material.dispose();
+        item.grp.remove(flagGrp);
+        removingFlags.splice(i, 1);
+        if (item.onComplete) item.onComplete();
+      }
     }
 
     // Island click bounce
@@ -1936,6 +2038,8 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     interactiveMeshes,
     resolveIslandId,
     bounceIsland,
+    getFlagWorldPos,
+    animateRemoveIslandOwner,
     setIslandOwner,
     spawnBurst,
     spawnShockwave,

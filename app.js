@@ -200,16 +200,19 @@ function showToast(msg) {
 const CHARACTER_ROSTER = [
   {
     id: 'richie',
-    name: '財多多',
-    enName: 'CaidouDuo',
+    name: '里奇',
+    enName: 'Rich',
     role: '紅髮黃帽T小富翁・活力衝刺型',
     style: 'richie',
     emoji: '🔴',
     colorHex: '#ef4444',
     bgTint: '#fef9c3',
+    badgeBg: 'linear-gradient(135deg, #ef4444, #f97316)',
     portrait2d: './assets/richie_2d.png',
-    hotspot: { left: 13, top: 2, width: 39, height: 45 },
-    tagPos: 'top: 8px; right: 6px;',
+    cardArt: './assets/char_card_rich.png',
+    skillArt: './assets/char_card_rich.png',
+    sfTheme: { c1: '#b91c1c', c2: '#f59e0b', accent: '#fde047' },
+    slotPos: { left: 8, top: 3, width: 40, height: 47 },
     skill: {
       name: '黃金大撒幣',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -228,9 +231,12 @@ const CHARACTER_ROSTER = [
     emoji: '🔵',
     colorHex: '#0ea5e9',
     bgTint: '#e0f2fe',
+    badgeBg: 'linear-gradient(135deg, #0284c7, #06b6d4)',
     portrait2d: './assets/rocky_2d.png',
-    hotspot: { left: 50, top: 2, width: 45, height: 46 },
-    tagPos: 'bottom: 10px; right: 6px;',
+    cardArt: './assets/char_card_rocky.png',
+    skillArt: './assets/char_card_rocky.png',
+    sfTheme: { c1: '#0369a1', c2: '#06b6d4', accent: '#67e8f9' },
+    slotPos: { left: 52, top: 3, width: 40, height: 47 },
     skill: {
       name: '探險大搶地',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -249,13 +255,16 @@ const CHARACTER_ROSTER = [
     emoji: '🟣',
     colorHex: '#9333ea',
     bgTint: '#f3e8ff',
+    badgeBg: 'linear-gradient(135deg, #7c3aed, #db2777)',
     portrait2d: './assets/zimilu_2d.png',
-    hotspot: { left: 4, top: 38, width: 45, height: 59 },
-    tagPos: 'bottom: 10px; left: 10px;',
+    cardArt: './assets/char_card_zimilu.png',
+    skillArt: './assets/zimilu_skill_cutin.png',
+    sfTheme: { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' },
+    slotPos: { left: 5, top: 48, width: 42, height: 49 },
     skill: {
       name: '星光逆轉咒',
       condition: '付給同一位對手 5 次過路費後即可使用',
-      desc: '將對手隨機 1 座地產淨化變回空地，並從對手吸取 $1,200 魔力金幣！'
+      desc: '將對手隨機 1 座地產淨化變回空地（鏡頭追蹤收除旗幟！），並從對手吸取 $1,200 魔力金幣！'
     },
     shirtColor: 0x7d4ca8,
     pantsColor: 0x4e4c59,
@@ -270,9 +279,12 @@ const CHARACTER_ROSTER = [
     emoji: '🟢',
     colorHex: '#16a34a',
     bgTint: '#dcfce7',
+    badgeBg: 'linear-gradient(135deg, #15803d, #10b981)',
     portrait2d: './assets/afu_2d.png',
-    hotspot: { left: 52, top: 41, width: 45, height: 57 },
-    tagPos: 'bottom: 10px; right: 10px;',
+    cardArt: './assets/char_card_afu.png',
+    skillArt: './assets/char_card_afu.png',
+    sfTheme: { c1: '#14532d', c2: '#10b981', accent: '#fde047' },
+    slotPos: { left: 53, top: 48, width: 42, height: 49 },
     skill: {
       name: '大亨免租盾',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -308,7 +320,7 @@ const titleScreenEl = document.getElementById('title-screen');
 const titleFlashEl = document.getElementById('title-transition-flash');
 const introOverlayEl = document.getElementById('intro-overlay');
 const charOverlayEl = document.getElementById('char-select-overlay');
-const charHotspotsEl = document.getElementById('char-hotspots');
+const charEntitiesEl = document.getElementById('char-entities');
 const charSelectedInfoEl = document.getElementById('char-selected-info');
 const startGameBtn = document.getElementById('btn-start-game');
 const gameTimerPillEl = document.getElementById('game-timer-pill');
@@ -368,71 +380,33 @@ document.getElementById('btn-back-intro').addEventListener('click', () => {
   introOverlayEl.classList.remove('hidden');
 });
 
-// 使用離屏 WebGL 渲染器為每位 3D 角色拍攝專屬大頭照預覽
-function generateCharacterPreviews() {
-  const previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  previewRenderer.setSize(220, 220);
-  previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
-  previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-  previewRenderer.toneMappingExposure = 1.16;
-
-  const previewScene = new THREE.Scene();
-  const previewCam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
-  previewCam.position.set(0.36, 0.58, 2.05);
-  previewCam.lookAt(0, 0.50, 0);
-
-  const dirLight = new THREE.DirectionalLight(0xfff7e6, 2.1);
-  dirLight.position.set(2.2, 3.2, 2.4);
-  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.9);
-  rimLight.position.set(-2.0, 2.0, -1.8);
-  const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x38bdf8, 0.9);
-  previewScene.add(dirLight, rimLight, hemiLight);
-
-  const urls = CHARACTER_ROSTER.map((c) => {
-    const walker = createChibiWalker(c);
-    walker.mesh.rotation.y = 0.22;
-    previewScene.add(walker.mesh);
-    previewRenderer.render(previewScene, previewCam);
-    const dataUrl = previewRenderer.domElement.toDataURL('image/png');
-    previewScene.remove(walker.mesh);
-    return dataUrl;
-  });
-
-  previewRenderer.dispose();
-  return urls;
-}
-
-const charPreviewUrls = generateCharacterPreviews();
-
 function renderCharSelect() {
-  charHotspotsEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => {
-    const h = c.hotspot;
+  charEntitiesEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => {
+    const pos = c.slotPos;
     const isSel = idx === selectedCharIdx;
-    const imgW = (100 / h.width) * 100;
-    const imgH = (100 / h.height) * 100;
-    const imgL = -(h.left / h.width) * 100;
-    const imgT = -(h.top / h.height) * 100;
     return `
       <button
         type="button"
-        class="char-hotspot ${isSel ? 'active' : ''}"
+        class="char-entity ${isSel ? 'active' : ''}"
         data-cidx="${idx}"
         aria-label="選擇 ${c.name} ${c.enName}"
-        style="left:${h.left}%; top:${h.top}%; width:${h.width}%; height:${h.height}%; --char-glow:${c.colorHex};"
+        style="left:${pos.left}%; top:${pos.top}%; width:${pos.width}%; height:${pos.height}%; --char-glow:${c.colorHex};"
       >
-        <span class="char-hotspot-cutout">
-          <img src="./assets/char_select_bg.jpg" alt="" style="width:${imgW}%; height:${imgH}%; left:${imgL}%; top:${imgT}%;" />
+        <span class="char-entity-aura" aria-hidden="true"></span>
+        <img class="char-entity-sprite" src="${c.cardArt}" alt="${c.name}" />
+        <span class="char-entity-nameplate" style="--badge-bg:${c.badgeBg}">
+          <span>${c.name}</span>
+          <small>${c.enName}</small>
         </span>
-        <span class="char-hotspot-tag" style="${c.tagPos || ''}">✓ ${c.name}</span>
+        <span class="char-entity-check" aria-hidden="true">✓</span>
       </button>
     `;
   }).join('');
 
   const sel = CHARACTER_ROSTER[selectedCharIdx];
   charSelectedInfoEl.innerHTML = `
-    <div class="char-info-3d" style="background:${sel.bgTint}">
-      <span class="char-view-tag tag-3d">3D</span>
-      <img class="char-preview-img" src="${charPreviewUrls[selectedCharIdx]}" alt="${sel.name} 3D" />
+    <div class="char-info-avatar" style="background:${sel.bgTint}">
+      <img class="char-preview-img" src="${sel.portrait2d}" alt="${sel.name} 頭像" />
     </div>
     <div style="flex:1; min-width:0;">
       <div class="char-name-row">
@@ -450,7 +424,7 @@ function renderCharSelect() {
     </div>
   `;
 
-  charHotspotsEl.querySelectorAll('.char-hotspot').forEach((btn) => {
+  charEntitiesEl.querySelectorAll('.char-entity').forEach((btn) => {
     btn.addEventListener('click', () => {
       audio.unlock();
       audio.playUiClick();
@@ -563,9 +537,12 @@ function initPlayersWithSelection() {
       freeRentShields: 0,
       skill: c1.skill,
       portrait2d: c1.portrait2d,
+      cardArt: c1.cardArt,
+      skillArt: c1.skillArt,
+      sfTheme: c1.sfTheme,
       token: t1,
-      charPreviewUrl: charPreviewUrls[c1Idx],
-      bubble: attachMovingBubble(t1.mesh, charPreviewUrls[c1Idx]),
+      charPreviewUrl: c1.portrait2d,
+      bubble: attachMovingBubble(t1.mesh, c1.portrait2d),
       offset: new THREE.Vector3(-0.48, 0, 1.05)
     },
     {
@@ -585,9 +562,12 @@ function initPlayersWithSelection() {
       freeRentShields: 0,
       skill: c2.skill,
       portrait2d: c2.portrait2d,
+      cardArt: c2.cardArt,
+      skillArt: c2.skillArt,
+      sfTheme: c2.sfTheme,
       token: t2,
-      charPreviewUrl: charPreviewUrls[c2Idx],
-      bubble: attachMovingBubble(t2.mesh, charPreviewUrls[c2Idx]),
+      charPreviewUrl: c2.portrait2d,
+      bubble: attachMovingBubble(t2.mesh, c2.portrait2d),
       offset: new THREE.Vector3(0.48, 0, 1.05)
     }
   ];
@@ -776,6 +756,9 @@ function finishGameWithResult(reasonText) {
 function startNewGame() {
   gameStarted = true;
   gameOver = false;
+  isAnimatingMove = false;
+  pendingPurifyIsland = null;
+  skillFxOverlayEl.classList.add('hidden');
   currentTurn = 0;
   ownership.clear();
   ISLANDS.forEach((isl) => world.setIslandOwner(isl.id, null));
@@ -1115,8 +1098,25 @@ function handleLanding(player) {
           ]
         });
       } else {
+        audio.playPayRent();
+        const shortage = Math.max(0, isl.cost - player.money);
         updateGameHUD(`資金不足購買 ${isl.name}`);
-        setTimeout(endTurn, 850);
+        showToast(`💸 資產不足！購買「${isl.name}」還差 $${shortage.toLocaleString()}`);
+        showModal({
+          badge: `💸 資產不足・${isl.price}`,
+          title: `資產不夠，無法購買「${isl.name}」！`,
+          desc: `地產價格 $${isl.cost.toLocaleString()}，你目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
+          buttons: [
+            {
+              label: '😅 知道了，下次再買',
+              primary: true,
+              onClick: () => {
+                audio.playUiClick();
+                endTurn();
+              }
+            }
+          ]
+        });
       }
       return;
     } else if (ownerId !== player.id) {
@@ -1231,6 +1231,9 @@ rollDiceBtn.addEventListener('click', () => {
   if (currentTurn === 0) rollDiceAndMove();
 });
 
+const closeSkillFxBtn = document.getElementById('btn-close-skill-fx');
+let pendingPurifyIsland = null;
+
 function activatePlayerSkill() {
   if (!gameStarted || gameOver || isAnimatingMove || currentTurn !== 0 || !players[0] || !players[0].skillReady) {
     return;
@@ -1241,6 +1244,8 @@ function activatePlayerSkill() {
   p.tollPaidByTarget[targetId] = 0;
   p.skillReady = false;
   p.skillTargetId = null;
+  pendingPurifyIsland = null;
+  isAnimatingMove = true;
 
   let resultText = p.skill.desc;
   if (p.charId === 'richie') {
@@ -1267,12 +1272,10 @@ function activatePlayerSkill() {
     p.money += drain;
     if (oppOwned.length > 0) {
       const targetIsl = oppOwned[Math.floor(Math.random() * oppOwned.length)];
-      ownership.delete(targetIsl.id);
-      world.setIslandOwner(targetIsl.id, null);
-      world.bounceIsland(targetIsl.id);
-      resultText = `將對手的「${targetIsl.name}」淨化變回空地，並吸取 $${drain.toLocaleString()} 魔力金幣！`;
+      pendingPurifyIsland = targetIsl;
+      resultText = `施展星光逆轉咒！吸取對手 $${drain.toLocaleString()} 魔力金幣，並鎖定淨化對手的「${targetIsl.name}」旗幟！`;
     } else {
-      resultText = `吸取了對手 $${drain.toLocaleString()} 魔力金幣！`;
+      resultText = `吸取了對手 $${drain.toLocaleString()} 魔力金幣！（對手目前尚無地產）`;
     }
   } else {
     p.money += 1000;
@@ -1287,27 +1290,82 @@ function activatePlayerSkill() {
   world.spawnBurst(burstPos, [0xffe600, 0xff2e93, 0x06b6d4], 32);
   world.spawnShockwave(axialToWorld(isl.q, isl.r, isl.elevation + 0.2), 0xff2e93);
 
-  skillFxAvatarEl.src = p.portrait2d;
+  const theme = p.sfTheme || { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' };
+  skillFxOverlayEl.style.setProperty('--sf-c1', theme.c1);
+  skillFxOverlayEl.style.setProperty('--sf-c2', theme.c2);
+  skillFxOverlayEl.style.setProperty('--sf-accent', theme.accent);
+
+  skillFxAvatarEl.src = p.skillArt || p.cardArt || p.portrait2d;
   skillFxCasterEl.textContent = `${p.name}・${p.charEnName}`;
   skillFxTitleEl.textContent = `⚡ ${p.skill.name}`;
   skillFxDescEl.textContent = resultText;
+  closeSkillFxBtn.textContent = pendingPurifyIsland ? '🔮 觀看星光收旗！' : '✨ 太帥啦！繼續冒險';
+
+  skillFxOverlayEl.classList.add('hidden');
+  void skillFxOverlayEl.offsetWidth;
   skillFxOverlayEl.classList.remove('hidden');
   updateGameHUD(`⚡ 發動必殺技「${p.skill.name}」！`);
 }
 
 useSkillBtn.addEventListener('click', activatePlayerSkill);
-document.getElementById('btn-close-skill-fx').addEventListener('click', () => {
+closeSkillFxBtn.addEventListener('click', () => {
   audio.playUiClick();
   skillFxOverlayEl.classList.add('hidden');
+
+  if (pendingPurifyIsland) {
+    const targetIsl = pendingPurifyIsland;
+    pendingPurifyIsland = null;
+    const flagPos = world.getFlagWorldPos(targetIsl.id);
+    flyTo(
+      flagPos.clone().add(new THREE.Vector3(3.1, 3.4, 4.4)),
+      flagPos.clone().add(new THREE.Vector3(0, 0.55, 0))
+    );
+    updateGameHUD(`🔮 鏡頭鎖定「${targetIsl.name}」・星光收旗中…`);
+    showToast(`🔮 星光逆轉咒命中！正在收掉「${targetIsl.name}」的對手旗幟…`);
+
+    setTimeout(() => {
+      audio.playFlagVanish();
+      world.animateRemoveIslandOwner(targetIsl.id, () => {
+        ownership.delete(targetIsl.id);
+        updateGameHUD(`✨ 「${targetIsl.name}」旗幟已收除！變回空地！`);
+        showToast(`✨ 「${targetIsl.name}」已被紫米露淨化回空地！`);
+        setTimeout(() => {
+          if (players[0]) focusOnPlayer(players[0]);
+          isAnimatingMove = false;
+          updateGameHUD('輪到你擲骰子！');
+        }, 800);
+      });
+    }, 650);
+  } else {
+    isAnimatingMove = false;
+    updateGameHUD('輪到你擲骰子！');
+  }
 });
 
 window.__debugFillSkill = () => {
   if (!players[0]) return;
+  if (players[1] && getOwnedIslands(players[1]).length === 0) {
+    ownership.set('candy_town', 1);
+    world.setIslandOwner('candy_town', players[1].color);
+  }
   players[0].tollPaidByTarget[1] = 5;
   players[0].skillReady = true;
   players[0].skillTargetId = 1;
   audio.playSkillReady();
   updateGameHUD(`⚡ 必殺技「${players[0].skill.name}」已就緒！`);
+};
+
+window.__debugLowCashBuy = () => {
+  if (!players[0] || isAnimatingMove) return;
+  const targetIsl = ISLANDS[1];
+  players[0].money = 200;
+  ownership.delete(targetIsl.id);
+  world.setIslandOwner(targetIsl.id, null);
+  players[0].tileIdx = 1;
+  const pPos = axialToWorld(targetIsl.q, targetIsl.r, targetIsl.elevation + 0.2).add(players[0].offset);
+  players[0].token.mesh.position.copy(pPos);
+  currentTurn = 0;
+  handleLanding(players[0]);
 };
 
 window.__debugEndGame = (winnerIdx = 0) => {
@@ -1326,6 +1384,7 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
   window.addEventListener('keydown', (e) => {
     if (e.altKey && e.shiftKey && e.code === 'KeyS') window.__debugFillSkill();
     if (e.altKey && e.shiftKey && e.code === 'KeyW') window.__debugEndGame(0);
+    if (e.altKey && e.shiftKey && e.code === 'KeyB') window.__debugLowCashBuy();
   });
 }
 

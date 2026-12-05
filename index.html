@@ -83,7 +83,7 @@
       <div class="monopoly-bar" id="monopoly-bar">
         <div class="player-pill active-turn" id="p1-pill">
           <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
-          <span id="p1-name">你 (財多多)</span>
+          <span id="p1-name">你 (里奇)</span>
           <span class="player-money" id="p1-money">$5,000</span>
         </div>
         <button type="button" class="jump-roof-btn" id="btn-jump-current" title="跳上或持續在屋頂上跳躍">🦘 跳上屋頂</button>
@@ -118,20 +118,25 @@
         </button>
       </div>
 
-      <!-- 技能發動全螢幕特效提示彈層 -->
+      <!-- 快打旋風風格・技能發動全螢幕必殺技 Cut-In 特效視窗 -->
       <div class="skill-fx-overlay hidden" id="skill-fx-overlay" role="dialog" aria-modal="true">
-        <div class="skill-fx-rays" aria-hidden="true"></div>
-        <div class="skill-fx-card" id="skill-fx-card">
-          <div class="skill-fx-badge">⚡ ULTIMATE SKILL・專屬必殺技發動！</div>
-          <div class="skill-fx-body">
-            <img class="skill-fx-avatar" id="skill-fx-avatar" src="" alt="" />
-            <div class="skill-fx-info">
-              <div class="skill-fx-caster" id="skill-fx-caster">財多多 CaidouDuo</div>
+        <div class="sf-flash" aria-hidden="true"></div>
+        <div class="sf-cutin-band" id="skill-fx-card">
+          <div class="sf-halftone-bg" aria-hidden="true"></div>
+          <div class="sf-speedlines" aria-hidden="true"></div>
+          <div class="sf-cutin-inner">
+            <div class="sf-cutin-art-wrap">
+              <div class="sf-art-aura" aria-hidden="true"></div>
+              <img class="sf-cutin-art" id="skill-fx-avatar" src="" alt="" />
+            </div>
+            <div class="sf-cutin-copy">
+              <div class="skill-fx-badge">⚡ SUPER ART !!・專屬必殺技發動</div>
+              <div class="skill-fx-caster" id="skill-fx-caster">里奇 Rich</div>
               <h3 class="skill-fx-title" id="skill-fx-title">黃金大撒幣</h3>
               <p class="skill-fx-desc" id="skill-fx-desc"></p>
+              <button type="button" class="start-game-btn sf-confirm-btn" id="btn-close-skill-fx">✨ 太帥啦！繼續冒險</button>
             </div>
           </div>
-          <button type="button" class="start-game-btn" id="btn-close-skill-fx">✨ 太帥啦！繼續冒險</button>
         </div>
       </div>
 
@@ -166,45 +171,69 @@
     </div>
     <div class="title-transition-flash" id="title-transition-flash" aria-hidden="true"></div>
 
-    <!-- 玩法介紹與勝利模式選擇介面 (開局第一頁) -->
+    <!-- 玩法介紹與勝利模式選擇介面 (開局第一頁・華麗街機派對風) -->
     <div class="char-select-overlay hidden" id="intro-overlay" role="dialog" aria-modal="true">
       <div class="char-panel intro-panel">
-        <div class="modal-badge">📖 HOW TO PLAY・玩法介紹</div>
-        <h2 class="char-heading">歡迎來到 3D 大富翁奇幻浮島！</h2>
+        <div class="intro-sparkles" aria-hidden="true">
+          <span class="intro-sp sp1">✦</span>
+          <span class="intro-sp sp2">★</span>
+          <span class="intro-sp sp3">✦</span>
+          <span class="intro-sp sp4">★</span>
+        </div>
+        <div class="modal-badge intro-top-badge">🎮 ISLAND PARTY MODE・玩法與賽制選擇</div>
+        <h2 class="char-heading intro-heading">歡迎來到 3D 大富翁奇幻浮島！</h2>
         <ul class="rules-list">
-          <li>🎲 <strong>擲骰搶地</strong>：輪流擲骰跳躍跨島，每次經過或踩到「GO 起點」領 <strong>+$2,000</strong>，世界時間也會推進 <strong>1 小時</strong>！</li>
-          <li>🏠 <strong>插旗收租</strong>：買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>。</li>
-          <li>🌋 <strong>奇幻事件</strong>：踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
+          <li><span class="rule-tag">🎲 擲骰搶地</span> 輪流擲骰跳躍跨島，每次經過或踩到「GO 起點」領 <strong>+$2,000</strong>，世界時間也會推進 <strong>1 小時</strong>！</li>
+          <li><span class="rule-tag">🏠 插旗收租</span> 買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>；付滿 5 次解鎖角色專屬必殺技！</li>
+          <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
         </ul>
-        <div class="mode-section-title">請選擇本局勝利模式：</div>
+        <div class="mode-section-title">✨ 請選擇本局勝利模式 ✨</div>
         <div class="mode-grid" id="mode-grid">
-          <button type="button" class="mode-card selected" data-mode="quick20">
-            <div class="mode-icon">⚡</div>
-            <div>
-              <div class="char-name">1. 快速賽（計時 20 分鐘）</div>
-              <div class="char-role">限時 20 分鐘，時間到時「現金＋地產價值」總資產最高者獲勝！</div>
+          <button type="button" class="mode-card mode-quick selected" data-mode="quick20">
+            <span class="mode-ribbon">🔥 熱門推薦</span>
+            <span class="mode-selected-check">✓ 已選擇</span>
+            <div class="mode-card-head">
+              <div class="mode-icon">⚡</div>
+              <div>
+                <div class="char-name">快速賽（20 分鐘）</div>
+                <div class="mode-sub">SPEED BLITZ BATTLE</div>
+              </div>
+            </div>
+            <div class="mode-desc">限時 20 分鐘極速交鋒，時間結束時「現金＋地產價值」總資產最高者稱王！</div>
+            <div class="mode-chips">
+              <span class="mode-chip">⏱️ 20:00 倒數</span>
+              <span class="mode-chip">💰 總資產決勝</span>
             </div>
           </button>
-          <button type="button" class="mode-card" data-mode="endurance">
-            <div class="mode-icon">🔥</div>
-            <div>
-              <div class="char-name">2. 持久賽（破產為止）</div>
-              <div class="char-role">不限時間持久對決，直到其中一位玩家破產（低於 $0）為止！</div>
+          <button type="button" class="mode-card mode-endurance" data-mode="endurance">
+            <span class="mode-ribbon">👑 經典硬核</span>
+            <span class="mode-selected-check">✓ 已選擇</span>
+            <div class="mode-card-head">
+              <div class="mode-icon">🔥</div>
+              <div>
+                <div class="char-name">持久賽（破產為止）</div>
+                <div class="mode-sub">SURVIVAL TYCOON</div>
+              </div>
+            </div>
+            <div class="mode-desc">不限時間全力囤地收租，直到其中一位玩家資金歸零破產為止！</div>
+            <div class="mode-chips">
+              <span class="mode-chip">♾️ 不限時對決</span>
+              <span class="mode-chip">💥 破產決勝負</span>
             </div>
           </button>
         </div>
-        <button type="button" class="start-game-btn" id="btn-go-char-select">👉 下一步：選擇角色！</button>
+        <button type="button" class="start-game-btn intro-next-btn" id="btn-go-char-select">👉 下一步：選擇角色！</button>
       </div>
     </div>
 
-    <!-- 開局角色選擇介面 (附圖互動選角 + 技能說明) -->
+    <!-- 開局角色選擇介面 (四位獨立人物+名稱元件 + 大頭貼頭像) -->
     <div class="char-select-overlay hidden" id="char-select-overlay" role="dialog" aria-modal="true">
       <div class="char-panel char-panel-wide">
         <div class="modal-badge">🎭 CHARACTER SELECT・點擊角色選擇夥伴</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
         <div class="char-stage" id="char-stage">
-          <img class="char-stage-base" src="./assets/char_select_bg.jpg" alt="角色選擇插畫" />
-          <div class="char-hotspots" id="char-hotspots"></div>
+          <img class="char-stage-scenery" src="./assets/char_select_scenery.jpg" alt="角色選擇背景" />
+          <div class="char-entities" id="char-entities"></div>
         </div>
         <div class="char-selected-info" id="char-selected-info"></div>
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
