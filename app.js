@@ -210,6 +210,11 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #ef4444, #f97316)',
     portrait2d: './assets/richie_2d.png',
     model3dImage: './assets/char_3d_rich.png',
+    model3dViews: {
+      front: './assets/char_3d_rich.png',
+      side: './assets/char_3d_rich_side.png',
+      back: './assets/char_3d_rich_back.png'
+    },
     cardArt: './assets/char_card_rich.png',
     skillArt: './assets/rich_skill_cutin.png',
     sfTheme: { c1: '#b91c1c', c2: '#f59e0b', accent: '#fde047' },
@@ -235,6 +240,11 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #0284c7, #06b6d4)',
     portrait2d: './assets/rocky_2d.png',
     model3dImage: './assets/char_3d_rocky.png',
+    model3dViews: {
+      front: './assets/char_3d_rocky.png',
+      side: './assets/char_3d_rocky_side.png',
+      back: './assets/char_3d_rocky_back.png'
+    },
     cardArt: './assets/char_card_rocky.png',
     skillArt: './assets/rocky_skill_cutin.png',
     sfTheme: { c1: '#0369a1', c2: '#06b6d4', accent: '#67e8f9' },
@@ -260,6 +270,11 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #7c3aed, #db2777)',
     portrait2d: './assets/zimilu_2d.png',
     model3dImage: './assets/char_3d_zimilu.png',
+    model3dViews: {
+      front: './assets/char_3d_zimilu.png',
+      side: './assets/char_3d_zimilu_side.png',
+      back: './assets/char_3d_zimilu_back.png'
+    },
     cardArt: './assets/char_card_zimilu.png',
     skillArt: './assets/zimilu_skill_cutin.png',
     sfTheme: { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' },
@@ -285,6 +300,11 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #15803d, #10b981)',
     portrait2d: './assets/afu_2d.png',
     model3dImage: './assets/char_3d_afu.png',
+    model3dViews: {
+      front: './assets/char_3d_afu.png',
+      side: './assets/char_3d_afu_side.png',
+      back: './assets/char_3d_afu_back.png'
+    },
     cardArt: './assets/char_card_afu.png',
     skillArt: './assets/afu_skill_cutin.png',
     sfTheme: { c1: '#14532d', c2: '#10b981', accent: '#fde047' },
@@ -533,6 +553,7 @@ function initPlayersWithSelection() {
     hatColor: c1.hatColor,
     style: c1.style,
     model3dImage: c1.model3dImage,
+    model3dViews: c1.model3dViews,
     name: 'P1'
   });
   const t2 = createChibiWalker({
@@ -542,6 +563,7 @@ function initPlayersWithSelection() {
     hatColor: c2.hatColor,
     style: c2.style,
     model3dImage: c2.model3dImage,
+    model3dViews: c2.model3dViews,
     name: 'P2'
   });
 
@@ -1581,6 +1603,20 @@ window.__debugEndGame = (winnerIdx = 0) => {
   finishGameWithResult('🏆 測試結算畫面展示');
 };
 
+let debugViewStep = 0;
+window.__debugRotateTokens = () => {
+  if (!players.length) return;
+  debugViewStep = (debugViewStep + 1) % 4;
+  const offsets = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+  const worldPos = new THREE.Vector3();
+  players.forEach((p) => {
+    p.token.mesh.getWorldPosition(worldPos);
+    const yawToCam = Math.atan2(camera.position.x - worldPos.x, camera.position.z - worldPos.z);
+    p.token.mesh.rotation.y = yawToCam + offsets[debugViewStep];
+    if (p.token.faceCamera) p.token.faceCamera(camera);
+  });
+};
+
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
   window.addEventListener('keydown', (e) => {
     if (e.altKey && e.shiftKey && e.code === 'KeyS') window.__debugFillSkill();
@@ -1589,6 +1625,7 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
     if (e.altKey && e.shiftKey && e.code === 'KeyE') window.__debugTriggerAISkill();
     if (e.altKey && e.shiftKey && e.code === 'KeyI') window.__debugTriggerInflation();
     if (e.altKey && e.shiftKey && e.code === 'KeyM') window.__debugTestInflatedBuy();
+    if (e.altKey && e.shiftKey && e.code === 'KeyR') window.__debugRotateTokens();
   });
 }
 

@@ -3,15 +3,50 @@ import * as THREE from 'three';
 const textureLoader = new THREE.TextureLoader();
 const textureCache = new Map();
 
-const MODEL_3D_BY_STYLE = {
-  richie: './assets/char_3d_rich.png',
-  rocky: './assets/char_3d_rocky.png',
-  explorer: './assets/char_3d_rocky.png',
-  zimilu: './assets/char_3d_zimilu.png',
-  wizard: './assets/char_3d_zimilu.png',
-  afu: './assets/char_3d_afu.png',
-  magnate: './assets/char_3d_afu.png'
+const MODEL_3D_VIEWS_BY_STYLE = {
+  richie: {
+    front: './assets/char_3d_rich.png',
+    side: './assets/char_3d_rich_side.png',
+    back: './assets/char_3d_rich_back.png'
+  },
+  rocky: {
+    front: './assets/char_3d_rocky.png',
+    side: './assets/char_3d_rocky_side.png',
+    back: './assets/char_3d_rocky_back.png'
+  },
+  explorer: {
+    front: './assets/char_3d_rocky.png',
+    side: './assets/char_3d_rocky_side.png',
+    back: './assets/char_3d_rocky_back.png'
+  },
+  zimilu: {
+    front: './assets/char_3d_zimilu.png',
+    side: './assets/char_3d_zimilu_side.png',
+    back: './assets/char_3d_zimilu_back.png'
+  },
+  wizard: {
+    front: './assets/char_3d_zimilu.png',
+    side: './assets/char_3d_zimilu_side.png',
+    back: './assets/char_3d_zimilu_back.png'
+  },
+  afu: {
+    front: './assets/char_3d_afu.png',
+    side: './assets/char_3d_afu_side.png',
+    back: './assets/char_3d_afu_back.png'
+  },
+  magnate: {
+    front: './assets/char_3d_afu.png',
+    side: './assets/char_3d_afu_side.png',
+    back: './assets/char_3d_afu_back.png'
+  }
 };
+
+function normalizeAngle(rad) {
+  let a = rad % (Math.PI * 2);
+  if (a <= -Math.PI) a += Math.PI * 2;
+  if (a > Math.PI) a -= Math.PI * 2;
+  return a;
+}
 
 function loadFigurineTexture(url, onReady) {
   let entry = textureCache.get(url);
@@ -37,7 +72,14 @@ function loadFigurineTexture(url, onReady) {
   return entry.tex;
 }
 
-export function createChibiWalker({ shirtColor = 0xfcd034, colorHex, style = 'richie', model3dImage, name }) {
+export function createChibiWalker({
+  shirtColor = 0xfcd034,
+  colorHex,
+  style = 'richie',
+  model3dImage,
+  model3dViews,
+  name
+}) {
   const group = new THREE.Group();
   group.userData.walkerName = name;
 
@@ -77,13 +119,23 @@ export function createChibiWalker({ shirtColor = 0xfcd034, colorHex, style = 'ri
   baseDisc.receiveShadow = true;
   group.add(goldRim, baseDisc);
 
-  // 立體 Q 版公仔層 (自動保持直立並永遠面向攝影機)
+  // 立體 Q 版多視角公仔層 (依角色與攝影機夾角切換 正面 / 左右側 / 背面)
   const figPivot = new THREE.Group();
   const basePivotY = 0.085;
   figPivot.position.y = basePivotY;
 
   const figHeight = isAfu ? 1.24 : 1.32;
-  const imgUrl = model3dImage || MODEL_3D_BY_STYLE[style] || './assets/char_3d_rich.png';
+  const fallbackViews = MODEL_3D_VIEWS_BY_STYLE[style] || MODEL_3D_VIEWS_BY_STYLE.richie;
+  const views = {
+    front: model3dViews?.front || model3dImage || fallbackViews.front,
+    side: model3dViews?.side || fallbackViews.side,
+    back: model3dViews?.back || fallbackViews.back
+  };
+
+  let baseAspect = 0.85;
+  let activeViewKey = 'front';
+  let activeFlipSign = 1;
+  let lastAppliedToken = '';
 
   const mat = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -91,27 +143,58 @@ export function createChibiWalker({ shirtColor = 0xfcd034, colorHex, style = 'ri
     side: THREE.DoubleSide
   });
 
-  const figMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.12, figHeight), mat);
+  const figMesh = new THREE.Mesh(new THREE.PlaneGeometry(figHeight * baseAspect, figHeight), mat);
   figMesh.position.y = figHeight * 0.5;
   figMesh.castShadow = true;
 
-  const tex = loadFigurineTexture(imgUrl, (loadedTex) => {
-    const img = loadedTex.image;
-    if (img && img.width && img.height) {
-      const aspect = img.width / img.height;
-      figMesh.geometry.dispose();
-      figMesh.geometry = new THREE.PlaneGeometry(figHeight * aspect, figHeight);
-      figMesh.position.y = figHeight * 0.5;
-    }
-  });
-  mat.map = tex;
-  mat.needsUpdate = true;
-
   figMesh.customDepthMaterial = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
-    map: tex,
-    alphaTest: 0.45
+    alphaTest: 0.45,
+    side: THREE.DoubleSide
   });
+
+  const viewStates = {};
+  ['front', 'side', 'back'].forEach((key) => {
+    const state = { loaded: false, tex: null, aspect: baseAspect };
+    state.tex = loadFigurineTexture(views[key], (loadedTex) => {
+      const img = loadedTex.image;
+      if (img && img.width && img.height) {
+        state.aspect = img.width / img.height;
+      }
+      state.loaded = true;
+      if (key === 'front') {
+        baseAspect = state.aspect;
+        figMesh.geometry.dispose();
+        figMesh.geometry = new THREE.PlaneGeometry(figHeight * baseAspect, figHeight);
+        figMesh.position.y = figHeight * 0.5;
+      }
+      applyView(activeViewKey, activeFlipSign, true);
+    });
+    viewStates[key] = state;
+  });
+
+  function applyView(viewKey, flipSign, force = false) {
+    activeViewKey = viewKey;
+    activeFlipSign = flipSign;
+
+    const requested = viewStates[viewKey] || viewStates.front;
+    const resolved = requested.loaded ? requested : viewStates.front;
+    const token = `${resolved === requested ? viewKey : 'front'}|${flipSign}|${resolved.aspect.toFixed(4)}|${baseAspect.toFixed(4)}`;
+    if (!force && token === lastAppliedToken) return;
+    lastAppliedToken = token;
+
+    if (mat.map !== resolved.tex) {
+      mat.map = resolved.tex;
+      mat.needsUpdate = true;
+      figMesh.customDepthMaterial.map = resolved.tex;
+      figMesh.customDepthMaterial.needsUpdate = true;
+    }
+
+    const ratioX = (resolved.aspect || baseAspect) / (baseAspect || 0.85);
+    figMesh.scale.x = flipSign * ratioX;
+  }
+
+  applyView('front', 1, true);
 
   figPivot.add(figMesh);
   group.add(figPivot);
@@ -125,6 +208,17 @@ export function createChibiWalker({ shirtColor = 0xfcd034, colorHex, style = 'ri
       group.getWorldPosition(worldPos);
       const yawToCam = Math.atan2(camera.position.x - worldPos.x, camera.position.z - worldPos.z);
       figPivot.rotation.y = yawToCam - group.rotation.y;
+
+      const rel = normalizeAngle(group.rotation.y - yawToCam);
+      if (Math.abs(rel) < 0.72) {
+        applyView('front', 1);
+      } else if (Math.abs(rel) > 2.38) {
+        applyView('back', 1);
+      } else if (rel > 0) {
+        applyView('side', -1);
+      } else {
+        applyView('side', 1);
+      }
     },
     animateIdle(time) {
       const breath = Math.sin(time * 2.8) * 0.024;
