@@ -85,6 +85,7 @@
           <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
           <span id="p1-name">你 (里奇)</span>
           <span class="player-money" id="p1-money">$5,000</span>
+          <span class="shield-chip hidden" id="p1-shield-chip" title="阿福專屬免租防護盾剩餘次數">🛡️×0</span>
         </div>
         <button type="button" class="jump-roof-btn" id="btn-jump-current" title="跳上或持續在屋頂上跳躍">🦘 跳上屋頂</button>
         <button type="button" class="jump-roof-btn" id="btn-jump-down" style="display:none; background:#00d4ff;" title="跳回地面空地">⬇️ 跳回空地</button>
@@ -97,6 +98,7 @@
           <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
           <span id="p2-name">電腦 (洛奇)</span>
           <span class="player-money" id="p2-money">$5,000</span>
+          <span class="shield-chip hidden" id="p2-shield-chip" title="對手免租防護盾剩餘次數">🛡️×0</span>
           <span class="ai-skill-chip" id="p2-skill-chip" title="對手必殺技能充能進度">⚡0/5</span>
         </div>
         <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
@@ -110,11 +112,7 @@
         <div class="dice-dock-base" aria-hidden="true"></div>
         <button type="button" class="dice-dock-btn" id="btn-roll-dice" aria-label="擲骰子">
           <span class="dice-dock-cube" aria-hidden="true">
-            <span class="dock-pip p1"></span>
-            <span class="dock-pip p2"></span>
             <span class="dock-pip p3 red"></span>
-            <span class="dock-pip p4"></span>
-            <span class="dock-pip p5"></span>
           </span>
           <span class="dice-dock-label">擲骰子</span>
         </button>
@@ -257,17 +255,20 @@
     <!-- 開局角色選擇介面 (四位獨立人物+名稱元件 + 大頭貼頭像) -->
     <div class="char-select-overlay hidden" id="char-select-overlay" role="dialog" aria-modal="true">
       <div class="char-panel char-panel-wide">
-        <div class="modal-badge">🎭 CHARACTER SELECT・點擊角色選擇夥伴</div>
+        <button type="button" class="char-back-btn" id="btn-back-intro">← 返回</button>
+        <div class="modal-badge">🎭 CHARACTER SELECT・點擊角色選擇夥伴，點中間骰子出發！</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
         <div class="char-stage" id="char-stage">
           <img class="char-stage-scenery" src="./assets/char_select_scenery.jpg" alt="角色選擇背景" />
           <div class="char-entities" id="char-entities"></div>
+          <button type="button" class="char-dice-start-btn" id="btn-start-game" aria-label="點擊點數 1 骰子開始遊戲" title="點擊點數 1 骰子開始大富翁冒險！">
+            <span class="char-start-dice-cube" aria-hidden="true">
+              <span class="char-start-pip-one"></span>
+            </span>
+            <span class="char-start-dice-tag">開始遊戲</span>
+          </button>
         </div>
         <div class="char-selected-info" id="char-selected-info"></div>
-        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
-          <button type="button" class="modal-btn secondary" id="btn-back-intro">← 返回玩法模式</button>
-          <button type="button" class="start-game-btn" id="btn-start-game">🎮 開始大富翁冒險！</button>
-        </div>
       </div>
     </div>
 

@@ -1703,6 +1703,26 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
   const activeParticles = [];
   const activeRings = [];
   const removingFlags = [];
+  const plantingFlags = [];
+  const coinAnimations = [];
+
+  const coinGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.045, 14);
+  coinGeo.rotateX(Math.PI / 2);
+
+  function createGoldCoinMesh() {
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.42,
+      metalness: 0.78,
+      roughness: 0.22,
+      transparent: true,
+      opacity: 1
+    });
+    const m = new THREE.Mesh(coinGeo, mat);
+    m.castShadow = true;
+    return m;
+  }
 
   function spawnBurst(worldPos, colors = [0xffe600, 0xff2e4c, 0x00d4ff], count = 18) {
     for (let i = 0; i < count; i++) {
@@ -1799,6 +1819,97 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       elapsed: 0,
       duration: 1.45,
       lastBurst: 0,
+      onComplete
+    });
+  }
+
+  function animatePlantIslandOwner(islandId, colorHex, onComplete) {
+    setIslandOwner(islandId, colorHex);
+    const flagGrp = ownerFlags.get(islandId);
+    if (!flagGrp) {
+      if (onComplete) onComplete();
+      return;
+    }
+
+    const targetY = flagGrp.position.y;
+    flagGrp.position.y = targetY + 2.9;
+    flagGrp.scale.setScalar(0.35);
+
+    plantingFlags.push({
+      islandId,
+      flagGrp,
+      targetY,
+      startY: targetY + 2.9,
+      elapsed: 0,
+      duration: 1.05,
+      impactFired: false,
+      onComplete
+    });
+  }
+
+  function spawnCoinShower(targetPos, { count = 36, duration = 1.75, onComplete } = {}) {
+    const base = targetPos.clone();
+    const coins = [];
+    for (let i = 0; i < count; i++) {
+      const mesh = createGoldCoinMesh();
+      const angle = Math.random() * Math.PI * 2;
+      const rad = Math.random() * 0.95;
+      const sx = base.x + Math.cos(angle) * rad;
+      const sz = base.z + Math.sin(angle) * rad;
+      const sy = base.y + 3.4 + Math.random() * 2.0;
+      mesh.position.set(sx, sy, sz);
+      mesh.visible = false;
+      worldGroup.add(mesh);
+      coins.push({
+        mesh,
+        delay: (i / count) * 0.72,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -1.8 - Math.random() * 2.2,
+        vz: (Math.random() - 0.5) * 1.4,
+        floorY: base.y + 0.24,
+        spinX: 6 + Math.random() * 6,
+        spinY: 8 + Math.random() * 8
+      });
+    }
+    coinAnimations.push({
+      type: 'shower',
+      base,
+      coins,
+      elapsed: 0,
+      duration,
+      onComplete
+    });
+  }
+
+  function spawnCoinTransfer(fromPos, toPos, { count = 18, duration = 1.35, onProgress, onComplete } = {}) {
+    const start = fromPos.clone().add(new THREE.Vector3(0, 0.95, 0));
+    const end = toPos.clone().add(new THREE.Vector3(0, 0.95, 0));
+    const coins = [];
+    for (let i = 0; i < count; i++) {
+      const mesh = createGoldCoinMesh();
+      mesh.position.copy(start);
+      mesh.visible = false;
+      worldGroup.add(mesh);
+      coins.push({
+        mesh,
+        delay: (i / count) * 0.28,
+        flightDur: Math.max(0.55, duration - 0.3),
+        arcHeight: 2.5 + Math.random() * 1.0,
+        lateralX: (Math.random() - 0.5) * 0.85,
+        lateralZ: (Math.random() - 0.5) * 0.85,
+        spinX: 8 + Math.random() * 6,
+        spinY: 10 + Math.random() * 8
+      });
+    }
+    spawnBurst(start, [0xfacc15, 0xf59e0b, 0xffffff], 14);
+    coinAnimations.push({
+      type: 'transfer',
+      start,
+      end,
+      coins,
+      elapsed: 0,
+      duration,
+      onProgress,
       onComplete
     });
   }
@@ -1924,6 +2035,118 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       }
     }
 
+    // Animated flag planting sequence (Rocky skill)
+    for (let i = plantingFlags.length - 1; i >= 0; i--) {
+      const item = plantingFlags[i];
+      item.elapsed += dt;
+      const p = Math.min(1, item.elapsed / item.duration);
+      const { flagGrp, targetY, startY } = item;
+
+      if (p < 0.62) {
+        const k = p / 0.62;
+        const drop = k * k;
+        flagGrp.position.y = startY + (targetY - startY) * drop;
+        flagGrp.rotation.y = (1 - drop) * Math.PI * 3;
+        flagGrp.scale.setScalar(0.35 + drop * 0.75);
+      } else {
+        if (!item.impactFired) {
+          item.impactFired = true;
+          const flagWorld = getFlagWorldPos(item.islandId);
+          bounceIsland(item.islandId);
+          spawnBurst(flagWorld.clone().add(new THREE.Vector3(0, 0.55, 0)), [0x0ea5e9, 0xfacc15, 0xffffff], 30);
+          spawnShockwave(flagWorld, 0x0ea5e9);
+        }
+        const k = (p - 0.62) / 0.38;
+        const settle = Math.sin(k * Math.PI) * 0.14 * (1 - k);
+        flagGrp.position.y = targetY + settle;
+        flagGrp.rotation.y = 0;
+        flagGrp.scale.setScalar(1.0 + Math.sin(k * Math.PI) * 0.08 * (1 - k));
+      }
+
+      if (p >= 1) {
+        flagGrp.position.y = targetY;
+        flagGrp.rotation.y = 0;
+        flagGrp.scale.set(1, 1, 1);
+        plantingFlags.splice(i, 1);
+        if (item.onComplete) item.onComplete();
+      }
+    }
+
+    // 3D Gold Coin Animations (Shower + Camera-Tracked Transfer)
+    for (let i = coinAnimations.length - 1; i >= 0; i--) {
+      const anim = coinAnimations[i];
+      anim.elapsed += dt;
+      const progress = Math.min(1, anim.elapsed / anim.duration);
+
+      if (anim.type === 'shower') {
+        anim.coins.forEach((c) => {
+          if (anim.elapsed < c.delay) return;
+          c.mesh.visible = true;
+          c.vy -= 14.5 * dt;
+          c.mesh.position.x += c.vx * dt;
+          c.mesh.position.y += c.vy * dt;
+          c.mesh.position.z += c.vz * dt;
+          if (c.mesh.position.y < c.floorY) {
+            c.mesh.position.y = c.floorY;
+            c.vy = Math.abs(c.vy) * 0.42;
+            c.vx *= 0.65;
+            c.vz *= 0.65;
+          }
+          c.mesh.rotation.x += c.spinX * dt;
+          c.mesh.rotation.y += c.spinY * dt;
+          if (progress > 0.78) {
+            const fade = Math.max(0, 1 - (progress - 0.78) / 0.22);
+            c.mesh.material.opacity = fade;
+            c.mesh.scale.setScalar(Math.max(0.05, fade));
+          }
+        });
+        if (anim.elapsed >= anim.duration) {
+          anim.coins.forEach((c) => {
+            worldGroup.remove(c.mesh);
+            c.mesh.material.dispose();
+          });
+          coinAnimations.splice(i, 1);
+          if (anim.onComplete) anim.onComplete();
+        }
+      } else if (anim.type === 'transfer') {
+        const centroid = new THREE.Vector3();
+        let visCount = 0;
+        anim.coins.forEach((c) => {
+          const localElapsed = anim.elapsed - c.delay;
+          if (localElapsed < 0) return;
+          const u = Math.min(1, localElapsed / c.flightDur);
+          c.mesh.visible = u < 1;
+          const arc = Math.sin(u * Math.PI);
+          const pos = anim.start.clone().lerp(anim.end, u);
+          pos.x += c.lateralX * arc;
+          pos.z += c.lateralZ * arc;
+          pos.y += arc * c.arcHeight;
+          c.mesh.position.copy(pos);
+          c.mesh.rotation.x += c.spinX * dt;
+          c.mesh.rotation.y += c.spinY * dt;
+          if (u < 1) {
+            centroid.add(pos);
+            visCount++;
+          }
+        });
+        if (anim.onProgress) {
+          if (visCount > 0) centroid.divideScalar(visCount);
+          else centroid.copy(anim.start).lerp(anim.end, progress);
+          anim.onProgress(centroid, progress);
+        }
+        if (anim.elapsed >= anim.duration) {
+          spawnBurst(anim.end, [0xfacc15, 0xf59e0b, 0xffffff], 24);
+          spawnShockwave(anim.end, 0xfacc15);
+          anim.coins.forEach((c) => {
+            worldGroup.remove(c.mesh);
+            c.mesh.material.dispose();
+          });
+          coinAnimations.splice(i, 1);
+          if (anim.onComplete) anim.onComplete();
+        }
+      }
+    }
+
     // Island click bounce
     for (const [id, t] of bounceTimers.entries()) {
       const grp = islandGroups.get(id);
@@ -2040,6 +2263,9 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     bounceIsland,
     getFlagWorldPos,
     animateRemoveIslandOwner,
+    animatePlantIslandOwner,
+    spawnCoinShower,
+    spawnCoinTransfer,
     setIslandOwner,
     spawnBurst,
     spawnShockwave,
