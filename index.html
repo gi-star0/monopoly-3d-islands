@@ -97,7 +97,9 @@
           <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
           <span id="p2-name">電腦 (洛奇)</span>
           <span class="player-money" id="p2-money">$5,000</span>
+          <span class="ai-skill-chip" id="p2-skill-chip" title="對手必殺技能充能進度">⚡0/5</span>
         </div>
+        <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
         <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
         <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
       </div>
@@ -130,11 +132,37 @@
               <img class="sf-cutin-art" id="skill-fx-avatar" src="" alt="" />
             </div>
             <div class="sf-cutin-copy">
-              <div class="skill-fx-badge">⚡ SUPER ART !!・專屬必殺技發動</div>
+              <div class="skill-fx-badge" id="skill-fx-badge">⚡ SUPER ART !!・專屬必殺技發動</div>
               <div class="skill-fx-caster" id="skill-fx-caster">里奇 Rich</div>
               <h3 class="skill-fx-title" id="skill-fx-title">黃金大撒幣</h3>
               <p class="skill-fx-desc" id="skill-fx-desc"></p>
               <button type="button" class="start-game-btn sf-confirm-btn" id="btn-close-skill-fx">✨ 太帥啦！繼續冒險</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 通貨膨脹全螢幕漫畫點點視窗 (雙方現金總和 >= $20,000 觸發) -->
+      <div class="skill-fx-overlay inflation-overlay hidden" id="inflation-fx-overlay" role="dialog" aria-modal="true">
+        <div class="sf-flash" aria-hidden="true"></div>
+        <div class="sf-cutin-band inflation-band">
+          <div class="sf-halftone-bg" aria-hidden="true"></div>
+          <div class="sf-speedlines" aria-hidden="true"></div>
+          <div class="sf-cutin-inner inflation-inner">
+            <div class="inflation-emblem-wrap" aria-hidden="true">
+              <div class="sf-art-aura"></div>
+              <div class="inflation-emblem">
+                <span class="inflation-emoji">📈</span>
+                <span class="inflation-mult">×2</span>
+                <span class="inflation-coins">💸💰🔥</span>
+              </div>
+            </div>
+            <div class="sf-cutin-copy">
+              <div class="skill-fx-badge inflation-badge">🚨 WORLD ECONOMY EVENT !!・全島經濟劇變</div>
+              <div class="skill-fx-caster" id="inflation-cash-readout">雙方現金總和突破 $20,000！</div>
+              <h3 class="skill-fx-title">📈 通貨膨脹來襲！</h3>
+              <p class="skill-fx-desc" id="inflation-fx-desc">全島資金湧入引發超級通膨！即日起，所有<strong>「購買資產價格」</strong>與<strong>「過路費」</strong>全面上漲 <strong>2 倍</strong>！</p>
+              <button type="button" class="start-game-btn sf-confirm-btn" id="btn-close-inflation-fx">🔥 進入 2 倍通膨時代！</button>
             </div>
           </div>
         </div>

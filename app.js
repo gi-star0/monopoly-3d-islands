@@ -210,7 +210,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #ef4444, #f97316)',
     portrait2d: './assets/richie_2d.png',
     cardArt: './assets/char_card_rich.png',
-    skillArt: './assets/char_card_rich.png',
+    skillArt: './assets/rich_skill_cutin.png',
     sfTheme: { c1: '#b91c1c', c2: '#f59e0b', accent: '#fde047' },
     slotPos: { left: 8, top: 3, width: 40, height: 47 },
     skill: {
@@ -234,7 +234,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #0284c7, #06b6d4)',
     portrait2d: './assets/rocky_2d.png',
     cardArt: './assets/char_card_rocky.png',
-    skillArt: './assets/char_card_rocky.png',
+    skillArt: './assets/rocky_skill_cutin.png',
     sfTheme: { c1: '#0369a1', c2: '#06b6d4', accent: '#67e8f9' },
     slotPos: { left: 52, top: 3, width: 40, height: 47 },
     skill: {
@@ -282,7 +282,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #15803d, #10b981)',
     portrait2d: './assets/afu_2d.png',
     cardArt: './assets/char_card_afu.png',
-    skillArt: './assets/char_card_afu.png',
+    skillArt: './assets/afu_skill_cutin.png',
     sfTheme: { c1: '#14532d', c2: '#10b981', accent: '#fde047' },
     slotPos: { left: 53, top: 48, width: 42, height: 49 },
     skill: {
@@ -443,16 +443,22 @@ const p1MoneyEl = document.getElementById('p1-money');
 const p2MoneyEl = document.getElementById('p2-money');
 const p1PillEl = document.getElementById('p1-pill');
 const p2PillEl = document.getElementById('p2-pill');
+const p2SkillChipEl = document.getElementById('p2-skill-chip');
+const inflationPillEl = document.getElementById('inflation-pill');
 const diceDockEl = document.getElementById('dice-dock');
 const rollDiceBtn = document.getElementById('btn-roll-dice');
 const useSkillBtn = document.getElementById('btn-use-skill');
 const skillBtnLabelEl = document.getElementById('skill-btn-label');
 const skillChargePillEl = document.getElementById('skill-charge-pill');
 const skillFxOverlayEl = document.getElementById('skill-fx-overlay');
+const skillFxBadgeEl = document.getElementById('skill-fx-badge');
 const skillFxAvatarEl = document.getElementById('skill-fx-avatar');
 const skillFxCasterEl = document.getElementById('skill-fx-caster');
 const skillFxTitleEl = document.getElementById('skill-fx-title');
 const skillFxDescEl = document.getElementById('skill-fx-desc');
+const inflationOverlayEl = document.getElementById('inflation-fx-overlay');
+const inflationCashReadoutEl = document.getElementById('inflation-cash-readout');
+const closeInflationFxBtn = document.getElementById('btn-close-inflation-fx');
 const jumpCurrentBtn = document.getElementById('btn-jump-current');
 const jumpDownBtn = document.getElementById('btn-jump-down');
 const gameStatusEl = document.getElementById('game-status');
@@ -469,6 +475,20 @@ let currentTurn = 0;
 let isAnimatingMove = false;
 let gameOver = false;
 let gameStarted = false;
+let inflationActive = false;
+let pendingAfterInflation = null;
+
+function getPriceMultiplier() {
+  return inflationActive ? 2 : 1;
+}
+
+function getEffectiveCost(isl) {
+  return (isl?.cost || 0) * getPriceMultiplier();
+}
+
+function getEffectiveToll(isl) {
+  return Math.round(getEffectiveCost(isl) * 0.35);
+}
 
 function initPlayersWithSelection() {
   players.forEach((p) => scene.remove(p.token.mesh));
@@ -521,6 +541,7 @@ function initPlayersWithSelection() {
     {
       id: 0,
       charId: c1.id,
+      charName: c1.name,
       charEnName: c1.enName,
       name: `你 (${c1.name})`,
       shortName: '你',
@@ -534,6 +555,7 @@ function initPlayersWithSelection() {
       tollPaidByTarget: {},
       skillReady: false,
       skillTargetId: null,
+      skillHoldTurns: 0,
       freeRentShields: 0,
       skill: c1.skill,
       portrait2d: c1.portrait2d,
@@ -548,6 +570,7 @@ function initPlayersWithSelection() {
     {
       id: 1,
       charId: c2.id,
+      charName: c2.name,
       charEnName: c2.enName,
       name: `電腦 (${c2.name})`,
       shortName: '電腦',
@@ -559,6 +582,7 @@ function initPlayersWithSelection() {
       tollPaidByTarget: {},
       skillReady: false,
       skillTargetId: null,
+      skillHoldTurns: 0,
       freeRentShields: 0,
       skill: c2.skill,
       portrait2d: c2.portrait2d,
@@ -608,6 +632,15 @@ function updateGameHUD(statusText) {
     skillBtnLabelEl.textContent = readyNow ? p1.skill.name : '必殺技能';
     skillChargePillEl.textContent = readyNow ? 'MAX!' : `${maxTolls}/5`;
     useSkillBtn.title = `${p1.skill.name}（${p1.skill.condition}）：${p1.skill.desc}`;
+  }
+  if (players[1] && p2SkillChipEl) {
+    const p2 = players[1];
+    const p2Tolls = Math.min(5, Math.max(0, ...Object.values(p2.tollPaidByTarget || {})));
+    p2SkillChipEl.textContent = p2.skillReady ? '⚡MAX!' : `⚡${p2Tolls}/5`;
+    p2SkillChipEl.classList.toggle('ready', !!p2.skillReady);
+  }
+  if (inflationPillEl) {
+    inflationPillEl.classList.toggle('hidden', !inflationActive);
   }
 }
 
@@ -663,7 +696,7 @@ function getOwnedIslands(player) {
 }
 
 function calcTotalAssets(player) {
-  const propSum = getOwnedIslands(player).reduce((sum, isl) => sum + isl.cost, 0);
+  const propSum = getOwnedIslands(player).reduce((sum, isl) => sum + getEffectiveCost(isl), 0);
   return player.money + propSum;
 }
 
@@ -721,7 +754,7 @@ function finishGameWithResult(reasonText) {
   settlementGridEl.innerHTML = players
     .map((p) => {
       const owned = getOwnedIslands(p);
-      const propVal = owned.reduce((s, isl) => s + isl.cost, 0);
+      const propVal = owned.reduce((s, isl) => s + getEffectiveCost(isl), 0);
       const total = p.money + propVal;
       const isWinner = p.id === winnerId;
       const avatarUrl = p.charPreviewUrl || '';
@@ -757,8 +790,13 @@ function startNewGame() {
   gameStarted = true;
   gameOver = false;
   isAnimatingMove = false;
+  inflationActive = false;
+  pendingAfterInflation = null;
   pendingPurifyIsland = null;
+  pendingAfterSkillComplete = null;
   skillFxOverlayEl.classList.add('hidden');
+  inflationOverlayEl.classList.add('hidden');
+  if (inflationPillEl) inflationPillEl.classList.add('hidden');
   currentTurn = 0;
   ownership.clear();
   ISLANDS.forEach((isl) => world.setIslandOwner(isl.id, null));
@@ -792,9 +830,74 @@ startGameBtn.addEventListener('click', () => {
   startNewGame();
 });
 
+function checkInflationTrigger(onAfter) {
+  if (inflationActive || gameOver || !players[0] || !players[1]) return false;
+  const combinedCash = players[0].money + players[1].money;
+  if (combinedCash < 20000) return false;
+
+  inflationActive = true;
+  isAnimatingMove = true;
+  pendingAfterInflation = onAfter || null;
+
+  if (inflationPillEl) inflationPillEl.classList.remove('hidden');
+  inflationCashReadoutEl.textContent = `雙方現金總和已達 $${combinedCash.toLocaleString()}（突破 $20,000）！`;
+  audio.playInflationAlert();
+  showToast('📈 通貨膨脹爆發！全島地價與過路費全面上漲 2 倍！');
+
+  inflationOverlayEl.classList.add('hidden');
+  void inflationOverlayEl.offsetWidth;
+  inflationOverlayEl.classList.remove('hidden');
+  updateGameHUD('📈 觸發通貨膨脹！所有物價與過路費 ×2！');
+  return true;
+}
+
+closeInflationFxBtn.addEventListener('click', () => {
+  audio.playUiClick();
+  inflationOverlayEl.classList.add('hidden');
+  const cb = pendingAfterInflation;
+  pendingAfterInflation = null;
+  isAnimatingMove = false;
+  updateGameHUD();
+  if (cb) cb();
+});
+
+function hasOpponentPropertyAhead(player, opp, stepsAhead = 6) {
+  for (let s = 1; s <= stepsAhead; s++) {
+    const isl = ISLANDS[(player.tileIdx + s) % ISLANDS.length];
+    if (isl && ownership.get(isl.id) === opp.id) return true;
+  }
+  return false;
+}
+
+function shouldAICastSkill(ai, human) {
+  if (!ai || !ai.skillReady) return false;
+  if (ai.money < 1400) return true;
+  if (selectedGameMode === 'quick20' && remainingSeconds <= 180) return true;
+  if (inflationActive) return true;
+  if ((ai.skillHoldTurns || 0) >= 3) return true;
+
+  if (ai.charId === 'richie') {
+    return human.money >= 1200 || ai.money < 2000;
+  }
+  if (ai.charId === 'rocky') {
+    const humanOwned = getOwnedIslands(human);
+    const maxVal = humanOwned.reduce((mx, isl) => Math.max(mx, getEffectiveCost(isl)), 0);
+    return (humanOwned.length >= 1 && (maxVal >= 1000 || humanOwned.length >= 2)) || ai.money < 1500;
+  }
+  if (ai.charId === 'zimilu') {
+    const humanOwned = getOwnedIslands(human);
+    return (humanOwned.length >= 1 && human.money >= 800) || humanOwned.length >= 2 || ai.money < 1500;
+  }
+  return getOwnedIslands(human).length >= 2 || hasOpponentPropertyAhead(ai, human, 6) || ai.money < 1800;
+}
+
 function endTurn() {
   if (players[0].money < 0 || players[1].money < 0) {
     finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家破產啦！' : '💸 有玩家破產啦！');
+    return;
+  }
+
+  if (checkInflationTrigger(() => endTurn())) {
     return;
   }
 
@@ -811,10 +914,26 @@ function endTurn() {
     return;
   }
 
-  updateGameHUD(nextP.isAI ? '🤖 電腦思考擲骰中…' : '輪到你擲骰子！');
   if (nextP.isAI) {
+    if (nextP.skillReady && shouldAICastSkill(nextP, players[0])) {
+      updateGameHUD(`🚨 ${nextP.name} 判斷時機成熟・發動「${nextP.skill.name}」！`);
+      showToast(`🚨 注意！${nextP.name} 準備釋放必殺技「${nextP.skill.name}」！`);
+      setTimeout(() => {
+        castCharacterSkill(1, () => {
+          setTimeout(() => rollDiceAndMove(), 650);
+        });
+      }, 700);
+      return;
+    }
+    if (nextP.skillReady) {
+      nextP.skillHoldTurns = (nextP.skillHoldTurns || 0) + 1;
+    }
+    updateGameHUD('🤖 電腦思考擲骰中…');
     setTimeout(() => rollDiceAndMove(), 950);
+    return;
   }
+
+  updateGameHUD('輪到你擲骰子！');
 }
 
 let activeHop = null;
@@ -1062,29 +1181,30 @@ function handleLanding(player) {
 
   if (isl.cost > 0) {
     const ownerId = ownership.get(isl.id);
+    const effectiveCost = getEffectiveCost(isl);
     if (ownerId === undefined) {
       if (player.isAI) {
-        if (player.money >= isl.cost + 400) {
-          player.money -= isl.cost;
+        if (player.money >= effectiveCost + 400) {
+          player.money -= effectiveCost;
           ownership.set(isl.id, player.id);
           world.setIslandOwner(isl.id, player.color);
           audio.playBuyProperty();
-          updateGameHUD(`電腦買下 ${isl.name}！`);
+          updateGameHUD(`電腦買下 ${isl.name}（$${effectiveCost.toLocaleString()}）！`);
         } else {
           updateGameHUD(`電腦略過購買 ${isl.name}`);
         }
         setTimeout(endTurn, 900);
-      } else if (player.money >= isl.cost) {
+      } else if (player.money >= effectiveCost) {
         showModal({
-          badge: `🏝️ 空地・${isl.price}`,
+          badge: `🏝️ 空地・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
           title: `要買下「${isl.name}」嗎？`,
-          desc: `${isl.summary}（過路費為地價 35%，餘額 $${player.money.toLocaleString()}）`,
+          desc: `${isl.summary}（過路費為地價 35%，目前餘額 $${player.money.toLocaleString()}${inflationActive ? '｜通膨 2 倍中' : ''}）`,
           buttons: [
             {
-              label: `🏠 購買 ($${isl.cost.toLocaleString()})`,
+              label: `🏠 購買 ($${effectiveCost.toLocaleString()})`,
               primary: true,
               onClick: () => {
-                player.money -= isl.cost;
+                player.money -= effectiveCost;
                 ownership.set(isl.id, player.id);
                 world.setIslandOwner(isl.id, player.color);
                 audio.playBuyProperty();
@@ -1099,13 +1219,13 @@ function handleLanding(player) {
         });
       } else {
         audio.playPayRent();
-        const shortage = Math.max(0, isl.cost - player.money);
+        const shortage = Math.max(0, effectiveCost - player.money);
         updateGameHUD(`資金不足購買 ${isl.name}`);
         showToast(`💸 資產不足！購買「${isl.name}」還差 $${shortage.toLocaleString()}`);
         showModal({
-          badge: `💸 資產不足・${isl.price}`,
+          badge: `💸 資產不足・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
           title: `資產不夠，無法購買「${isl.name}」！`,
-          desc: `地產價格 $${isl.cost.toLocaleString()}，你目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
+          desc: `地產價格 $${effectiveCost.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''}，你目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
           buttons: [
             {
               label: '😅 知道了，下次再買',
@@ -1130,7 +1250,7 @@ function handleLanding(player) {
         return;
       }
 
-      const toll = Math.round(isl.cost * 0.35);
+      const toll = getEffectiveToll(isl);
       player.money -= toll;
       owner.money += toll;
       player.tollPaidByTarget[ownerId] = (player.tollPaidByTarget[ownerId] || 0) + 1;
@@ -1145,7 +1265,7 @@ function handleLanding(player) {
       updateGameHUD(`${player.name} 付過路費 $${toll.toLocaleString()}！`);
       showToast(
         unlockedNow
-          ? `⚡ 付滿 5 次過路費！必殺技「${player.skill.name}」已解鎖！`
+          ? `⚡ ${player.shortName} 付滿 5 次過路費！必殺技「${player.skill.name}」已解鎖！`
           : `💸 ${player.shortName} 付給 ${owner.shortName} $${toll.toLocaleString()} 過路費！（${Math.min(5, paidCount)}/5）`
       );
 
@@ -1154,13 +1274,15 @@ function handleLanding(player) {
       else if (isPlayerPaying) audio.playPayRent();
       else audio.playReceiveRent();
       showModal({
-        badge: isPlayerPaying ? '💸 支付過路費通知' : '💰 收取過路費通知',
+        badge: isPlayerPaying
+          ? `💸 支付過路費通知${inflationActive ? '・📈通膨×2' : ''}`
+          : `💰 收取過路費通知${inflationActive ? '・📈通膨×2' : ''}`,
         title: isPlayerPaying
           ? `踩到 ${owner.name} 的「${isl.name}」！`
           : `${player.name} 踩到你的「${isl.name}」！`,
         desc: isPlayerPaying
-          ? `必須支付 35% 過路費 $${toll.toLocaleString()} 給 ${owner.name}！（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
-          : `對方支付給你 $${toll.toLocaleString()} 過路費！（你目前餘額 $${owner.money.toLocaleString()}）`,
+          ? `必須支付 35% 過路費 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 給 ${owner.name}！（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
+          : `對方支付給你 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 過路費！（你目前餘額 $${owner.money.toLocaleString()}）`,
         buttons: [
           {
             label: isPlayerPaying ? '💸 忍痛付款' : '😎 太爽啦！收下現金',
@@ -1233,84 +1355,120 @@ rollDiceBtn.addEventListener('click', () => {
 
 const closeSkillFxBtn = document.getElementById('btn-close-skill-fx');
 let pendingPurifyIsland = null;
+let pendingAfterSkillComplete = null;
+let pendingSkillCasterIdx = 0;
 
-function activatePlayerSkill() {
-  if (!gameStarted || gameOver || isAnimatingMove || currentTurn !== 0 || !players[0] || !players[0].skillReady) {
+function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null) {
+  const caster = players[casterIdx];
+  const opp = players[1 - casterIdx];
+  if (!gameStarted || gameOver || !caster || !opp || !caster.skillReady) {
     return;
   }
-  const p = players[0];
-  const opp = players[1];
-  const targetId = p.skillTargetId ?? 1;
-  p.tollPaidByTarget[targetId] = 0;
-  p.skillReady = false;
-  p.skillTargetId = null;
+
+  const targetId = caster.skillTargetId ?? opp.id;
+  caster.tollPaidByTarget[targetId] = 0;
+  caster.skillReady = false;
+  caster.skillTargetId = null;
+  caster.skillHoldTurns = 0;
   pendingPurifyIsland = null;
+  pendingAfterSkillComplete = onAfterSkillComplete;
+  pendingSkillCasterIdx = casterIdx;
   isAnimatingMove = true;
 
-  let resultText = p.skill.desc;
-  if (p.charId === 'richie') {
+  let resultText = caster.skill.desc;
+  if (caster.charId === 'richie') {
     const steal = Math.min(1500, Math.max(0, opp.money));
     opp.money -= steal;
-    p.money += steal + 500;
-    resultText = `強勢徵收對手 $${steal.toLocaleString()} 並獲得 +$500 幸運紅包（實得 +$${(steal + 500).toLocaleString()}）！`;
-  } else if (p.charId === 'rocky') {
-    const oppOwned = getOwnedIslands(opp).sort((a, b) => b.cost - a.cost);
+    caster.money += steal + 500;
+    resultText = `${caster.shortName}強勢徵收${opp.shortName} $${steal.toLocaleString()} 並獲得 +$500 幸運紅包（實得 +$${(steal + 500).toLocaleString()}）！`;
+  } else if (caster.charId === 'rocky') {
+    const oppOwned = getOwnedIslands(opp).sort((a, b) => getEffectiveCost(b) - getEffectiveCost(a));
     if (oppOwned.length > 0) {
       const seized = oppOwned[0];
-      ownership.set(seized.id, p.id);
-      world.setIslandOwner(seized.id, p.color);
+      ownership.set(seized.id, caster.id);
+      world.setIslandOwner(seized.id, caster.color);
       world.bounceIsland(seized.id);
-      resultText = `成功搶下對手最昂貴的「${seized.name}」（價值 $${seized.cost.toLocaleString()}）並插上你的旗幟！`;
+      resultText = `${caster.shortName}成功搶下${opp.shortName}最昂貴的「${seized.name}」（現值 $${getEffectiveCost(seized).toLocaleString()}）並插上旗幟！`;
     } else {
-      p.money += 1800;
-      resultText = `對手目前尚無地產，改為發現隱藏寶藏，直接獲得 +$1,800！`;
+      caster.money += 1800;
+      resultText = `${opp.shortName}目前尚無地產，改為發現隱藏寶藏，直接獲得 +$1,800！`;
     }
-  } else if (p.charId === 'zimilu') {
+  } else if (caster.charId === 'zimilu') {
     const oppOwned = getOwnedIslands(opp);
     const drain = Math.min(1200, Math.max(0, opp.money));
     opp.money -= drain;
-    p.money += drain;
+    caster.money += drain;
     if (oppOwned.length > 0) {
       const targetIsl = oppOwned[Math.floor(Math.random() * oppOwned.length)];
       pendingPurifyIsland = targetIsl;
-      resultText = `施展星光逆轉咒！吸取對手 $${drain.toLocaleString()} 魔力金幣，並鎖定淨化對手的「${targetIsl.name}」旗幟！`;
+      resultText = `施展星光逆轉咒！吸取${opp.shortName} $${drain.toLocaleString()} 魔力金幣，並鎖定淨化「${targetIsl.name}」的旗幟！`;
     } else {
-      resultText = `吸取了對手 $${drain.toLocaleString()} 魔力金幣！（對手目前尚無地產）`;
+      resultText = `吸取了${opp.shortName} $${drain.toLocaleString()} 魔力金幣！（對方目前尚無地產）`;
     }
   } else {
-    p.money += 1000;
-    p.freeRentShields += 3;
-    resultText = `立即獲得 +$1,000 補償金，並獲得 ${p.freeRentShields} 次免付過路費護盾！`;
+    caster.money += 1000;
+    caster.freeRentShields += 3;
+    resultText = `立即獲得 +$1,000 補償金，並啟動 ${caster.freeRentShields} 次免付過路費護盾！`;
   }
 
   audio.playSkillActivate();
-  const isl = ISLANDS[p.tileIdx];
+  const isl = ISLANDS[caster.tileIdx];
   const burstPos = axialToWorld(isl.q, isl.r, isl.elevation + 0.9);
   world.bounceIsland(isl.id);
   world.spawnBurst(burstPos, [0xffe600, 0xff2e93, 0x06b6d4], 32);
-  world.spawnShockwave(axialToWorld(isl.q, isl.r, isl.elevation + 0.2), 0xff2e93);
+  world.spawnShockwave(axialToWorld(isl.q, isl.r, isl.elevation + 0.2), caster.isAI ? 0xef4444 : 0xff2e93);
 
-  const theme = p.sfTheme || { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' };
+  const theme = caster.sfTheme || { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' };
   skillFxOverlayEl.style.setProperty('--sf-c1', theme.c1);
   skillFxOverlayEl.style.setProperty('--sf-c2', theme.c2);
   skillFxOverlayEl.style.setProperty('--sf-accent', theme.accent);
+  skillFxOverlayEl.classList.toggle('enemy-cast', !!caster.isAI);
+  if (skillFxBadgeEl) {
+    skillFxBadgeEl.textContent = caster.isAI
+      ? '🚨 ENEMY SUPER ART !!・對手必殺技來襲！'
+      : '⚡ SUPER ART !!・我方專屬必殺技發動';
+  }
 
-  skillFxAvatarEl.src = p.skillArt || p.cardArt || p.portrait2d;
-  skillFxCasterEl.textContent = `${p.name}・${p.charEnName}`;
-  skillFxTitleEl.textContent = `⚡ ${p.skill.name}`;
+  skillFxAvatarEl.src = caster.skillArt || caster.cardArt || caster.portrait2d;
+  skillFxCasterEl.textContent = `${caster.name}・${caster.charEnName}`;
+  skillFxTitleEl.textContent = `⚡ ${caster.skill.name}`;
   skillFxDescEl.textContent = resultText;
-  closeSkillFxBtn.textContent = pendingPurifyIsland ? '🔮 觀看星光收旗！' : '✨ 太帥啦！繼續冒險';
+  if (pendingPurifyIsland) {
+    closeSkillFxBtn.textContent = caster.isAI ? '😱 觀看對手星光收旗！' : '🔮 觀看星光收旗！';
+  } else {
+    closeSkillFxBtn.textContent = caster.isAI ? '⚡ 接招！繼續對決' : '✨ 太帥啦！繼續冒險';
+  }
 
   skillFxOverlayEl.classList.add('hidden');
   void skillFxOverlayEl.offsetWidth;
   skillFxOverlayEl.classList.remove('hidden');
-  updateGameHUD(`⚡ 發動必殺技「${p.skill.name}」！`);
+  updateGameHUD(`⚡ ${caster.name} 發動必殺技「${caster.skill.name}」！`);
 }
 
-useSkillBtn.addEventListener('click', activatePlayerSkill);
+function finishSkillFlow() {
+  const afterCb = pendingAfterSkillComplete;
+  pendingAfterSkillComplete = null;
+  if (checkInflationTrigger(() => {
+    if (afterCb) afterCb();
+    else updateGameHUD();
+  })) {
+    return;
+  }
+  isAnimatingMove = false;
+  updateGameHUD();
+  if (afterCb) afterCb();
+}
+
+useSkillBtn.addEventListener('click', () => {
+  if (!isAnimatingMove && currentTurn === 0 && players[0]?.skillReady) {
+    castCharacterSkill(0, () => updateGameHUD('輪到你擲骰子！'));
+  }
+});
+
 closeSkillFxBtn.addEventListener('click', () => {
   audio.playUiClick();
   skillFxOverlayEl.classList.add('hidden');
+  const caster = players[pendingSkillCasterIdx] || players[0];
 
   if (pendingPurifyIsland) {
     const targetIsl = pendingPurifyIsland;
@@ -1321,24 +1479,22 @@ closeSkillFxBtn.addEventListener('click', () => {
       flagPos.clone().add(new THREE.Vector3(0, 0.55, 0))
     );
     updateGameHUD(`🔮 鏡頭鎖定「${targetIsl.name}」・星光收旗中…`);
-    showToast(`🔮 星光逆轉咒命中！正在收掉「${targetIsl.name}」的對手旗幟…`);
+    showToast(`🔮 ${caster.charName} 的星光逆轉咒命中！正在收掉「${targetIsl.name}」旗幟…`);
 
     setTimeout(() => {
       audio.playFlagVanish();
       world.animateRemoveIslandOwner(targetIsl.id, () => {
         ownership.delete(targetIsl.id);
         updateGameHUD(`✨ 「${targetIsl.name}」旗幟已收除！變回空地！`);
-        showToast(`✨ 「${targetIsl.name}」已被紫米露淨化回空地！`);
+        showToast(`✨ 「${targetIsl.name}」已被 ${caster.charName} 淨化回空地！`);
         setTimeout(() => {
-          if (players[0]) focusOnPlayer(players[0]);
-          isAnimatingMove = false;
-          updateGameHUD('輪到你擲骰子！');
+          if (caster) focusOnPlayer(caster);
+          finishSkillFlow();
         }, 800);
       });
     }, 650);
   } else {
-    isAnimatingMove = false;
-    updateGameHUD('輪到你擲骰子！');
+    finishSkillFlow();
   }
 });
 
@@ -1353,6 +1509,41 @@ window.__debugFillSkill = () => {
   players[0].skillTargetId = 1;
   audio.playSkillReady();
   updateGameHUD(`⚡ 必殺技「${players[0].skill.name}」已就緒！`);
+};
+
+window.__debugTriggerAISkill = () => {
+  if (!players[0] || !players[1] || isAnimatingMove) return;
+  if (getOwnedIslands(players[0]).length === 0) {
+    ownership.set('candy_town', 0);
+    world.setIslandOwner('candy_town', players[0].color);
+  }
+  players[1].tollPaidByTarget[0] = 5;
+  players[1].skillReady = true;
+  players[1].skillTargetId = 0;
+  players[1].skillHoldTurns = 3;
+  currentTurn = 0;
+  endTurn();
+};
+
+window.__debugTriggerInflation = () => {
+  if (!players[0] || !players[1]) return;
+  inflationActive = false;
+  players[0].money = 12000;
+  players[1].money = 9000;
+  checkInflationTrigger(() => updateGameHUD('📈 通貨膨脹生效中（所有價格 ×2）！'));
+};
+
+window.__debugTestInflatedBuy = () => {
+  if (!players[0] || isAnimatingMove) return;
+  const targetIsl = ISLANDS[1];
+  ownership.delete(targetIsl.id);
+  world.setIslandOwner(targetIsl.id, null);
+  players[0].money = 15000;
+  players[0].tileIdx = 1;
+  const pPos = axialToWorld(targetIsl.q, targetIsl.r, targetIsl.elevation + 0.2).add(players[0].offset);
+  players[0].token.mesh.position.copy(pPos);
+  currentTurn = 0;
+  handleLanding(players[0]);
 };
 
 window.__debugLowCashBuy = () => {
@@ -1385,6 +1576,9 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
     if (e.altKey && e.shiftKey && e.code === 'KeyS') window.__debugFillSkill();
     if (e.altKey && e.shiftKey && e.code === 'KeyW') window.__debugEndGame(0);
     if (e.altKey && e.shiftKey && e.code === 'KeyB') window.__debugLowCashBuy();
+    if (e.altKey && e.shiftKey && e.code === 'KeyE') window.__debugTriggerAISkill();
+    if (e.altKey && e.shiftKey && e.code === 'KeyI') window.__debugTriggerInflation();
+    if (e.altKey && e.shiftKey && e.code === 'KeyM') window.__debugTestInflatedBuy();
   });
 }
 

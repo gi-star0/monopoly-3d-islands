@@ -587,6 +587,24 @@ export function createAudioEngine() {
     tone(NOTE_FREQ.G6, { delay: 0.56, dur: 0.42, type: 'triangle', gain: 0.18 });
   }
 
+  function playInflationAlert() {
+    duckBgm(1.3);
+    // Dramatic rising alert siren + gleaming economic boom chord
+    noiseBurst({ dur: 0.36, filterType: 'bandpass', freq: 520, endFreq: 2800, q: 1.4, gain: 0.22 });
+    tone(NOTE_FREQ.A4, { dur: 0.14, endFreq: NOTE_FREQ.E5, type: 'sawtooth', gain: 0.12, cutoff: 1900 });
+    tone(NOTE_FREQ.E5, { delay: 0.14, dur: 0.14, endFreq: NOTE_FREQ.A5, type: 'sawtooth', gain: 0.14, cutoff: 2300 });
+    const fanfare = [
+      [NOTE_FREQ.C5, 0.28, 0.16],
+      [NOTE_FREQ.E5, 0.36, 0.16],
+      [NOTE_FREQ.G5, 0.44, 0.18],
+      [NOTE_FREQ.C6, 0.52, 0.44],
+      [NOTE_FREQ.G6, 0.60, 0.48]
+    ];
+    fanfare.forEach(([f, d, dur]) => {
+      tone(f, { delay: d, dur, type: 'triangle', gain: 0.2 });
+    });
+  }
+
   function playGameOver(outcome = 'win') {
     duckBgm(1.4);
     if (outcome === 'win') {
@@ -677,6 +695,7 @@ export function createAudioEngine() {
     playSkillReady,
     playSkillActivate,
     playFlagVanish,
+    playInflationAlert,
     playGameOver
   };
 }
