@@ -832,15 +832,14 @@ startGameBtn.addEventListener('click', () => {
 
 function checkInflationTrigger(onAfter) {
   if (inflationActive || gameOver || !players[0] || !players[1]) return false;
-  const combinedCash = players[0].money + players[1].money;
-  if (combinedCash < 20000) return false;
+  if (players[0].money < 20000 || players[1].money < 20000) return false;
 
   inflationActive = true;
   isAnimatingMove = true;
   pendingAfterInflation = onAfter || null;
 
   if (inflationPillEl) inflationPillEl.classList.remove('hidden');
-  inflationCashReadoutEl.textContent = `雙方現金總和已達 $${combinedCash.toLocaleString()}（突破 $20,000）！`;
+  inflationCashReadoutEl.textContent = `雙方現金皆已達 $20,000 以上（你 $${players[0].money.toLocaleString()}｜對手 $${players[1].money.toLocaleString()}）！`;
   audio.playInflationAlert();
   showToast('📈 通貨膨脹爆發！全島地價與過路費全面上漲 2 倍！');
 
@@ -1528,8 +1527,11 @@ window.__debugTriggerAISkill = () => {
 window.__debugTriggerInflation = () => {
   if (!players[0] || !players[1]) return;
   inflationActive = false;
-  players[0].money = 12000;
-  players[1].money = 9000;
+  players[0].money = 22000;
+  players[1].money = 5000;
+  window.__lastSingleHighRejected = !checkInflationTrigger();
+  players[0].money = 22000;
+  players[1].money = 20500;
   checkInflationTrigger(() => updateGameHUD('📈 通貨膨脹生效中（所有價格 ×2）！'));
 };
 
