@@ -209,6 +209,7 @@ const CHARACTER_ROSTER = [
     bgTint: '#fef9c3',
     badgeBg: 'linear-gradient(135deg, #ef4444, #f97316)',
     portrait2d: './assets/richie_2d.png',
+    model3dImage: './assets/char_3d_rich.png',
     cardArt: './assets/char_card_rich.png',
     skillArt: './assets/rich_skill_cutin.png',
     sfTheme: { c1: '#b91c1c', c2: '#f59e0b', accent: '#fde047' },
@@ -233,6 +234,7 @@ const CHARACTER_ROSTER = [
     bgTint: '#e0f2fe',
     badgeBg: 'linear-gradient(135deg, #0284c7, #06b6d4)',
     portrait2d: './assets/rocky_2d.png',
+    model3dImage: './assets/char_3d_rocky.png',
     cardArt: './assets/char_card_rocky.png',
     skillArt: './assets/rocky_skill_cutin.png',
     sfTheme: { c1: '#0369a1', c2: '#06b6d4', accent: '#67e8f9' },
@@ -257,6 +259,7 @@ const CHARACTER_ROSTER = [
     bgTint: '#f3e8ff',
     badgeBg: 'linear-gradient(135deg, #7c3aed, #db2777)',
     portrait2d: './assets/zimilu_2d.png',
+    model3dImage: './assets/char_3d_zimilu.png',
     cardArt: './assets/char_card_zimilu.png',
     skillArt: './assets/zimilu_skill_cutin.png',
     sfTheme: { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' },
@@ -281,6 +284,7 @@ const CHARACTER_ROSTER = [
     bgTint: '#dcfce7',
     badgeBg: 'linear-gradient(135deg, #15803d, #10b981)',
     portrait2d: './assets/afu_2d.png',
+    model3dImage: './assets/char_3d_afu.png',
     cardArt: './assets/char_card_afu.png',
     skillArt: './assets/afu_skill_cutin.png',
     sfTheme: { c1: '#14532d', c2: '#10b981', accent: '#fde047' },
@@ -516,7 +520,7 @@ function initPlayersWithSelection() {
     wrapper.appendChild(bubble);
 
     const obj = new CSS2DObject(wrapper);
-    obj.position.set(0, 1.35, 0);
+    obj.position.set(0, 1.58, 0);
     obj.visible = false;
     tokenMesh.add(obj);
     return { wrapper, textEl: span, obj };
@@ -524,16 +528,20 @@ function initPlayersWithSelection() {
 
   const t1 = createChibiWalker({
     shirtColor: c1.shirtColor,
+    colorHex: c1.colorHex,
     pantsColor: c1.pantsColor,
     hatColor: c1.hatColor,
     style: c1.style,
+    model3dImage: c1.model3dImage,
     name: 'P1'
   });
   const t2 = createChibiWalker({
     shirtColor: c2.shirtColor,
+    colorHex: c2.colorHex,
     pantsColor: c2.pantsColor,
     hatColor: c2.hatColor,
     style: c2.style,
+    model3dImage: c2.model3dImage,
     name: 'P2'
   });
 
@@ -1735,6 +1743,13 @@ function animate() {
       done();
     }
   }
+
+  players.forEach((p, idx) => {
+    if (p.token.faceCamera) p.token.faceCamera(camera);
+    if ((!activeHop || activeHop.player !== p) && p.token.animateIdle) {
+      p.token.animateIdle(elapsed + idx * 1.4);
+    }
+  });
 
   env.update(dt, elapsed);
   world.update(dt, elapsed);
