@@ -1444,13 +1444,92 @@ const eyeOffIconEl = document.getElementById('eye-icon-off');
 const emoteControlWrapEl = document.getElementById('emote-control-wrap');
 const emoteToggleBtn = document.getElementById('btn-emote-toggle');
 const emotePickerEl = document.getElementById('emote-picker');
+const emoteChatInputEl = document.getElementById('emote-chat-input');
+const sendChatBtn = document.getElementById('btn-send-chat');
+const chatFeedEl = document.getElementById('chat-feed');
+const p1AvatarEl = document.getElementById('p1-avatar');
+const p2AvatarEl = document.getElementById('p2-avatar');
 const gameStatusEl = document.getElementById('game-status');
 
 const gameModalEl = document.getElementById('game-modal');
 const modalBadgeEl = document.getElementById('modal-badge');
+const modalEmoteWrapEl = document.getElementById('modal-emote-wrap');
+const modalEmoteImgEl = document.getElementById('modal-emote-img');
+const modalEmoteSpeakerEl = document.getElementById('modal-emote-speaker');
 const modalTitleEl = document.getElementById('modal-title');
 const modalDescEl = document.getElementById('modal-desc');
 const modalActionsEl = document.getElementById('modal-actions');
+
+const VALID_EMOTE_CHARS = new Set(['richie', 'rocky', 'zimilu', 'afu']);
+const VALID_EMOTE_MOODS = new Set(['normal', 'happy', 'angry', 'sad', 'shock']);
+const hudAvatarMoodTimers = new Map();
+
+function getEmoteUrl(charId, mood = 'normal') {
+  const safeChar = VALID_EMOTE_CHARS.has(charId) ? charId : 'richie';
+  const safeMood = VALID_EMOTE_MOODS.has(mood) ? mood : 'normal';
+  return `./assets/emote_${safeChar}_${safeMood}.png`;
+}
+
+function getHudAvatarElForPlayer(playerIdx) {
+  if (!players.length) return null;
+  const leftId = isLocal2P() ? players[0]?.id : getLocalPlayer()?.id;
+  return playerIdx === leftId ? p1AvatarEl : p2AvatarEl;
+}
+
+function setPlayerHudMood(playerIdx, mood = 'normal', durationMs = 2600) {
+  const player = players[playerIdx];
+  const img = getHudAvatarElForPlayer(playerIdx);
+  if (!player || !img) return;
+  const safeMood = VALID_EMOTE_MOODS.has(mood) ? mood : 'normal';
+  const nextUrl = getEmoteUrl(player.charId, safeMood);
+  img.src = nextUrl;
+  img.alt = `${player.charName} ${safeMood}`;
+  img.classList.remove('react-pop');
+  void img.offsetWidth;
+  img.classList.add('react-pop');
+  const prevTimer = hudAvatarMoodTimers.get(playerIdx);
+  if (prevTimer) clearTimeout(prevTimer);
+  if (durationMs > 0) {
+    const timer = setTimeout(() => {
+      hudAvatarMoodTimers.delete(playerIdx);
+      if (gameOver || !players[playerIdx]) return;
+      img.src = getEmoteUrl(players[playerIdx].charId, 'normal');
+    }, durationMs);
+    hudAvatarMoodTimers.set(playerIdx, timer);
+  } else {
+    hudAvatarMoodTimers.delete(playerIdx);
+  }
+}
+
+function updateHudAvatars(resetMood = true) {
+  if (!players.length) return;
+  const leftP = isLocal2P() ? players[0] : getLocalPlayer();
+  const rightP = isLocal2P() ? players[1] : getOpponentPlayer();
+  if (resetMood) {
+    for (const timer of hudAvatarMoodTimers.values()) clearTimeout(timer);
+    hudAvatarMoodTimers.clear();
+  }
+  if (p1AvatarEl && leftP) {
+    p1AvatarEl.src = getEmoteUrl(leftP.charId, 'normal');
+    p1AvatarEl.alt = `${leftP.charName}頭像`;
+  }
+  if (p2AvatarEl && rightP) {
+    p2AvatarEl.src = getEmoteUrl(rightP.charId, 'normal');
+    p2AvatarEl.alt = `${rightP.charName}頭像`;
+  }
+}
+
+function refreshEmotePickerStickers() {
+  if (!emotePickerEl || !players.length) return;
+  const ctrl = getActiveLocalController() || players[0];
+  if (!ctrl) return;
+  emotePickerEl.querySelectorAll('img[data-emote-img]').forEach((img) => {
+    if (img.dataset.charId === ctrl.charId) return;
+    img.dataset.charId = ctrl.charId;
+    img.src = getEmoteUrl(ctrl.charId, img.dataset.emoteImg);
+    img.alt = `${ctrl.charName} ${img.dataset.emoteImg}`;
+  });
+}
 
 function getPriceMultiplier() {
   return inflationActive ? 2 : 1;
@@ -1591,6 +1670,8 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
   p2NameEl.textContent = opp.name;
   p1DotEl.style.background = me.color;
   p2DotEl.style.background = opp.color;
+  updateHudAvatars(true);
+  refreshEmotePickerStickers();
 }
 
 function updateGameHUD(statusText) {
@@ -1637,12 +1718,28 @@ function updateGameHUD(statusText) {
   if (inflationPillEl) {
     inflationPillEl.classList.toggle('hidden', !inflationActive);
   }
+  refreshEmotePickerStickers();
 }
 
-function showModal({ badge, title, desc, themeClass = '', buttons }) {
+function showModal({ badge, title, desc, themeClass = '', emoteCharId = null, emoteMood = 'normal', emoteSpeaker = '', buttons }) {
   gameModalEl.classList.remove('modal-chance', 'modal-fate');
   if (themeClass) gameModalEl.classList.add(themeClass);
   modalBadgeEl.textContent = badge;
+  if (modalEmoteWrapEl && modalEmoteImgEl) {
+    if (emoteCharId) {
+      const safeMood = VALID_EMOTE_MOODS.has(emoteMood) ? emoteMood : 'normal';
+      modalEmoteImgEl.src = getEmoteUrl(emoteCharId, safeMood);
+      modalEmoteImgEl.className = `modal-emote-img mood-${safeMood}`;
+      modalEmoteImgEl.alt = emoteSpeaker ? `${emoteSpeaker} 表情` : '角色表情';
+      if (modalEmoteSpeakerEl) {
+        modalEmoteSpeakerEl.textContent = emoteSpeaker || '';
+        modalEmoteSpeakerEl.style.display = emoteSpeaker ? '' : 'none';
+      }
+      modalEmoteWrapEl.classList.remove('hidden');
+    } else {
+      modalEmoteWrapEl.classList.add('hidden');
+    }
+  }
   modalTitleEl.textContent = title;
   modalDescEl.textContent = desc;
   modalActionsEl.innerHTML = '';
@@ -1664,6 +1761,7 @@ function showModal({ badge, title, desc, themeClass = '', buttons }) {
 const settlementOverlayEl = document.getElementById('settlement-overlay');
 const settlementTitleEl = document.getElementById('settlement-title');
 const settlementReasonEl = document.getElementById('settlement-reason');
+const settlementEmoteStageEl = document.getElementById('settlement-emote-stage');
 const settlementArtWrapEl = document.getElementById('settlement-art-wrap');
 const settlementArtSpriteEl = document.getElementById('settlement-art-sprite');
 const settlementGridEl = document.getElementById('settlement-grid');
@@ -1747,6 +1845,24 @@ function finishGameWithResult(reasonText) {
   if (winnerId !== -1 && players[0] && players[1]) {
     const winner = players[winnerId];
     const loser = players[1 - winnerId];
+    setPlayerHudMood(winner.id, 'happy', 0);
+    setPlayerHudMood(loser.id, 'sad', 0);
+    if (settlementEmoteStageEl) {
+      settlementEmoteStageEl.classList.remove('hidden');
+      settlementEmoteStageEl.innerHTML = `
+        <div class="settle-emote-duo">
+          <div class="settle-emote-fighter settle-emote-winner">
+            <span class="settle-crown-badge" aria-hidden="true">👑</span>
+            <img class="settle-emote-img" src="${getEmoteUrl(winner.charId, 'happy')}" alt="${winner.charName} 勝利" />
+            <span class="settle-emote-tag">🏆 勝・${winner.shortName}</span>
+          </div>
+          <div class="settle-emote-fighter settle-emote-loser">
+            <img class="settle-emote-img" src="${getEmoteUrl(loser.charId, 'sad')}" alt="${loser.charName} 落敗" />
+            <span class="settle-emote-tag">💧 敗・${loser.shortName}</span>
+          </div>
+        </div>
+      `;
+    }
     const coords = WIN_LOSE_SPRITE_MAP[`${winner.charId}_${loser.charId}`];
     if (coords) {
       settlementArtWrapEl.style.display = 'block';
@@ -1755,6 +1871,25 @@ function finishGameWithResult(reasonText) {
       settlementArtWrapEl.style.display = 'none';
     }
   } else {
+    if (settlementEmoteStageEl && players[0] && players[1]) {
+      setPlayerHudMood(0, 'normal', 0);
+      setPlayerHudMood(1, 'normal', 0);
+      settlementEmoteStageEl.classList.remove('hidden');
+      settlementEmoteStageEl.innerHTML = `
+        <div class="settle-emote-duo">
+          <div class="settle-emote-fighter">
+            <img class="settle-emote-img" src="${getEmoteUrl(players[0].charId, 'normal')}" alt="${players[0].charName} 平手" />
+            <span class="settle-emote-tag">🤝 平手・${players[0].shortName}</span>
+          </div>
+          <div class="settle-emote-fighter">
+            <img class="settle-emote-img" src="${getEmoteUrl(players[1].charId, 'normal')}" alt="${players[1].charName} 平手" />
+            <span class="settle-emote-tag">🤝 平手・${players[1].shortName}</span>
+          </div>
+        </div>
+      `;
+    } else if (settlementEmoteStageEl) {
+      settlementEmoteStageEl.classList.add('hidden');
+    }
     settlementArtWrapEl.style.display = 'none';
   }
 
@@ -1764,7 +1899,8 @@ function finishGameWithResult(reasonText) {
       const propVal = owned.reduce((s, isl) => s + getEffectiveCost(isl), 0);
       const total = p.money + propVal;
       const isWinner = p.id === winnerId;
-      const avatarUrl = p.charPreviewUrl || '';
+      const avatarMood = isWinner ? 'happy' : winnerId === -1 ? 'normal' : 'sad';
+      const avatarUrl = getEmoteUrl(p.charId, avatarMood);
       const propTags =
         owned.length > 0
           ? owned.map((isl) => `<span class="settle-prop-tag">${isl.name}</span>`).join('')
@@ -1819,6 +1955,8 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   inflationOverlayEl.classList.add('hidden');
   gameModalEl.classList.add('hidden');
   if (inflationPillEl) inflationPillEl.classList.add('hidden');
+  if (chatFeedEl) chatFeedEl.innerHTML = '';
+  if (settlementEmoteStageEl) settlementEmoteStageEl.classList.add('hidden');
   currentTurn = 0;
   ownership.clear();
   ISLANDS.forEach((isl) => world.setIslandOwner(isl.id, null));
@@ -1897,6 +2035,8 @@ function checkInflationTrigger(onAfter) {
   if (inflationPillEl) inflationPillEl.classList.remove('hidden');
   inflationCashReadoutEl.textContent = `雙方現金皆已達 $20,000 以上（${me.shortName} $${me.money.toLocaleString()}｜${opp.shortName} $${opp.money.toLocaleString()}）！`;
   audio.playInflationAlert();
+  setPlayerHudMood(0, 'shock', 3600);
+  setPlayerHudMood(1, 'shock', 3600);
   showToast('📈 通貨膨脹爆發！全島地價與過路費全面上漲 2 倍！');
 
   if (playMode === 'online' && onlineConnected && currentTurn !== localPlayerIdx) {
@@ -2089,6 +2229,7 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
         const newTimeLabel = advanceWorldHour();
         audio.playPassGo();
         audio.playCoinBurst(5, 0.35);
+        setPlayerHudMood(player.id, 'happy', 2600);
         updateGameHUD(`${player.name} 通過起點 +$2,000！世界時間 ${newTimeLabel}`);
         showToast(`🎉 ${player.name} 踩到起點！+$2,000｜⏰ ${newTimeLabel}`);
         world.spawnBurst(pB.clone().add(new THREE.Vector3(0, 1.0, 0)), [0xffe600, 0xfacc15, 0xffffff], 24);
@@ -2098,15 +2239,57 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
   };
 }
 
-// 角色喜怒哀樂互動表情系統 (含音效與聯機同步)
+// 角色喜怒哀樂互動表情與氣泡對話系統 (含音效、透明貼圖與聯機同步)
 const EMOTE_PRESETS = {
-  joy: { label: '喜', emoji: '😆', phrase: '超開心啦！', colors: [0xfacc15, 0xf97316, 0xffffff], cls: 'emote-joy' },
-  angry: { label: '怒', emoji: '💢', phrase: '氣噗噗！', colors: [0xef4444, 0xf97316, 0x111111], cls: 'emote-angry' },
-  sad: { label: '哀', emoji: '😭', phrase: '嗚嗚嗚…', colors: [0x38bdf8, 0x6366f1, 0xffffff], cls: 'emote-sad' },
-  laugh: { label: '樂', emoji: '🥳', phrase: '哈哈太爽啦！', colors: [0xec4899, 0xfacc15, 0x22d3ee], cls: 'emote-laugh' }
+  joy: { mood: 'happy', label: '喜', phrase: '超開心啦！', colors: [0xfacc15, 0xf97316, 0xffffff], cls: 'emote-joy' },
+  angry: { mood: 'angry', label: '怒', phrase: '氣噗噗！', colors: [0xef4444, 0xf97316, 0x111111], cls: 'emote-angry' },
+  sad: { mood: 'sad', label: '哀', phrase: '嗚嗚嗚…', colors: [0x38bdf8, 0x6366f1, 0xffffff], cls: 'emote-sad' },
+  laugh: { mood: 'normal', label: '樂', phrase: '哈哈太爽啦！', colors: [0xec4899, 0xfacc15, 0x22d3ee], cls: 'emote-laugh' },
+  shock: { mood: 'shock', label: '驚', phrase: '哇！嚇一大跳！', colors: [0xa855f7, 0xfacc15, 0xffffff], cls: 'emote-shock' }
 };
 
 const activeEmotes = new Map();
+
+function pushChatBubble(player, emoteKey, text) {
+  if (!chatFeedEl || !player) return;
+  const preset = EMOTE_PRESETS[emoteKey] || EMOTE_PRESETS.joy;
+  const msgText = String(text || preset.phrase).trim().slice(0, 32);
+  if (!msgText) return;
+
+  const item = document.createElement('div');
+  item.className = `chat-bubble-item ${preset.cls}`;
+
+  const stickerImg = document.createElement('img');
+  stickerImg.className = 'chat-bubble-sticker';
+  stickerImg.src = getEmoteUrl(player.charId, preset.mood);
+  stickerImg.alt = `${player.charName} ${preset.label}`;
+
+  const body = document.createElement('div');
+  body.className = 'chat-bubble-body';
+
+  const speaker = document.createElement('span');
+  speaker.className = 'chat-bubble-speaker';
+  speaker.textContent = player.name;
+
+  const msg = document.createElement('span');
+  msg.className = 'chat-bubble-msg';
+  msg.textContent = msgText;
+
+  body.appendChild(speaker);
+  body.appendChild(msg);
+  item.appendChild(stickerImg);
+  item.appendChild(body);
+  chatFeedEl.appendChild(item);
+
+  while (chatFeedEl.children.length > 3) {
+    chatFeedEl.removeChild(chatFeedEl.firstElementChild);
+  }
+  setTimeout(() => {
+    if (item.parentNode === chatFeedEl) {
+      chatFeedEl.removeChild(item);
+    }
+  }, 4500);
+}
 
 function clearPlayerEmote(playerIdx) {
   const entry = activeEmotes.get(playerIdx);
@@ -2122,13 +2305,16 @@ function clearAllEmotes() {
   }
 }
 
-function triggerPlayerEmote(playerIdx, emoteKey, broadcast = false) {
+function triggerPlayerEmote(playerIdx, emoteKey, broadcast = false, customText = '') {
   const player = players[playerIdx];
   const preset = EMOTE_PRESETS[emoteKey];
   if (!gameStarted || gameOver || !player || !preset) return;
 
+  const cleanText = typeof customText === 'string' ? customText.trim().slice(0, 24) : '';
+  const displayText = cleanText || preset.phrase;
+
   if (broadcast && playMode === 'online' && onlineConnected) {
-    mp.send({ type: 'player_emote', playerIdx, emoteKey });
+    mp.send({ type: 'player_emote', playerIdx, emoteKey, text: cleanText });
   }
 
   clearPlayerEmote(playerIdx);
@@ -2136,17 +2322,30 @@ function triggerPlayerEmote(playerIdx, emoteKey, broadcast = false) {
   const wrapper = document.createElement('div');
   const bubbleEl = document.createElement('div');
   bubbleEl.className = `emote-3d-bubble ${preset.cls}`;
-  bubbleEl.innerHTML = `
-    <img class="emote-3d-avatar" src="${player.portrait2d}" alt="${player.charName}" />
-    <span class="emote-3d-emoji">${preset.emoji}</span>
-    <span class="emote-3d-tag">${preset.label}</span>
-    <span>${preset.phrase}</span>
-  `;
+
+  const sticker = document.createElement('img');
+  sticker.className = 'emote-3d-sticker';
+  sticker.src = getEmoteUrl(player.charId, preset.mood);
+  sticker.alt = `${player.charName} ${preset.label}`;
+
+  const tagEl = document.createElement('span');
+  tagEl.className = 'emote-3d-tag';
+  tagEl.textContent = preset.label;
+
+  const textEl = document.createElement('span');
+  textEl.textContent = displayText;
+
+  bubbleEl.appendChild(sticker);
+  bubbleEl.appendChild(tagEl);
+  bubbleEl.appendChild(textEl);
   wrapper.appendChild(bubbleEl);
 
   const obj = new CSS2DObject(wrapper);
   obj.position.copy(player.token.mesh.position).add(new THREE.Vector3(0, 2.35, 0));
   scene.add(obj);
+
+  setPlayerHudMood(playerIdx, preset.mood, 2800);
+  pushChatBubble(player, emoteKey, displayText);
 
   audio.playEmote(emoteKey);
   world.spawnBurst(
@@ -2154,10 +2353,6 @@ function triggerPlayerEmote(playerIdx, emoteKey, broadcast = false) {
     preset.colors,
     18
   );
-
-  if (!isPlayerLocal(player) || isLocal2P()) {
-    showToast(`${preset.emoji} ${player.name}（${preset.label}）：${preset.phrase}`);
-  }
 
   const timer = setTimeout(() => {
     clearPlayerEmote(playerIdx);
@@ -2260,8 +2455,12 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
   const luckTag = player.charId === 'zimilu' ? '（✨ 紫米露好運 60%）' : '';
   const outcomeBadge = `${isGood ? '🌟 好運事件' : '⚡ 突發考驗'}${luckTag}`;
   const fullDesc = `${picked.desc}${actualDelta !== 0 ? `（金額變動：${actualDelta >= 0 ? `+$${actualDelta.toLocaleString()}` : `-$${Math.abs(actualDelta).toLocaleString()}`}）` : ''}`;
+  const cardMood = isGood ? 'happy' : (picked.skipTurn ? 'angry' : 'sad');
+  const cardEmoteKey = isGood ? 'joy' : (picked.skipTurn ? 'angry' : 'sad');
 
   audio.playChanceCard(isGood);
+  setPlayerHudMood(player.id, cardMood, 3200);
+  pushChatBubble(player, cardEmoteKey, `${isGood ? '🌟' : '⚡'} ${picked.title}`);
   updateGameHUD(`${player.name}：${picked.title}`);
 
   if (player.isAI) {
@@ -2271,6 +2470,9 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
     showModal({
       badge: `${isChance ? '🎲 機會卡片・CHANCE' : '🔮 命運卡片・FATE'}｜${outcomeBadge}`,
       themeClass: isChance ? 'modal-chance' : 'modal-fate',
+      emoteCharId: player.charId,
+      emoteMood: cardMood,
+      emoteSpeaker: player.name,
       title: isLocal2P() ? `${player.name}：${picked.title}` : picked.title,
       desc: fullDesc,
       buttons: [
@@ -2296,6 +2498,9 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
       showModal({
         badge: `${isChance ? '🎲 機會卡片・CHANCE' : '🔮 命運卡片・FATE'}｜${outcomeBadge}`,
         themeClass: isChance ? 'modal-chance' : 'modal-fate',
+        emoteCharId: player.charId,
+        emoteMood: cardMood,
+        emoteSpeaker: player.name,
         title: `${player.shortName}抽到：${picked.title}`,
         desc: `${fullDesc}（等待對方按確定繼續…）`,
         buttons: [{ label: '知道了', primary: true, onClick: () => {} }]
@@ -2311,6 +2516,7 @@ function executeRemoteBuyDecision(player, isl, shouldBuy) {
     ownership.set(isl.id, player.id);
     world.setIslandOwner(isl.id, player.color);
     audio.playBuyProperty();
+    setPlayerHudMood(player.id, 'happy', 2400);
     const spot = world.landmarkSpots.get(isl.id);
     if (spot) world.spawnBurst(spot.roofWorld, [0xff2e4c, 0xffe600, 0x00d4ff], 22);
     updateGameHUD(`${player.name} 買下 ${isl.name}（$${effectiveCost.toLocaleString()}）！`);
@@ -2328,6 +2534,8 @@ function handleLanding(player) {
 
   if (isl.id === 'volcano_spa') {
     audio.playVolcanoBoom();
+    setPlayerHudMood(player.id, 'shock', 3000);
+    pushChatBubble(player, 'shock', '🌋 火山爆發噴回起點！');
     world.bounceIsland('volcano_spa');
     const spot = world.landmarkSpots.get('volcano_spa');
     if (spot) {
@@ -2354,6 +2562,8 @@ function handleLanding(player) {
   if (isl.id === 'jail_fort') {
     audio.playJailBonk();
     player.skipTurn = true;
+    setPlayerHudMood(player.id, 'angry', 2800);
+    pushChatBubble(player, 'angry', '🚔 暫停一回合，好氣喔！');
     updateGameHUD(`${player.name} 暫停一回合 ☕`);
     showToast(`🚔 BONK! ${player.name} 在積木要塞休息一回合！`);
     setTimeout(endTurn, 900);
@@ -2406,6 +2616,7 @@ function handleLanding(player) {
           ownership.set(isl.id, player.id);
           world.setIslandOwner(isl.id, player.color);
           audio.playBuyProperty();
+          setPlayerHudMood(player.id, 'happy', 2400);
           updateGameHUD(`電腦買下 ${isl.name}（$${effectiveCost.toLocaleString()}）！`);
         } else {
           updateGameHUD(`電腦略過購買 ${isl.name}`);
@@ -2423,6 +2634,9 @@ function handleLanding(player) {
       } else if (player.money >= effectiveCost) {
         showModal({
           badge: `🏝️ 空地・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
+          emoteCharId: player.charId,
+          emoteMood: 'normal',
+          emoteSpeaker: player.name,
           title: isLocal2P() ? `${player.name} 要買下「${isl.name}」嗎？` : `要買下「${isl.name}」嗎？`,
           desc: `${isl.summary}（過路費為地價 35%，目前餘額 $${player.money.toLocaleString()}${inflationActive ? '｜通膨 2 倍中' : ''}）`,
           buttons: [
@@ -2434,6 +2648,7 @@ function handleLanding(player) {
                 ownership.set(isl.id, player.id);
                 world.setIslandOwner(isl.id, player.color);
                 audio.playBuyProperty();
+                setPlayerHudMood(player.id, 'happy', 2400);
                 const spot = world.landmarkSpots.get(isl.id);
                 if (spot) world.spawnBurst(spot.roofWorld, [0xff2e4c, 0xffe600, 0x00d4ff], 22);
                 updateGameHUD(`${isLocal2P() ? player.name : '成功'}買下 ${isl.name}！`);
@@ -2458,11 +2673,15 @@ function handleLanding(player) {
         });
       } else {
         audio.playPayRent();
+        setPlayerHudMood(player.id, 'sad', 2800);
         const shortage = Math.max(0, effectiveCost - player.money);
         updateGameHUD(`資金不足購買 ${isl.name}`);
         showToast(`💸 資產不足！購買「${isl.name}」還差 $${shortage.toLocaleString()}`);
         showModal({
           badge: `💸 資產不足・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
+          emoteCharId: player.charId,
+          emoteMood: 'sad',
+          emoteSpeaker: player.name,
           title: `${isLocal2P() ? player.name + ' ' : ''}資產不夠，無法購買「${isl.name}」！`,
           desc: `地產價格 $${effectiveCost.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''}，目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
           buttons: [
@@ -2491,6 +2710,8 @@ function handleLanding(player) {
         setTimeout(() => {
           player.freeRentShields -= 1;
           audio.playFlagVanish();
+          setPlayerHudMood(player.id, 'happy', 2600);
+          setPlayerHudMood(owner.id, 'shock', 2400);
           world.spawnBurst(pPos.clone().add(new THREE.Vector3(0, 0.85, 0)), [0x10b981, 0xfacc15, 0xffffff], 24);
           world.spawnShockwave(pPos, 0x10b981);
           const finishShieldBlock = () => {
@@ -2534,6 +2755,8 @@ function handleLanding(player) {
         );
 
         const isPlayerPaying = isPlayerLocal(player);
+        setPlayerHudMood(player.id, 'sad', 3000);
+        setPlayerHudMood(owner.id, 'happy', 3000);
         if (unlockedNow) audio.playSkillReady();
         else if (isPlayerPaying) audio.playPayRent();
         else audio.playReceiveRent();
@@ -2552,6 +2775,9 @@ function handleLanding(player) {
           badge: isPlayerPaying
             ? `💸 支付過路費通知${inflationActive ? '・📈通膨×2' : ''}`
             : `💰 收取過路費通知${inflationActive ? '・📈通膨×2' : ''}`,
+          emoteCharId: isPlayerPaying ? player.charId : owner.charId,
+          emoteMood: isPlayerPaying ? 'sad' : 'happy',
+          emoteSpeaker: isPlayerPaying ? player.name : owner.name,
           title: isPlayerPaying
             ? `${isLocal2P() ? player.name + ' ' : ''}踩到 ${owner.name} 的「${isl.name}」！`
             : `${player.name} 踩到你的「${isl.name}」！`,
@@ -3047,7 +3273,7 @@ function handleMultiplayerMessage(msg) {
       break;
     case 'player_emote':
       if (typeof msg.playerIdx === 'number' && msg.emoteKey) {
-        triggerPlayerEmote(msg.playerIdx, msg.emoteKey, false);
+        triggerPlayerEmote(msg.playerIdx, msg.emoteKey, false, msg.text || '');
       }
       break;
     case 'rematch':
@@ -3364,12 +3590,48 @@ if (emoteToggleBtn && emotePickerEl) {
       const emoteKey = btn.dataset.emote;
       const ctrl = getActiveLocalController();
       if (ctrl && emoteKey) {
-        triggerPlayerEmote(ctrl.id, emoteKey, true);
+        const typedText = emoteChatInputEl ? emoteChatInputEl.value.trim() : '';
+        triggerPlayerEmote(ctrl.id, emoteKey, true, typedText);
+        if (typedText && emoteChatInputEl) emoteChatInputEl.value = '';
       }
       emotePickerEl.classList.add('hidden');
       emoteToggleBtn.setAttribute('aria-expanded', 'false');
     });
   });
+
+  const sendChatEmoteMessage = () => {
+    if (!emoteChatInputEl) return;
+    audio.unlock();
+    const raw = emoteChatInputEl.value.trim();
+    if (!raw) return;
+    const ctrl = getActiveLocalController();
+    if (!ctrl) return;
+    let chosenEmote = 'joy';
+    if (/[!！?？驚嚇哇]/.test(raw)) chosenEmote = 'shock';
+    else if (/[氣怒煩討厭哼]/.test(raw)) chosenEmote = 'angry';
+    else if (/[嗚哭慘救命輸]/.test(raw)) chosenEmote = 'sad';
+    triggerPlayerEmote(ctrl.id, chosenEmote, true, raw);
+    emoteChatInputEl.value = '';
+    emotePickerEl.classList.add('hidden');
+    emoteToggleBtn.setAttribute('aria-expanded', 'false');
+  };
+
+  if (emoteChatInputEl) {
+    emoteChatInputEl.addEventListener('click', (e) => e.stopPropagation());
+    emoteChatInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendChatEmoteMessage();
+      }
+    });
+  }
+
+  if (sendChatBtn) {
+    sendChatBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sendChatEmoteMessage();
+    });
+  }
 
   document.addEventListener('click', (e) => {
     if (emoteControlWrapEl && !emoteControlWrapEl.contains(e.target)) {

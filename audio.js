@@ -657,6 +657,9 @@ export function createAudioEngine() {
     } else if (emotion === 'sad') {
       tone(NOTE_FREQ.G4, { dur: 0.16, type: 'sine', gain: 0.14, freqEnd: NOTE_FREQ.F4 });
       tone(NOTE_FREQ.E4, { delay: 0.16, dur: 0.28, type: 'sine', gain: 0.15, freqEnd: NOTE_FREQ.C4 });
+    } else if (emotion === 'shock') {
+      tone(NOTE_FREQ.B4, { dur: 0.08, type: 'triangle', gain: 0.16, freqEnd: NOTE_FREQ.G5 });
+      tone(NOTE_FREQ.A5, { delay: 0.07, dur: 0.16, type: 'sine', gain: 0.17, freqEnd: NOTE_FREQ.D5 });
     } else {
       tone(NOTE_FREQ.E5, { dur: 0.08, type: 'sine', gain: 0.14 });
       tone(NOTE_FREQ.G5, { delay: 0.08, dur: 0.08, type: 'sine', gain: 0.14 });

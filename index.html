@@ -77,6 +77,9 @@
       <!-- 過起點 / 事件提示氣泡 -->
       <div class="comic-toast hidden" id="comic-toast">🎉 通過起點！領取 +$2,000！</div>
 
+      <!-- 聊天室與表情氣泡對話框動態區 -->
+      <div class="chat-feed" id="chat-feed" aria-live="polite"></div>
+
       <!-- 3D 擲骰子動畫彈層 -->
       <div class="dice-overlay hidden" id="dice-overlay" aria-live="polite">
         <div class="dice-stage">
@@ -101,17 +104,40 @@
         <div class="monopoly-bar-content" id="monopoly-bar-content">
           <div class="player-pill active-turn" id="p1-pill">
             <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
+            <img class="player-hud-avatar" id="p1-avatar" src="./assets/emote_richie_normal.png" alt="P1頭像" />
             <span id="p1-name">你 (里奇)</span>
             <span class="player-money" id="p1-money">$5,000</span>
             <span class="shield-chip hidden" id="p1-shield-chip" title="阿福專屬免租防護盾剩餘次數">🛡️×0</span>
           </div>
           <div class="emote-control-wrap" id="emote-control-wrap">
-            <button type="button" class="emote-toggle-btn" id="btn-emote-toggle" aria-expanded="false" aria-haspopup="menu" title="發送角色喜怒哀樂表情">😊 表情</button>
-            <div class="emote-picker hidden" id="emote-picker" role="menu" aria-label="選擇角色表情">
-              <button type="button" class="emote-choice-btn joy" data-emote="joy" role="menuitem">😆 喜</button>
-              <button type="button" class="emote-choice-btn angry" data-emote="angry" role="menuitem">💢 怒</button>
-              <button type="button" class="emote-choice-btn sad" data-emote="sad" role="menuitem">😭 哀</button>
-              <button type="button" class="emote-choice-btn laugh" data-emote="laugh" role="menuitem">🥳 樂</button>
+            <button type="button" class="emote-toggle-btn" id="btn-emote-toggle" aria-expanded="false" aria-haspopup="menu" title="發送角色表情貼圖與聊天氣泡">😊 表情 / 聊天</button>
+            <div class="emote-picker hidden" id="emote-picker" role="menu" aria-label="選擇角色表情與輸入氣泡對話">
+              <div class="emote-stickers-row">
+                <button type="button" class="emote-choice-btn joy" data-emote="joy" data-mood="happy" role="menuitem" title="喜">
+                  <img class="emote-btn-img" data-emote-img="happy" src="./assets/emote_richie_happy.png" alt="喜" />
+                  <span>喜</span>
+                </button>
+                <button type="button" class="emote-choice-btn angry" data-emote="angry" data-mood="angry" role="menuitem" title="怒">
+                  <img class="emote-btn-img" data-emote-img="angry" src="./assets/emote_richie_angry.png" alt="怒" />
+                  <span>怒</span>
+                </button>
+                <button type="button" class="emote-choice-btn sad" data-emote="sad" data-mood="sad" role="menuitem" title="哀">
+                  <img class="emote-btn-img" data-emote-img="sad" src="./assets/emote_richie_sad.png" alt="哀" />
+                  <span>哀</span>
+                </button>
+                <button type="button" class="emote-choice-btn laugh" data-emote="laugh" data-mood="normal" role="menuitem" title="樂">
+                  <img class="emote-btn-img" data-emote-img="normal" src="./assets/emote_richie_normal.png" alt="樂" />
+                  <span>樂</span>
+                </button>
+                <button type="button" class="emote-choice-btn shock" data-emote="shock" data-mood="shock" role="menuitem" title="驚">
+                  <img class="emote-btn-img" data-emote-img="shock" src="./assets/emote_richie_shock.png" alt="驚" />
+                  <span>驚</span>
+                </button>
+              </div>
+              <div class="emote-chat-row">
+                <input type="text" class="emote-chat-input" id="emote-chat-input" maxlength="24" placeholder="輸入氣泡對話…" aria-label="輸入聊天氣泡訊息" />
+                <button type="button" class="emote-send-btn" id="btn-send-chat">發送</button>
+              </div>
             </div>
           </div>
           <button type="button" class="skill-btn locked" id="btn-use-skill" disabled title="付給同一位對手 5 次過路費後即可使用專屬必殺技">
@@ -121,6 +147,7 @@
           </button>
           <div class="player-pill" id="p2-pill">
             <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
+            <img class="player-hud-avatar" id="p2-avatar" src="./assets/emote_rocky_normal.png" alt="P2頭像" />
             <span id="p2-name">電腦 (洛奇)</span>
             <span class="player-money" id="p2-money">$5,000</span>
             <span class="shield-chip hidden" id="p2-shield-chip" title="對手免租防護盾剩餘次數">🛡️×0</span>
@@ -196,6 +223,10 @@
       <!-- 購地 / 事件彈窗 -->
       <div class="game-modal hidden" id="game-modal" role="dialog" aria-modal="true">
         <div class="modal-badge" id="modal-badge">🎲 機會事件</div>
+        <div class="modal-emote-wrap hidden" id="modal-emote-wrap">
+          <img class="modal-emote-img" id="modal-emote-img" src="" alt="角色表情" />
+          <span class="modal-emote-speaker" id="modal-emote-speaker"></span>
+        </div>
         <h3 class="modal-title" id="modal-title">購買地產</h3>
         <p class="modal-desc" id="modal-desc"></p>
         <div class="modal-actions" id="modal-actions"></div>
@@ -410,6 +441,7 @@
         <div class="modal-badge" id="settlement-badge">🏆 FINAL SETTLEMENT・遊戲結算</div>
         <h2 class="char-heading" id="settlement-title">恭喜獲勝！</h2>
         <p class="char-sub" id="settlement-reason"></p>
+        <div class="settlement-emote-stage hidden" id="settlement-emote-stage"></div>
         <div class="settlement-art-wrap" id="settlement-art-wrap">
           <div class="settlement-art-sprite" id="settlement-art-sprite"></div>
         </div>
