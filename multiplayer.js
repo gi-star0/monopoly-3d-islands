@@ -60,6 +60,7 @@ export function createMultiplayerClient(callbacks = {}) {
   let peerToken = '';
   let outSeq = 0;
   let connected = false;
+  let hasConnectedOnce = false;
   let destroyed = false;
 
   let bc = null;
@@ -128,18 +129,34 @@ export function createMultiplayerClient(callbacks = {}) {
   function markConnected() {
     if (connected) return;
     connected = true;
+    const isReconnect = hasConnectedOnce;
+    hasConnectedOnce = true;
     clearTimers();
     onStatus('已成功連線好友！可開始選角與對戰', 'connected');
-    onConnected({ role, roomCode });
+    onConnected({ role, roomCode, isReconnect });
   }
 
   function triggerDisconnected(reason) {
     if (!role && !roomCode) return;
     const wasConnected = connected;
+    if (role === 'host') {
+      clearTimers();
+      connected = false;
+      if (dataConn) {
+        try { dataConn.close(); } catch { /* ignore */ }
+        dataConn = null;
+      }
+      seenMsgKeys.clear();
+      if (wasConnected) {
+        onStatus(`好友暫時斷線，房間 ${roomCode} 仍保持開啟等待重連…`, 'disconnected');
+        onDisconnected(reason || '好友已離線，房間持續保留中');
+      }
+      return;
+    }
     cleanupTransportOnly();
     if (wasConnected) {
       onStatus(reason || '連線已中斷', 'disconnected');
-      onDisconnected(reason || '好友已離線或中斷連線');
+      onDisconnected(reason || '與房間連線中斷');
     }
   }
 
@@ -268,6 +285,7 @@ export function createMultiplayerClient(callbacks = {}) {
 
     cleanupTransportOnly();
     destroyed = false;
+    hasConnectedOnce = false;
     role = 'host';
     roomCode = cleanCode;
     peerToken = `host-${Math.random().toString(36).slice(2, 9)}`;
@@ -330,6 +348,7 @@ export function createMultiplayerClient(callbacks = {}) {
 
     cleanupTransportOnly();
     destroyed = false;
+    hasConnectedOnce = false;
     role = 'guest';
     roomCode = cleanCode;
     peerToken = `guest-${Math.random().toString(36).slice(2, 9)}`;

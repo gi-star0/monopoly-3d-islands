@@ -334,10 +334,37 @@ let guestCharIdx = 1;
 let localPlayerIdx = 0;
 let remainingSeconds = 20 * 60;
 let timerInterval = null;
+let players = [];
+const ownership = new Map();
+let currentTurn = 0;
+let isAnimatingMove = false;
+let gameOver = false;
+let gameStarted = false;
+let inflationActive = false;
+let pendingAfterInflation = null;
 
 const titleScreenEl = document.getElementById('title-screen');
 const titleFlashEl = document.getElementById('title-transition-flash');
+const loadingScreenEl = document.getElementById('loading-screen');
+const loadingPercentEl = document.getElementById('loading-percent');
+const loadingBarFillEl = document.getElementById('loading-bar-fill');
+const loadingBarStarEl = document.getElementById('loading-bar-star');
+const loadingBarTrackEl = document.getElementById('loading-bar-track');
+const loadingTipCardEl = document.getElementById('loading-tip-card');
+const loadingTipAvatarEl = document.getElementById('loading-tip-avatar');
+const loadingTipNameEl = document.getElementById('loading-tip-name');
+const loadingTipTextEl = document.getElementById('loading-tip-text');
 const introOverlayEl = document.getElementById('intro-overlay');
+const resumeRoomCardEl = document.getElementById('resume-room-card');
+const resumeRoomDescEl = document.getElementById('resume-room-desc');
+const btnResumeRoomEl = document.getElementById('btn-resume-room');
+const btnDiscardRoomEl = document.getElementById('btn-discard-room');
+const reconnectOverlayEl = document.getElementById('reconnect-overlay');
+const reconnectTitleEl = document.getElementById('reconnect-title');
+const reconnectStatusTextEl = document.getElementById('reconnect-status-text');
+const btnReconnectNowEl = document.getElementById('btn-reconnect-now');
+const btnReconnectAiEl = document.getElementById('btn-reconnect-ai');
+const btnReconnectLobbyEl = document.getElementById('btn-reconnect-lobby');
 const charOverlayEl = document.getElementById('char-select-overlay');
 const charEntitiesEl = document.getElementById('char-entities');
 const charSelectedInfoEl = document.getElementById('char-selected-info');
@@ -465,8 +492,111 @@ function syncPlayModeUI() {
 }
 
 let titleDismissed = false;
+
+const LOADING_TIPS = [
+  { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：里奇的「黃金大撒幣」可強徵對手現金並降下黃金雨！' },
+  { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：每次經過或踩到「GO 起點」可領 +$2,000 與推進世界時間！' },
+  { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：洛奇的「探險大佔地」可直接搶下 1 座無主空地插旗收租！' },
+  { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：點選「跳上屋頂」或「全景」視角，隨時俯瞰整座 3D 浮島！' },
+  { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：紫米露擁有 60% 超高好運機率抽到正面「機會 / 命運」事件卡！' },
+  { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：紫米露的「星光逆轉咒」可吸取對手金幣並淨化對方旗幟！' },
+  { charName: '阿福', avatar: './assets/afu_2d.png', tip: '💡 小提示：阿福的「大亨免租盾」可展開 3 層防護盾，免付對手過路費！' },
+  { charName: '阿福', avatar: './assets/afu_2d.png', tip: '💡 小提示：雙方現金皆達 $20,000 以上時，將爆發「通貨膨脹 ×2」大對決！' }
+];
+
+let loadingRafId = null;
+let loadingTipTimer = null;
+let loadingFadeTimer = null;
+let loadingDoneTimer = null;
+
+function hideLoadingImmediately() {
+  if (loadingRafId) cancelAnimationFrame(loadingRafId);
+  if (loadingTipTimer) clearInterval(loadingTipTimer);
+  if (loadingFadeTimer) clearTimeout(loadingFadeTimer);
+  if (loadingDoneTimer) clearTimeout(loadingDoneTimer);
+  loadingRafId = null;
+  loadingTipTimer = null;
+  if (loadingScreenEl) {
+    loadingScreenEl.classList.remove('leaving');
+    loadingScreenEl.classList.add('hidden');
+  }
+}
+
+function runLoadingSequence({ durationMs = 2100, onDone = null } = {}) {
+  if (!loadingScreenEl) {
+    if (onDone) onDone();
+    return;
+  }
+  hideLoadingImmediately();
+  loadingScreenEl.classList.remove('hidden', 'leaving');
+
+  const shuffled = [...LOADING_TIPS].sort(() => Math.random() - 0.5);
+  let tipCursor = 0;
+
+  const applyTip = (item, animate = true) => {
+    if (!item || !loadingTipNameEl || !loadingTipTextEl || !loadingTipAvatarEl) return;
+    if (animate && loadingTipCardEl) {
+      loadingTipCardEl.classList.add('swapping');
+      setTimeout(() => {
+        loadingTipAvatarEl.src = item.avatar;
+        loadingTipNameEl.textContent = item.charName;
+        loadingTipTextEl.textContent = item.tip;
+        loadingTipCardEl.classList.remove('swapping');
+      }, 150);
+    } else {
+      loadingTipAvatarEl.src = item.avatar;
+      loadingTipNameEl.textContent = item.charName;
+      loadingTipTextEl.textContent = item.tip;
+    }
+  };
+
+  const setProgress = (pct) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (loadingPercentEl) loadingPercentEl.textContent = `${clamped}%`;
+    if (loadingBarFillEl) loadingBarFillEl.style.width = `${clamped}%`;
+    if (loadingBarStarEl) loadingBarStarEl.style.left = `${Math.min(97, Math.max(2, clamped))}%`;
+    if (loadingBarTrackEl) loadingBarTrackEl.setAttribute('aria-valuenow', String(clamped));
+  };
+
+  setProgress(0);
+  applyTip(shuffled[0], false);
+
+  loadingTipTimer = setInterval(() => {
+    tipCursor = (tipCursor + 1) % shuffled.length;
+    applyTip(shuffled[tipCursor], true);
+  }, 1050);
+
+  const startAt = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - startAt) / durationMs);
+    const eased = 1 - Math.pow(1 - t, 2.2);
+    setProgress(eased * 100);
+    if (t < 1) {
+      loadingRafId = requestAnimationFrame(tick);
+      return;
+    }
+    loadingRafId = null;
+    if (loadingTipTimer) {
+      clearInterval(loadingTipTimer);
+      loadingTipTimer = null;
+    }
+    loadingDoneTimer = setTimeout(() => {
+      if (onDone) onDone();
+      loadingScreenEl.classList.add('leaving');
+      loadingFadeTimer = setTimeout(() => {
+        loadingScreenEl.classList.add('hidden');
+        loadingScreenEl.classList.remove('leaving');
+      }, 420);
+    }, 180);
+  };
+  loadingRafId = requestAnimationFrame(tick);
+}
+
+runLoadingSequence({ durationMs: 2100 });
+
 function enterFromTitleScreen() {
   if (titleDismissed || !titleScreenEl) return;
+  if (loadingScreenEl && !loadingScreenEl.classList.contains('hidden')) return;
   titleDismissed = true;
   audio.unlock();
   document.body.dataset.audioState = audio.getContextState();
@@ -477,6 +607,7 @@ function enterFromTitleScreen() {
   flyTo(getOverviewPos(), OVERVIEW_TARGET);
 
   setTimeout(() => {
+    renderResumeRoomCard();
     introOverlayEl.classList.remove('hidden');
   }, 280);
 
@@ -492,31 +623,284 @@ if (titleScreenEl) {
 
 window.addEventListener('keydown', (e) => {
   if (!titleDismissed && (e.code === 'Space' || e.key === ' ' || e.key === 'Enter')) {
+    if (loadingScreenEl && !loadingScreenEl.classList.contains('hidden')) return;
     e.preventDefault();
     enterFromTitleScreen();
   }
 });
+
+const ONLINE_TAB_SESSION_KEY = 'monopoly3d_tab_session_v1';
+const ONLINE_LOCAL_SESSION_KEY = 'monopoly3d_online_session_v1';
+const ONLINE_SESSION_MAX_AGE_MS = 30 * 60 * 1000;
+let pendingResumeSession = null;
+let guestAutoRetryTimer = null;
+
+function clearGuestAutoRetry() {
+  if (guestAutoRetryTimer) {
+    clearInterval(guestAutoRetryTimer);
+    guestAutoRetryTimer = null;
+  }
+}
+
+function buildGameSnapshot() {
+  if (!players || players.length < 2) return null;
+  return {
+    savedAt: Date.now(),
+    roomCode: onlineRoomCode,
+    selectedGameMode,
+    hostCharIdx,
+    guestCharIdx,
+    currentTurn,
+    remainingSeconds,
+    worldHour,
+    inflationActive,
+    ownership: Array.from(ownership.entries()),
+    players: players.map((p) => ({
+      id: p.id,
+      charId: p.charId,
+      money: p.money,
+      tileIdx: p.tileIdx,
+      skipTurn: !!p.skipTurn,
+      isOnRoof: !!p.isOnRoof,
+      onRoofIslandId: p.onRoofIslandId || null,
+      tollPaidByTarget: { ...(p.tollPaidByTarget || {}) },
+      skillReady: !!p.skillReady,
+      skillTargetId: p.skillTargetId ?? null,
+      skillHoldTurns: p.skillHoldTurns || 0,
+      freeRentShields: p.freeRentShields || 0
+    }))
+  };
+}
+
+function saveOnlineSession() {
+  if (playMode !== 'online' || !onlineRoomCode || !onlineRole || gameOver) return;
+  const payload = {
+    savedAt: Date.now(),
+    roomCode: onlineRoomCode,
+    role: onlineRole,
+    selectedGameMode,
+    hostCharIdx,
+    guestCharIdx,
+    gameStarted: !!gameStarted && !gameOver,
+    snapshot: gameStarted && !gameOver ? buildGameSnapshot() : null
+  };
+  const json = JSON.stringify(payload);
+  try {
+    sessionStorage.setItem(ONLINE_TAB_SESSION_KEY, json);
+  } catch { /* ignore */ }
+  try {
+    localStorage.setItem(ONLINE_LOCAL_SESSION_KEY, json);
+  } catch { /* ignore */ }
+}
+
+function loadSavedOnlineSession() {
+  const parseValid = (raw) => {
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      if (!data || !/^\d{4}$/.test(String(data.roomCode || ''))) return null;
+      if (!data.savedAt || Date.now() - data.savedAt > ONLINE_SESSION_MAX_AGE_MS) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  };
+  try {
+    const tabSaved = parseValid(sessionStorage.getItem(ONLINE_TAB_SESSION_KEY));
+    if (tabSaved) return tabSaved;
+  } catch { /* ignore */ }
+  try {
+    return parseValid(localStorage.getItem(ONLINE_LOCAL_SESSION_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedOnlineSession() {
+  pendingResumeSession = null;
+  try { sessionStorage.removeItem(ONLINE_TAB_SESSION_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(ONLINE_LOCAL_SESSION_KEY); } catch { /* ignore */ }
+  renderResumeRoomCard();
+}
+
+function renderResumeRoomCard() {
+  if (!resumeRoomCardEl) return;
+  const saved = loadSavedOnlineSession();
+  const shouldShow = !!saved && !gameStarted && !onlineConnected;
+  resumeRoomCardEl.classList.toggle('hidden', !shouldShow);
+  if (shouldShow && resumeRoomDescEl) {
+    const roleLabel = saved.role === 'host' ? '房主' : '受邀好友';
+    const progressLabel = saved.gameStarted ? '對戰進行中進度' : '房間連線紀錄';
+    resumeRoomDescEl.textContent = `偵測到未完成的房間 ${saved.roomCode}（${roleLabel}・${progressLabel}），可立即回去繼續！`;
+  }
+}
+
+function showReconnectModal(reasonText) {
+  if (!reconnectOverlayEl) return;
+  if (reconnectTitleEl) reconnectTitleEl.textContent = `房間 ${onlineRoomCode || '----'} 連線中斷`;
+  if (reconnectStatusTextEl) {
+    reconnectStatusTextEl.textContent =
+      reasonText ||
+      (onlineRole === 'host'
+        ? `已保留本局進度與房間 ${onlineRoomCode}，正等待好友重新連回房間繼續遊戲…`
+        : `已保留本局進度，正在嘗試重新連回房間 ${onlineRoomCode}…`);
+  }
+  reconnectOverlayEl.classList.remove('hidden');
+}
+
+function hideReconnectModal() {
+  if (reconnectOverlayEl) reconnectOverlayEl.classList.add('hidden');
+}
+
+function applyGameSnapshot(state) {
+  if (!state || !Array.isArray(state.players) || state.players.length < 2) return;
+  hideLoadingImmediately();
+  clearInterval(timerInterval);
+  clearGuestAutoRetry();
+  hideReconnectModal();
+
+  if (titleScreenEl && !titleDismissed) {
+    titleDismissed = true;
+    titleScreenEl.style.display = 'none';
+  }
+  introOverlayEl.classList.add('hidden');
+  charOverlayEl.classList.add('hidden');
+  settlementOverlayEl.classList.add('hidden');
+  gameModalEl.classList.add('hidden');
+  skillFxOverlayEl.classList.add('hidden');
+  inflationOverlayEl.classList.add('hidden');
+
+  playMode = 'online';
+  if (state.roomCode) onlineRoomCode = state.roomCode;
+  if (state.selectedGameMode === 'quick20' || state.selectedGameMode === 'endurance') {
+    selectedGameMode = state.selectedGameMode;
+    syncModeCardsUI();
+  }
+  if (typeof state.hostCharIdx === 'number') hostCharIdx = state.hostCharIdx;
+  if (typeof state.guestCharIdx === 'number') guestCharIdx = state.guestCharIdx;
+
+  gameStarted = true;
+  gameOver = false;
+  isAnimatingMove = false;
+  pendingAfterInflation = null;
+  pendingSkillAction = null;
+  pendingAfterSkillComplete = null;
+  activeCamOrbit = null;
+  pendingRemoteCard = null;
+  awaitingRemoteCardFor = null;
+  pendingRemoteBuy = null;
+  awaitingRemoteBuy = null;
+  pendingRemoteTurnAck = false;
+  awaitingRemoteTurnAck = false;
+  inflationActive = !!state.inflationActive;
+  currentTurn = Number(state.currentTurn) || 0;
+  remainingSeconds = typeof state.remainingSeconds === 'number' ? state.remainingSeconds : 20 * 60;
+
+  initPlayersWithSelection(hostCharIdx, guestCharIdx);
+
+  ownership.clear();
+  ISLANDS.forEach((isl) => world.setIslandOwner(isl.id, null));
+  if (Array.isArray(state.ownership)) {
+    for (const [islId, ownerId] of state.ownership) {
+      if (players[ownerId]) {
+        ownership.set(islId, ownerId);
+        world.setIslandOwner(islId, players[ownerId].color);
+      }
+    }
+  }
+
+  state.players.forEach((sp, idx) => {
+    const p = players[idx];
+    if (!p || !sp) return;
+    p.money = Number(sp.money) || 0;
+    p.tileIdx = Math.max(0, Math.min(ISLANDS.length - 1, Number(sp.tileIdx) || 0));
+    p.skipTurn = !!sp.skipTurn;
+    p.isOnRoof = !!sp.isOnRoof;
+    p.onRoofIslandId = sp.onRoofIslandId || null;
+    p.tollPaidByTarget = { ...(sp.tollPaidByTarget || {}) };
+    p.skillReady = !!sp.skillReady;
+    p.skillTargetId = sp.skillTargetId ?? null;
+    p.skillHoldTurns = sp.skillHoldTurns || 0;
+    p.freeRentShields = sp.freeRentShields || 0;
+    if (p.token.setShieldCount) p.token.setShieldCount(p.freeRentShields);
+
+    const roofSpot = p.isOnRoof && p.onRoofIslandId ? world.landmarkSpots.get(p.onRoofIslandId) : null;
+    if (roofSpot) {
+      p.token.mesh.position.copy(roofSpot.roofWorld);
+    } else {
+      const isl = ISLANDS[p.tileIdx] || ISLANDS[0];
+      p.token.mesh.position.copy(axialToWorld(isl.q, isl.r, isl.elevation + 0.2)).add(p.offset);
+    }
+  });
+
+  applyWorldHour(typeof state.worldHour === 'number' ? state.worldHour : 8);
+  syncPlayModeUI();
+  updateGameHUD(isLocalTurn() ? '輪到你擲骰子！' : `⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`);
+  focusOnPlayer(players[currentTurn] || players[0]);
+
+  if (selectedGameMode === 'quick20') {
+    gameTimerPillEl.style.display = 'inline-block';
+    gameTimerPillEl.textContent = `⏱️ ${formatMMSS(remainingSeconds)}`;
+    timerInterval = setInterval(() => {
+      if (!gameStarted || gameOver) return;
+      remainingSeconds = Math.max(0, remainingSeconds - 1);
+      gameTimerPillEl.textContent = `⏱️ ${formatMMSS(remainingSeconds)}`;
+      if (remainingSeconds <= 0) {
+        finishGameWithResult('⏱️ 快速賽 20 分鐘時間到！');
+      }
+    }, 1000);
+  } else {
+    gameTimerPillEl.style.display = 'none';
+  }
+  saveOnlineSession();
+}
 
 let pendingRemoteTurnAckTimer = null;
 
 const mp = createMultiplayerClient({
   onStatus(text, state) {
     setOnlineStatusUI(text, state);
+    if (reconnectOverlayEl && !reconnectOverlayEl.classList.contains('hidden') && reconnectStatusTextEl) {
+      reconnectStatusTextEl.textContent = text;
+    }
   },
-  onConnected({ role, roomCode }) {
+  onConnected({ role, roomCode, isReconnect }) {
+    clearGuestAutoRetry();
     onlineConnected = true;
     onlineRole = role;
     onlineRoomCode = roomCode;
-    hostCharIdx = 0;
-    guestCharIdx = 1;
-    selectedCharIdx = role === 'host' ? hostCharIdx : guestCharIdx;
     if (hostRoomCodeEl && role === 'host') hostRoomCodeEl.textContent = roomCode;
     if (btnCopyRoomEl) btnCopyRoomEl.disabled = false;
+
+    const resumeSnap = pendingResumeSession?.snapshot || null;
+    const isRejoining = isReconnect || !!pendingResumeSession || (gameStarted && !gameOver);
+
+    if (!isRejoining) {
+      hostCharIdx = 0;
+      guestCharIdx = 1;
+      selectedCharIdx = role === 'host' ? hostCharIdx : guestCharIdx;
+      syncPlayModeUI();
+      renderCharSelect();
+      saveOnlineSession();
+      showToast(`🌐 已與好友成功連線！（房號 ${roomCode}）`);
+      if (role === 'host') {
+        mp.send({ type: 'mode_sync', mode: selectedGameMode });
+      }
+      return;
+    }
+
     syncPlayModeUI();
-    renderCharSelect();
-    showToast(`🌐 已與好友成功連線！（房號 ${roomCode}）`);
-    if (role === 'host') {
-      mp.send({ type: 'mode_sync', mode: selectedGameMode });
+    hideReconnectModal();
+    mp.send({
+      type: 'reconnect_hello',
+      role,
+      hasActiveGame: gameStarted && !gameOver,
+      savedAt: Date.now(),
+      snapshot: gameStarted && !gameOver ? buildGameSnapshot() : resumeSnap
+    });
+    if (gameStarted && !gameOver) {
+      updateGameHUD(isLocalTurn() ? '輪到你擲骰子！' : `⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`);
+      saveOnlineSession();
     }
   },
   onMessage(msg) {
@@ -525,10 +909,107 @@ const mp = createMultiplayerClient({
   onDisconnected(reason) {
     const wasOnlineGame = playMode === 'online' && gameStarted && !gameOver;
     onlineConnected = false;
-    onlineRole = null;
-    playMode = 'single';
     syncPlayModeUI();
     if (wasOnlineGame && players.length === 2) {
+      saveOnlineSession();
+      showReconnectModal(
+        onlineRole === 'host'
+          ? `好友暫時斷線，房間 ${onlineRoomCode} 與本局進度仍為你保留，等待好友重連…`
+          : `與房主連線中斷，已為你保留房間 ${onlineRoomCode} 進度並自動嘗試重連…`
+      );
+      showToast(`📡 ${reason || '連線暫時中斷'}・可隨時重連回到房間！`);
+      if (onlineRole === 'guest' && onlineRoomCode) {
+        clearGuestAutoRetry();
+        guestAutoRetryTimer = setInterval(() => {
+          if (!onlineConnected && playMode === 'online' && gameStarted && !gameOver && !reconnectOverlayEl.classList.contains('hidden')) {
+            mp.joinRoom(onlineRoomCode);
+          }
+        }, 4000);
+      }
+    } else if (!gameStarted && !charOverlayEl.classList.contains('hidden')) {
+      charOverlayEl.classList.add('hidden');
+      introOverlayEl.classList.remove('hidden');
+      setOnlineStatusUI(reason || '好友已離開房間', 'disconnected');
+      showToast(`⚠️ ${reason || '好友已離開房間'}`);
+      renderResumeRoomCard();
+    } else {
+      setOnlineStatusUI(reason || '好友已離線', 'disconnected');
+      renderResumeRoomCard();
+    }
+  },
+  onError(errMsg) {
+    showToast(`⚠️ ${errMsg}`);
+    if (reconnectOverlayEl && !reconnectOverlayEl.classList.contains('hidden') && reconnectStatusTextEl) {
+      reconnectStatusTextEl.textContent = errMsg;
+    }
+  }
+});
+
+if (btnResumeRoomEl) {
+  btnResumeRoomEl.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
+    const saved = loadSavedOnlineSession();
+    if (!saved) {
+      renderResumeRoomCard();
+      return;
+    }
+    pendingResumeSession = saved;
+    playMode = 'online';
+    onlineRole = saved.role === 'host' ? 'host' : 'guest';
+    onlineRoomCode = saved.roomCode;
+    onlineConnected = false;
+    if (typeof saved.hostCharIdx === 'number') hostCharIdx = saved.hostCharIdx;
+    if (typeof saved.guestCharIdx === 'number') guestCharIdx = saved.guestCharIdx;
+    if (saved.selectedGameMode === 'quick20' || saved.selectedGameMode === 'endurance') {
+      selectedGameMode = saved.selectedGameMode;
+      syncModeCardsUI();
+    }
+    if (onlineRole === 'host' && hostRoomCodeEl) hostRoomCodeEl.textContent = onlineRoomCode;
+    if (onlineRole === 'guest' && joinRoomInputEl) joinRoomInputEl.value = onlineRoomCode;
+    syncPlayModeUI();
+    showReconnectModal(`正在為你重新連回房間 ${onlineRoomCode}…`);
+    if (onlineRole === 'host') {
+      mp.hostRoom(onlineRoomCode);
+    } else {
+      mp.joinRoom(onlineRoomCode);
+    }
+  });
+}
+
+if (btnDiscardRoomEl) {
+  btnDiscardRoomEl.addEventListener('click', () => {
+    audio.playUiClick();
+    clearSavedOnlineSession();
+    showToast('已清除未完成房間紀錄');
+  });
+}
+
+if (btnReconnectNowEl) {
+  btnReconnectNowEl.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
+    if (!onlineRoomCode) return;
+    if (reconnectStatusTextEl) reconnectStatusTextEl.textContent = `正在嘗試重新連線至房間 ${onlineRoomCode}…`;
+    if (onlineRole === 'host') {
+      mp.hostRoom(onlineRoomCode);
+    } else {
+      mp.joinRoom(onlineRoomCode);
+    }
+  });
+}
+
+if (btnReconnectAiEl) {
+  btnReconnectAiEl.addEventListener('click', () => {
+    audio.playUiClick();
+    clearGuestAutoRetry();
+    hideReconnectModal();
+    mp.disconnect(true);
+    clearSavedOnlineSession();
+    onlineConnected = false;
+    playMode = 'single';
+    syncPlayModeUI();
+    if (players.length === 2) {
       const opp = getOpponentPlayer();
       if (opp) {
         opp.isAI = true;
@@ -536,11 +1017,9 @@ const mp = createMultiplayerClient({
         opp.shortName = '電腦';
         p2NameEl.textContent = opp.name;
       }
-      updateGameHUD(`⚠️ ${reason || '好友已離線'}，轉由電腦接手！`);
-      showToast('⚠️ 好友已離線，對戰自動轉為電腦 AI 接手繼續進行！');
-      if (!gameModalEl.classList.contains('hidden')) {
-        gameModalEl.classList.add('hidden');
-      }
+      updateGameHUD('🤖 已轉為電腦 AI 接手繼續對戰！');
+      showToast('🤖 已由電腦接手繼續這場大富翁！');
+      if (!gameModalEl.classList.contains('hidden')) gameModalEl.classList.add('hidden');
       if (!skillFxOverlayEl.classList.contains('hidden') && pendingSkillCasterIdx !== localPlayerIdx) {
         closeSkillFxBtn.disabled = false;
         closeSkillFxBtn.click();
@@ -552,19 +1031,27 @@ const mp = createMultiplayerClient({
       if (!isAnimatingMove && currentTurn === opp?.id) {
         setTimeout(() => rollDiceAndMove(), 900);
       }
-    } else if (!gameStarted && !charOverlayEl.classList.contains('hidden')) {
-      charOverlayEl.classList.add('hidden');
-      introOverlayEl.classList.remove('hidden');
-      setOnlineStatusUI(reason || '好友已離開房間', 'disconnected');
-      showToast(`⚠️ ${reason || '好友已離開房間'}`);
-    } else {
-      setOnlineStatusUI(reason || '好友已離線', 'disconnected');
     }
-  },
-  onError(errMsg) {
-    showToast(`⚠️ ${errMsg}`);
-  }
-});
+  });
+}
+
+if (btnReconnectLobbyEl) {
+  btnReconnectLobbyEl.addEventListener('click', () => {
+    audio.playUiClick();
+    clearGuestAutoRetry();
+    hideReconnectModal();
+    mp.disconnect();
+    clearSavedOnlineSession();
+    onlineConnected = false;
+    onlineRole = null;
+    onlineRoomCode = '';
+    gameStarted = false;
+    playMode = 'online';
+    syncPlayModeUI();
+    introOverlayEl.classList.remove('hidden');
+    renderResumeRoomCard();
+  });
+}
 
 function resetOnlineSessionIfActive() {
   if (onlineConnected || onlineRoomCode) {
@@ -710,7 +1197,9 @@ if (btnJoinRoomEl) {
 if (btnDisconnectRoomEl) {
   btnDisconnectRoomEl.addEventListener('click', () => {
     audio.playUiClick();
+    clearGuestAutoRetry();
     mp.disconnect();
+    clearSavedOnlineSession();
     onlineConnected = false;
     onlineRole = null;
     onlineRoomCode = '';
@@ -718,6 +1207,7 @@ if (btnDisconnectRoomEl) {
     if (btnCopyRoomEl) btnCopyRoomEl.disabled = true;
     syncPlayModeUI();
     renderCharSelect();
+    renderResumeRoomCard();
   });
 }
 
@@ -751,13 +1241,14 @@ document.getElementById('btn-go-char-select').addEventListener('click', () => {
 document.getElementById('btn-back-intro').addEventListener('click', () => {
   audio.playUiClick();
   charOverlayEl.classList.add('hidden');
+  renderResumeRoomCard();
   introOverlayEl.classList.remove('hidden');
   if (playMode === 'online' && onlineConnected) {
     mp.send({ type: 'back_to_lobby' });
   }
 });
 
-// Check URL ?room=XXXX parameter on load
+// Check URL ?room=XXXX parameter & saved resume session on load
 (() => {
   const roomParam = new URLSearchParams(window.location.search).get('room');
   if (roomParam && /^\d{4}$/.test(roomParam)) {
@@ -766,6 +1257,7 @@ document.getElementById('btn-back-intro').addEventListener('click', () => {
     setOnlineStatusUI(`已自動填入邀請房號 ${roomParam}，請點擊「加入房間」即可連線`, 'idle');
   }
   syncPlayModeUI();
+  renderResumeRoomCard();
 })();
 
 if (btnPickP1El) {
@@ -949,15 +1441,6 @@ const modalBadgeEl = document.getElementById('modal-badge');
 const modalTitleEl = document.getElementById('modal-title');
 const modalDescEl = document.getElementById('modal-desc');
 const modalActionsEl = document.getElementById('modal-actions');
-
-let players = [];
-const ownership = new Map();
-let currentTurn = 0;
-let isAnimatingMove = false;
-let gameOver = false;
-let gameStarted = false;
-let inflationActive = false;
-let pendingAfterInflation = null;
 
 function getPriceMultiplier() {
   return inflationActive ? 2 : 1;
@@ -1177,6 +1660,7 @@ const settlementGridEl = document.getElementById('settlement-grid');
 document.getElementById('btn-settle-reselect').addEventListener('click', () => {
   audio.playUiClick();
   settlementOverlayEl.classList.add('hidden');
+  renderResumeRoomCard();
   introOverlayEl.classList.remove('hidden');
   syncPlayModeUI();
 });
@@ -1215,6 +1699,9 @@ function formatMMSS(sec) {
 function finishGameWithResult(reasonText) {
   gameOver = true;
   clearInterval(timerInterval);
+  clearGuestAutoRetry();
+  hideReconnectModal();
+  clearSavedOnlineSession();
   rollDiceBtn.disabled = true;
 
   const a0 = calcTotalAssets(players[0]);
@@ -1352,6 +1839,7 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   } else {
     gameTimerPillEl.style.display = 'none';
   }
+  saveOnlineSession();
 }
 
 let isStartingSpin = false;
@@ -1366,7 +1854,10 @@ function triggerStartSpinAndLaunch(hIdx = hostCharIdx, gIdx = guestCharIdx) {
     isStartingSpin = false;
     audio.playGameStart();
     charOverlayEl.classList.add('hidden');
-    startNewGame(hIdx, gIdx);
+    runLoadingSequence({
+      durationMs: 1200,
+      onDone: () => startNewGame(hIdx, gIdx)
+    });
   }, 560);
 }
 
@@ -1516,6 +2007,7 @@ function endTurn() {
   } else {
     updateGameHUD(`⏳ 等待 ${nextP.name} 擲骰子…`);
   }
+  saveOnlineSession();
 }
 
 let activeHop = null;
@@ -2577,6 +3069,55 @@ function handleMultiplayerMessage(msg) {
     case 'rematch':
       settlementOverlayEl.classList.add('hidden');
       startNewGame(hostCharIdx, guestCharIdx);
+      break;
+    case 'reconnect_hello': {
+      clearGuestAutoRetry();
+      hideReconnectModal();
+      const myLiveSnap = gameStarted && !gameOver ? buildGameSnapshot() : null;
+      if (myLiveSnap) {
+        mp.send({ type: 'state_sync', state: myLiveSnap });
+        updateGameHUD(isLocalTurn() ? '輪到你擲骰子！' : `⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`);
+        showToast(`🎉 好友已重新回到房間 ${onlineRoomCode}，繼續對戰！`);
+        break;
+      }
+      if (msg.hasActiveGame && msg.snapshot) {
+        pendingResumeSession = null;
+        applyGameSnapshot(msg.snapshot);
+        showToast(`🎉 已同步房間 ${onlineRoomCode} 最新進度，繼續對戰！`);
+        break;
+      }
+      const localResumeSnap = pendingResumeSession?.snapshot || null;
+      const incomingSnap = msg.snapshot || null;
+      if (onlineRole === 'host' && (localResumeSnap || incomingSnap)) {
+        const chosenSnap =
+          !incomingSnap
+            ? localResumeSnap
+            : !localResumeSnap
+              ? incomingSnap
+              : (localResumeSnap.savedAt || 0) >= (incomingSnap.savedAt || 0)
+                ? localResumeSnap
+                : incomingSnap;
+        pendingResumeSession = null;
+        mp.send({ type: 'state_sync', state: chosenSnap });
+        applyGameSnapshot(chosenSnap);
+        showToast(`🎉 雙方已重連房間 ${onlineRoomCode}，繼續對戰！`);
+      } else if (!incomingSnap && !localResumeSnap) {
+        pendingResumeSession = null;
+        if (titleScreenEl && !titleDismissed) {
+          titleDismissed = true;
+          titleScreenEl.style.display = 'none';
+        }
+        introOverlayEl.classList.add('hidden');
+        charOverlayEl.classList.remove('hidden');
+        renderCharSelect();
+        showToast(`🌐 已重新連回房間 ${onlineRoomCode}！`);
+      }
+      break;
+    }
+    case 'state_sync':
+      pendingResumeSession = null;
+      applyGameSnapshot(msg.state);
+      showToast(`🎉 已成功回到房間 ${onlineRoomCode} 繼續遊戲！`);
       break;
   }
 }

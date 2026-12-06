@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MONOPOLY ISLANDS. 3D 高低起伏大富翁浮島地圖</title>
   <link rel="stylesheet" href="./ui.css" />
   <script type="importmap">
@@ -177,6 +177,28 @@
 
     </main>
 
+    <!-- 動態載入畫面 (0%→100% 進度條 + 四位角色提示隨機輪播) -->
+    <div class="loading-screen" id="loading-screen" role="status" aria-live="polite" aria-label="遊戲載入中">
+      <img class="loading-bg-img" src="./assets/loading_bg.jpg" alt="載入背景" decoding="async" fetchpriority="high" />
+      <div class="loading-hud">
+        <div class="loading-heading-row">
+          <div class="loading-dashes left" aria-hidden="true"><span></span><span></span></div>
+          <div class="loading-word">Loading...</div>
+          <span class="loading-percent" id="loading-percent">0%</span>
+          <div class="loading-dashes right" aria-hidden="true"><span></span><span></span></div>
+        </div>
+        <div class="loading-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-bar-track">
+          <div class="loading-bar-fill" id="loading-bar-fill"></div>
+          <div class="loading-bar-star" id="loading-bar-star" aria-hidden="true">★</div>
+        </div>
+        <div class="loading-tip-card" id="loading-tip-card">
+          <img class="loading-tip-avatar" id="loading-tip-avatar" src="./assets/richie_2d.png" alt="角色頭像" />
+          <span class="loading-tip-name" id="loading-tip-name">里奇</span>
+          <span class="loading-tip-text" id="loading-tip-text">💡 小提示：載入奇幻浮島地圖中，準備出發！</span>
+        </div>
+      </div>
+    </div>
+
     <!-- 遊戲首頁封面 (點擊螢幕或按空白鍵開始) -->
     <div class="title-screen" id="title-screen" role="button" tabindex="0" aria-label="點擊螢幕或按空白鍵開始遊戲">
       <img class="title-bg-img" src="./assets/title_bg.jpg" alt="憶起完島嶼大富翁 Monopoly Islands" decoding="async" fetchpriority="high" />
@@ -214,6 +236,16 @@
           <li><span class="rule-tag">🏠 插旗收租</span> 買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>；付滿 5 次解鎖角色專屬必殺技！</li>
           <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
         </ul>
+        <div class="resume-room-card hidden" id="resume-room-card">
+          <div class="resume-room-info">
+            <span class="resume-room-badge">🔄 未結束房間</span>
+            <span id="resume-room-desc">偵測到上次的聯機房間（房號 ----），可重新加入繼續遊戲</span>
+          </div>
+          <div class="resume-room-actions">
+            <button type="button" class="online-mini-btn primary" id="btn-resume-room">🔁 回到房間繼續遊戲</button>
+            <button type="button" class="online-mini-btn danger" id="btn-discard-room">✖ 放棄舊局</button>
+          </div>
+        </div>
         <div class="mode-section-title">🎮 請選擇遊玩人數 / 對戰方式 🎮</div>
         <div class="play-mode-row" id="play-mode-grid">
           <div class="local-switch-card selected" id="local-switch-card">
@@ -359,6 +391,20 @@
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <button type="button" class="modal-btn secondary" id="btn-settle-reselect">📖 重選玩法／角色</button>
           <button type="button" class="start-game-btn" id="btn-settle-replay">🔄 再玩一局！</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 聯機斷線待機 / 重連視窗 -->
+    <div class="char-select-overlay hidden" id="reconnect-overlay" role="dialog" aria-modal="true">
+      <div class="char-panel reconnect-panel">
+        <div class="modal-badge">📡 CONNECTION LOST・連線中斷</div>
+        <h2 class="char-heading" id="reconnect-title">房間 ---- 連線中斷</h2>
+        <p class="reconnect-desc" id="reconnect-status-text">已為你保留本局進度，正在等待重新連線回到房間繼續對戰…</p>
+        <div class="reconnect-actions">
+          <button type="button" class="start-game-btn" id="btn-reconnect-now">🔄 重新連線房間</button>
+          <button type="button" class="modal-btn secondary" id="btn-reconnect-ai">🤖 改由電腦接手繼續</button>
+          <button type="button" class="modal-btn secondary" id="btn-reconnect-lobby">🚪 返回大廳</button>
         </div>
       </div>
     </div>
