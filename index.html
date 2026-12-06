@@ -102,6 +102,7 @@
           <span class="ai-skill-chip" id="p2-skill-chip" title="對手必殺技能充能進度">⚡0/5</span>
         </div>
         <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
+        <div class="online-room-pill hidden" id="online-room-pill" title="目前線上對戰房間代碼">🌐 房號 0000</div>
         <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
         <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
       </div>
@@ -213,6 +214,54 @@
           <li><span class="rule-tag">🏠 插旗收租</span> 買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>；付滿 5 次解鎖角色專屬必殺技！</li>
           <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
         </ul>
+        <div class="mode-section-title">🎮 請選擇遊玩人數 / 對戰方式 🎮</div>
+        <div class="play-mode-grid" id="play-mode-grid">
+          <button type="button" class="play-mode-card selected" data-playmode="single">
+            <span class="play-mode-badge">單人對戰</span>
+            <span class="play-mode-icon">🤖</span>
+            <div class="play-mode-text">
+              <strong>單人模式（與電腦玩）</strong>
+              <small>隨時開局挑戰 AI 對手</small>
+            </div>
+          </button>
+          <button type="button" class="play-mode-card" data-playmode="online">
+            <span class="play-mode-badge online">好友連線</span>
+            <span class="play-mode-icon">🌐</span>
+            <div class="play-mode-text">
+              <strong>聯機模式（4位數房號）</strong>
+              <small>產生或輸入 4 位數字代碼邀請好友</small>
+            </div>
+          </button>
+        </div>
+
+        <div class="online-lobby-panel hidden" id="online-lobby-panel">
+          <div class="online-lobby-cols">
+            <div class="online-box online-host-box">
+              <div class="online-box-title">🏠 建立房間（房主）</div>
+              <div class="room-code-display-row">
+                <div class="room-code-digits" id="host-room-code">----</div>
+                <button type="button" class="online-mini-btn" id="btn-create-room">🎲 產生房號</button>
+                <button type="button" class="online-mini-btn accent" id="btn-copy-room" disabled>📋 複製邀請</button>
+              </div>
+              <div class="online-box-hint">產生 4 位數代碼後，分享房號或複製邀請連結給好友</div>
+            </div>
+
+            <div class="online-box online-join-box">
+              <div class="online-box-title">🔑 加入好友房間</div>
+              <div class="room-join-row">
+                <input type="text" class="room-code-input" id="join-room-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="4位數字" aria-label="輸入 4 位數房號">
+                <button type="button" class="online-mini-btn primary" id="btn-join-room">🚀 加入房間</button>
+              </div>
+              <div class="online-box-hint">輸入房主提供的 4 位數字代碼即可連線</div>
+            </div>
+          </div>
+
+          <div class="online-status-bar" id="online-status-bar" data-state="idle">
+            <span class="online-status-dot"></span>
+            <span id="online-status-text">請選擇「產生房號」建立房間，或輸入 4 位數字「加入房間」</span>
+            <button type="button" class="online-mini-btn danger hidden" id="btn-disconnect-room">斷開連線</button>
+          </div>
+        </div>
         <div class="mode-section-title">✨ 請選擇本局勝利模式 ✨</div>
         <div class="mode-grid" id="mode-grid">
           <button type="button" class="mode-card mode-quick selected" data-mode="quick20">
@@ -258,6 +307,10 @@
         <button type="button" class="char-back-btn" id="btn-back-intro">← 返回</button>
         <div class="modal-badge">🎭 CHARACTER SELECT・點擊角色選擇夥伴，點中間骰子出發！</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
+        <div class="online-char-banner hidden" id="online-char-banner">
+          <span class="online-room-chip" id="char-room-badge">🌐 房號 ----</span>
+          <span id="online-char-status-text">等待雙方選擇角色…</span>
+        </div>
         <div class="char-stage" id="char-stage">
           <img class="char-stage-scenery" src="./assets/char_select_scenery.jpg" alt="角色選擇背景" />
           <div class="char-entities" id="char-entities"></div>
