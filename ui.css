@@ -2367,20 +2367,137 @@ body[data-theme="night"] .skill-btn.locked {
   box-shadow: 0 0 18px rgba(249, 115, 22, 0.45), 5px 5px 0px #111111;
 }
 
-@media (max-width: 560px) {
-  .mode-grid,
-  .play-mode-grid,
+@media (max-width: 640px) {
+  .play-mode-row,
   .online-lobby-cols {
     grid-template-columns: 1fr;
   }
 }
 
-/* 單人 / 聯機模式選擇與 4 位數房間大廳 */
+@media (max-width: 560px) {
+  .mode-grid,
+  .play-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 單人 / 雙人同機滑動開關 / 聯機模式選擇與 4 位數房間大廳 */
+.play-mode-row,
 .play-mode-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1.35fr 1fr;
   gap: 12px;
   margin-bottom: 14px;
+}
+
+.local-switch-card {
+  position: relative;
+  padding: 11px 13px 12px;
+  border-radius: 16px;
+  border: 3px solid #111111;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111111;
+  box-shadow: 4px 4px 0px #111111;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.local-switch-card.selected {
+  background: linear-gradient(135deg, #fef9c3 0%, #fef08a 55%, #ffedd5 100%);
+  transform: translate(-1px, -2px);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.42), 5px 6px 0px #111111;
+}
+
+.local-switch-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.local-switch-head strong {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.local-switch-head small {
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+}
+
+.player-slide-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 3px;
+  border-radius: 14px;
+  border: 3px solid #111111;
+  background: #e2e8f0;
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  user-select: none;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.player-slide-switch:focus-visible {
+  box-shadow: 0 0 0 3px #38bdf8, inset 0 2px 4px rgba(15, 23, 42, 0.18);
+}
+
+.slide-switch-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 10px;
+  border: 2.5px solid #111111;
+  background: linear-gradient(135deg, #fde047, #67e8f9);
+  box-shadow: 2px 2px 0px #111111;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.22s ease;
+  pointer-events: none;
+}
+
+.player-slide-switch.is-2p .slide-switch-thumb {
+  transform: translateX(100%);
+  background: linear-gradient(135deg, #fb7185, #facc15);
+}
+
+.slide-opt {
+  position: relative;
+  z-index: 2;
+  border: none;
+  background: transparent;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  color: #475569;
+  font-family: var(--font-sans);
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+
+.slide-opt span {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.slide-opt small {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.slide-opt.active {
+  color: #111111;
+  transform: scale(1.02);
 }
 
 .play-mode-card {
@@ -2696,10 +2813,63 @@ body[data-theme="night"] .skill-btn.locked {
   filter: grayscale(0.25);
 }
 
+.online-room-pill.local-2p {
+  background: linear-gradient(135deg, #fb7185, #f59e0b);
+}
+
+.local2p-char-bar {
+  margin: 0 auto 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.local2p-slot-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #111111;
+  background: #f8fafc;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 3px 3px 0px #111111;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.local2p-slot-btn:hover {
+  transform: translate(-1px, -1px);
+}
+
+.local2p-slot-btn.active {
+  background: linear-gradient(135deg, #fef08a, #fb923c);
+  transform: translate(-1px, -2px);
+}
+
+.char-entity-p1-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 8;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: #fb7185;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0px #111111;
+}
+
 .online-lobby-panel.hidden,
 .online-mini-btn.hidden,
 .online-room-pill.hidden,
-.online-char-banner.hidden {
+.online-char-banner.hidden,
+.local2p-char-bar.hidden {
   display: none !important;
 }
 

@@ -321,7 +321,11 @@ const WIN_LOSE_SPRITE_MAP = {
 
 let selectedCharIdx = 0;
 let selectedGameMode = 'quick20'; // 'quick20' | 'endurance'
-let playMode = 'single'; // 'single' | 'online'
+let playMode = 'single'; // 'single' | 'local2p' | 'online'
+let lastLocalSubMode = 'single'; // 'single' | 'local2p'
+let localP1CharIdx = 0;
+let localP2CharIdx = 1;
+let localPickingSlot = 0; // 0 for P1, 1 for P2
 let onlineConnected = false;
 let onlineRole = null; // 'host' | 'guest' | null
 let onlineRoomCode = '';
@@ -339,6 +343,12 @@ const charEntitiesEl = document.getElementById('char-entities');
 const charSelectedInfoEl = document.getElementById('char-selected-info');
 const startGameBtn = document.getElementById('btn-start-game');
 const gameTimerPillEl = document.getElementById('game-timer-pill');
+const localSwitchCardEl = document.getElementById('local-switch-card');
+const localSwitchHintEl = document.getElementById('local-switch-hint');
+const playerSlideSwitchEl = document.getElementById('player-slide-switch');
+const btnSlideSingleEl = document.getElementById('btn-slide-single');
+const btnSlideLocal2pEl = document.getElementById('btn-slide-local2p');
+const btnModeOnlineEl = document.getElementById('btn-mode-online');
 const onlineLobbyPanelEl = document.getElementById('online-lobby-panel');
 const hostRoomCodeEl = document.getElementById('host-room-code');
 const btnCreateRoomEl = document.getElementById('btn-create-room');
@@ -352,10 +362,22 @@ const btnGoCharSelectEl = document.getElementById('btn-go-char-select');
 const onlineCharBannerEl = document.getElementById('online-char-banner');
 const charRoomBadgeEl = document.getElementById('char-room-badge');
 const onlineCharStatusTextEl = document.getElementById('online-char-status-text');
+const local2pCharBarEl = document.getElementById('local2p-char-bar');
+const btnPickP1El = document.getElementById('btn-pick-p1');
+const btnPickP2El = document.getElementById('btn-pick-p2');
 const onlineRoomPillEl = document.getElementById('online-room-pill');
+
+function isLocal2P() {
+  return playMode === 'local2p';
+}
 
 function getLocalPlayer() {
   return players[localPlayerIdx] || players[0];
+}
+
+function getActiveLocalController() {
+  if (isLocal2P()) return players[currentTurn] || players[0];
+  return getLocalPlayer();
 }
 
 function getOpponentPlayer() {
@@ -363,11 +385,16 @@ function getOpponentPlayer() {
 }
 
 function isPlayerLocal(player) {
-  return !!player && player.id === localPlayerIdx;
+  if (!player) return false;
+  if (isLocal2P()) return !player.isAI;
+  return player.id === localPlayerIdx;
 }
 
 function isLocalTurn() {
-  return gameStarted && !isAnimatingMove && !gameOver && currentTurn === localPlayerIdx;
+  if (!gameStarted || isAnimatingMove || gameOver) return false;
+  if (typeof gameModalEl !== 'undefined' && gameModalEl && !gameModalEl.classList.contains('hidden')) return false;
+  if (isLocal2P()) return true;
+  return currentTurn === localPlayerIdx;
 }
 
 function setOnlineStatusUI(text, state = 'idle') {
@@ -382,26 +409,58 @@ function syncModeCardsUI() {
 }
 
 function syncPlayModeUI() {
-  document.querySelectorAll('.play-mode-card').forEach((c) => {
-    c.classList.toggle('selected', c.dataset.playmode === playMode);
-  });
+  const isOnline = playMode === 'online';
+  const activeLocal = isOnline ? lastLocalSubMode : playMode;
+  const is2pChecked = activeLocal === 'local2p';
+
+  if (localSwitchCardEl) {
+    localSwitchCardEl.classList.toggle('selected', !isOnline);
+  }
+  if (btnModeOnlineEl) {
+    btnModeOnlineEl.classList.toggle('selected', isOnline);
+  }
+  if (playerSlideSwitchEl) {
+    playerSlideSwitchEl.classList.toggle('is-2p', is2pChecked);
+    playerSlideSwitchEl.setAttribute('aria-checked', is2pChecked ? 'true' : 'false');
+  }
+  if (btnSlideSingleEl) {
+    btnSlideSingleEl.classList.toggle('active', !is2pChecked);
+  }
+  if (btnSlideLocal2pEl) {
+    btnSlideLocal2pEl.classList.toggle('active', is2pChecked);
+  }
+  if (localSwitchHintEl) {
+    localSwitchHintEl.textContent = is2pChecked
+      ? '目前：雙人同機模式（玩家 1 vs 玩家 2，同畫面輪流）'
+      : '目前：單人模式（你 vs 電腦 AI）';
+  }
   if (onlineLobbyPanelEl) {
-    onlineLobbyPanelEl.classList.toggle('hidden', playMode !== 'online');
+    onlineLobbyPanelEl.classList.toggle('hidden', !isOnline);
   }
   if (btnDisconnectRoomEl) {
-    btnDisconnectRoomEl.classList.toggle('hidden', !(playMode === 'online' && (onlineConnected || onlineRoomCode)));
+    btnDisconnectRoomEl.classList.toggle('hidden', !(isOnline && (onlineConnected || onlineRoomCode)));
   }
   if (btnGoCharSelectEl) {
-    btnGoCharSelectEl.textContent =
-      playMode === 'online'
-        ? onlineConnected
-          ? '👉 已連線！進入選擇角色！'
-          : '👉 下一步：請先建立或加入房間！'
+    btnGoCharSelectEl.textContent = isOnline
+      ? onlineConnected
+        ? '👉 已連線！進入選擇角色！'
+        : '👉 下一步：請先建立或加入房間！'
+      : isLocal2P()
+        ? '👉 下一步：雙人選擇角色！'
         : '👉 下一步：選擇角色！';
   }
   if (onlineRoomPillEl) {
-    onlineRoomPillEl.classList.toggle('hidden', !(playMode === 'online' && onlineConnected && onlineRoomCode));
-    if (onlineRoomCode) onlineRoomPillEl.textContent = `🌐 房號 ${onlineRoomCode}`;
+    if (isOnline && onlineConnected && onlineRoomCode) {
+      onlineRoomPillEl.classList.remove('hidden', 'local-2p');
+      onlineRoomPillEl.textContent = `🌐 房號 ${onlineRoomCode}`;
+    } else if (isLocal2P() && gameStarted) {
+      onlineRoomPillEl.classList.remove('hidden');
+      onlineRoomPillEl.classList.add('local-2p');
+      onlineRoomPillEl.textContent = '👥 同機雙人';
+    } else {
+      onlineRoomPillEl.classList.add('hidden');
+      onlineRoomPillEl.classList.remove('local-2p');
+    }
   }
 }
 
@@ -507,23 +566,93 @@ const mp = createMultiplayerClient({
   }
 });
 
-document.querySelectorAll('.play-mode-card').forEach((card) => {
-  card.addEventListener('click', () => {
+function resetOnlineSessionIfActive() {
+  if (onlineConnected || onlineRoomCode) {
+    mp.disconnect();
+    onlineConnected = false;
+    onlineRole = null;
+    onlineRoomCode = '';
+    if (hostRoomCodeEl) hostRoomCodeEl.textContent = '----';
+    if (btnCopyRoomEl) btnCopyRoomEl.disabled = true;
+  }
+}
+
+function selectLocalPlayMode(subMode) {
+  const nextLocal = subMode === 'local2p' ? 'local2p' : 'single';
+  audio.unlock();
+  audio.playUiClick();
+  if (playMode === 'online') {
+    resetOnlineSessionIfActive();
+  }
+  lastLocalSubMode = nextLocal;
+  playMode = nextLocal;
+  localPickingSlot = 0;
+  syncPlayModeUI();
+}
+
+if (btnSlideSingleEl) {
+  btnSlideSingleEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectLocalPlayMode('single');
+  });
+}
+
+if (btnSlideLocal2pEl) {
+  btnSlideLocal2pEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectLocalPlayMode('local2p');
+  });
+}
+
+if (playerSlideSwitchEl) {
+  let switchStartX = 0;
+  let switchMoved = false;
+
+  playerSlideSwitchEl.addEventListener('pointerdown', (e) => {
+    switchStartX = e.clientX;
+    switchMoved = false;
+  });
+
+  playerSlideSwitchEl.addEventListener('pointermove', (e) => {
+    if (e.buttons !== 1) return;
+    if (Math.abs(e.clientX - switchStartX) > 18) {
+      switchMoved = true;
+    }
+  });
+
+  playerSlideSwitchEl.addEventListener('pointerup', (e) => {
+    const dx = e.clientX - switchStartX;
+    if (switchMoved && Math.abs(dx) >= 18) {
+      selectLocalPlayMode(dx > 0 ? 'local2p' : 'single');
+      return;
+    }
+    if (e.target === playerSlideSwitchEl) {
+      selectLocalPlayMode(lastLocalSubMode === 'local2p' ? 'single' : 'local2p');
+    }
+  });
+
+  playerSlideSwitchEl.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      selectLocalPlayMode('single');
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      selectLocalPlayMode('local2p');
+    } else if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      selectLocalPlayMode(lastLocalSubMode === 'local2p' ? 'single' : 'local2p');
+    }
+  });
+}
+
+if (btnModeOnlineEl) {
+  btnModeOnlineEl.addEventListener('click', () => {
     audio.unlock();
     audio.playUiClick();
-    const nextMode = card.dataset.playmode === 'online' ? 'online' : 'single';
-    if (playMode === 'online' && nextMode === 'single' && (onlineConnected || onlineRoomCode)) {
-      mp.disconnect();
-      onlineConnected = false;
-      onlineRole = null;
-      onlineRoomCode = '';
-      if (hostRoomCodeEl) hostRoomCodeEl.textContent = '----';
-      if (btnCopyRoomEl) btnCopyRoomEl.disabled = true;
-    }
-    playMode = nextMode;
+    playMode = 'online';
     syncPlayModeUI();
   });
-});
+}
 
 if (btnCreateRoomEl) {
   btnCreateRoomEl.addEventListener('click', () => {
@@ -639,19 +768,42 @@ document.getElementById('btn-back-intro').addEventListener('click', () => {
   syncPlayModeUI();
 })();
 
+if (btnPickP1El) {
+  btnPickP1El.addEventListener('click', () => {
+    audio.playUiClick();
+    localPickingSlot = 0;
+    renderCharSelect();
+  });
+}
+
+if (btnPickP2El) {
+  btnPickP2El.addEventListener('click', () => {
+    audio.playUiClick();
+    localPickingSlot = 1;
+    renderCharSelect();
+  });
+}
+
 function renderCharSelect() {
   const isOnline = playMode === 'online' && onlineConnected;
-  const myIdx = isOnline ? (onlineRole === 'host' ? hostCharIdx : guestCharIdx) : selectedCharIdx;
+  const isHotseat = isLocal2P();
+  const activeIdx = isOnline
+    ? (onlineRole === 'host' ? hostCharIdx : guestCharIdx)
+    : isHotseat
+      ? (localPickingSlot === 0 ? localP1CharIdx : localP2CharIdx)
+      : selectedCharIdx;
   const peerIdx = isOnline ? (onlineRole === 'host' ? guestCharIdx : hostCharIdx) : -1;
 
   charEntitiesEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => {
     const pos = c.slotPos;
-    const isSel = idx === myIdx;
+    const isSel = isHotseat ? idx === activeIdx : idx === activeIdx;
+    const isP1 = isHotseat && idx === localP1CharIdx;
+    const isP2 = isHotseat && idx === localP2CharIdx;
     const isPeer = isOnline && idx === peerIdx;
     return `
       <button
         type="button"
-        class="char-entity ${isSel ? 'active' : ''} ${isPeer ? 'peer-picked' : ''}"
+        class="char-entity ${isSel ? 'active' : ''} ${isPeer || isP2 ? 'peer-picked' : ''}"
         data-cidx="${idx}"
         aria-label="選擇 ${c.name} ${c.enName}"
         style="left:${pos.left}%; top:${pos.top}%; width:${pos.width}%; height:${pos.height}%; --char-glow:${c.colorHex};"
@@ -664,6 +816,8 @@ function renderCharSelect() {
         </span>
         <span class="char-entity-check" aria-hidden="true">✓</span>
         ${isPeer ? '<span class="char-entity-peer-badge">好友已選</span>' : ''}
+        ${isP1 ? '<span class="char-entity-p1-badge">1P</span>' : ''}
+        ${isP2 ? '<span class="char-entity-peer-badge">2P</span>' : ''}
       </button>
     `;
   }).join('');
@@ -672,13 +826,29 @@ function renderCharSelect() {
     onlineCharBannerEl.classList.toggle('hidden', !isOnline);
     if (isOnline) {
       if (charRoomBadgeEl) charRoomBadgeEl.textContent = `🌐 房號 ${onlineRoomCode}`;
-      const myChar = CHARACTER_ROSTER[myIdx];
+      const myChar = CHARACTER_ROSTER[activeIdx];
       const peerChar = CHARACTER_ROSTER[peerIdx];
       if (onlineCharStatusTextEl) {
         onlineCharStatusTextEl.textContent =
           onlineRole === 'host'
             ? `你：${myChar.name}｜好友：${peerChar.name}・確認後點擊中間骰子開始！`
             : `你：${myChar.name}｜房主：${peerChar.name}・等待房主點擊中間骰子開始！`;
+      }
+    }
+  }
+
+  if (local2pCharBarEl) {
+    local2pCharBarEl.classList.toggle('hidden', !isHotseat);
+    if (isHotseat) {
+      const p1Char = CHARACTER_ROSTER[localP1CharIdx];
+      const p2Char = CHARACTER_ROSTER[localP2CharIdx];
+      if (btnPickP1El) {
+        btnPickP1El.classList.toggle('active', localPickingSlot === 0);
+        btnPickP1El.textContent = `${localPickingSlot === 0 ? '🔴 正在選' : '🔴 切換選'}「玩家 1」：${p1Char.name}`;
+      }
+      if (btnPickP2El) {
+        btnPickP2El.classList.toggle('active', localPickingSlot === 1);
+        btnPickP2El.textContent = `${localPickingSlot === 1 ? '🔵 正在選' : '🔵 切換選'}「玩家 2」：${p2Char.name}`;
       }
     }
   }
@@ -692,7 +862,7 @@ function renderCharSelect() {
     if (startTagEl) startTagEl.textContent = '開始遊戲';
   }
 
-  const sel = CHARACTER_ROSTER[myIdx];
+  const sel = CHARACTER_ROSTER[activeIdx];
   charSelectedInfoEl.innerHTML = `
     <div class="char-info-avatar" style="background:${sel.bgTint}">
       <img class="char-preview-img" src="${sel.portrait2d}" alt="${sel.name} 頭像" />
@@ -727,6 +897,14 @@ function renderCharSelect() {
         else guestCharIdx = clickedIdx;
         selectedCharIdx = clickedIdx;
         mp.send({ type: 'char_select', role: onlineRole, charIdx: clickedIdx });
+      } else if (isHotseat) {
+        const otherIdx = localPickingSlot === 0 ? localP2CharIdx : localP1CharIdx;
+        if (clickedIdx === otherIdx) {
+          showToast('⚠️ 另一位玩家已選擇此角色，請選擇其他夥伴！');
+          return;
+        }
+        if (localPickingSlot === 0) localP1CharIdx = clickedIdx;
+        else localP2CharIdx = clickedIdx;
       } else {
         selectedCharIdx = clickedIdx;
       }
@@ -797,6 +975,7 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
   players.forEach((p) => scene.remove(p.token.mesh));
 
   const isOnline = playMode === 'online' && onlineConnected;
+  const isHotseat = isLocal2P();
   localPlayerIdx = isOnline ? (onlineRole === 'host' ? 0 : 1) : 0;
 
   let c1Idx = 0;
@@ -804,6 +983,9 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
   if (isOnline) {
     c1Idx = forcedHostCharIdx ?? hostCharIdx;
     c2Idx = forcedGuestCharIdx ?? guestCharIdx;
+  } else if (isHotseat) {
+    c1Idx = localP1CharIdx;
+    c2Idx = localP2CharIdx;
   } else {
     c1Idx = selectedCharIdx;
     const aiCandidates = CHARACTER_ROSTER
@@ -837,6 +1019,10 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
 
   const p0IsMe = !isOnline || localPlayerIdx === 0;
   const p1IsMe = isOnline && localPlayerIdx === 1;
+  const p0Name = isHotseat ? `玩家1 (${c1.name})` : `${p0IsMe ? '你' : '好友'} (${c1.name})`;
+  const p0Short = isHotseat ? '玩家1' : (p0IsMe ? '你' : '好友');
+  const p1Name = isHotseat ? `玩家2 (${c2.name})` : `${isOnline ? (p1IsMe ? '你' : '好友') : '電腦'} (${c2.name})`;
+  const p1Short = isHotseat ? '玩家2' : (isOnline ? (p1IsMe ? '你' : '好友') : '電腦');
 
   players = [
     {
@@ -844,8 +1030,8 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
       charId: c1.id,
       charName: c1.name,
       charEnName: c1.enName,
-      name: `${p0IsMe ? '你' : '好友'} (${c1.name})`,
-      shortName: p0IsMe ? '你' : '好友',
+      name: p0Name,
+      shortName: p0Short,
       color: c1.colorHex,
       isAI: false,
       money: 5000,
@@ -873,10 +1059,10 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
       charId: c2.id,
       charName: c2.name,
       charEnName: c2.enName,
-      name: `${isOnline ? (p1IsMe ? '你' : '好友') : '電腦'} (${c2.name})`,
-      shortName: isOnline ? (p1IsMe ? '你' : '好友') : '電腦',
+      name: p1Name,
+      shortName: p1Short,
       color: c2.colorHex,
-      isAI: !isOnline,
+      isAI: !isOnline && !isHotseat,
       money: 5000,
       tileIdx: 0,
       skipTurn: false,
@@ -915,42 +1101,43 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
 
 function updateGameHUD(statusText) {
   if (!players.length) return;
-  const me = getLocalPlayer();
-  const opp = getOpponentPlayer();
-  p1MoneyEl.textContent = `$${me.money.toLocaleString()}`;
-  p2MoneyEl.textContent = `$${opp.money.toLocaleString()}`;
-  p1PillEl.classList.toggle('active-turn', currentTurn === me.id && !gameOver);
-  p2PillEl.classList.toggle('active-turn', currentTurn === opp.id && !gameOver);
+  const leftP = isLocal2P() ? players[0] : getLocalPlayer();
+  const rightP = isLocal2P() ? players[1] : getOpponentPlayer();
+  const ctrlP = getActiveLocalController();
+  p1MoneyEl.textContent = `$${leftP.money.toLocaleString()}`;
+  p2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
+  p1PillEl.classList.toggle('active-turn', currentTurn === leftP.id && !gameOver);
+  p2PillEl.classList.toggle('active-turn', currentTurn === rightP.id && !gameOver);
   if (statusText) gameStatusEl.textContent = statusText;
   const isMyTurn = isLocalTurn();
   rollDiceBtn.disabled = !isMyTurn;
   if (diceDockEl) diceDockEl.classList.toggle('player-turn', isMyTurn);
-  if (me) {
-    jumpCurrentBtn.textContent = me.isOnRoof ? '🦘 在屋頂跳跳！' : '🦘 跳上屋頂';
-    jumpDownBtn.style.display = me.isOnRoof ? 'inline-flex' : 'none';
+  if (ctrlP) {
+    jumpCurrentBtn.textContent = ctrlP.isOnRoof ? '🦘 在屋頂跳跳！' : '🦘 跳上屋頂';
+    jumpDownBtn.style.display = ctrlP.isOnRoof ? 'inline-flex' : 'none';
 
-    const maxTolls = Math.min(5, Math.max(0, ...Object.values(me.tollPaidByTarget || {})));
-    const readyNow = me.skillReady;
+    const maxTolls = Math.min(5, Math.max(0, ...Object.values(ctrlP.tollPaidByTarget || {})));
+    const readyNow = ctrlP.skillReady;
     useSkillBtn.disabled = !(readyNow && isMyTurn);
     useSkillBtn.classList.toggle('ready', readyNow);
     useSkillBtn.classList.toggle('locked', !readyNow);
-    skillBtnLabelEl.textContent = readyNow ? me.skill.name : '必殺技能';
+    skillBtnLabelEl.textContent = readyNow ? ctrlP.skill.name : (isLocal2P() ? `${ctrlP.shortName}技能` : '必殺技能');
     skillChargePillEl.textContent = readyNow ? 'MAX!' : `${maxTolls}/5`;
-    useSkillBtn.title = `${me.skill.name}（${me.skill.condition}）：${me.skill.desc}`;
-    if (p1ShieldChipEl) {
-      p1ShieldChipEl.classList.toggle('hidden', me.freeRentShields <= 0);
-      p1ShieldChipEl.textContent = `🛡️×${me.freeRentShields}`;
-    }
+    useSkillBtn.title = `${ctrlP.skill.name}（${ctrlP.skill.condition}）：${ctrlP.skill.desc}`;
   }
-  if (opp) {
+  if (leftP && p1ShieldChipEl) {
+    p1ShieldChipEl.classList.toggle('hidden', leftP.freeRentShields <= 0);
+    p1ShieldChipEl.textContent = `🛡️×${leftP.freeRentShields}`;
+  }
+  if (rightP) {
     if (p2ShieldChipEl) {
-      p2ShieldChipEl.classList.toggle('hidden', opp.freeRentShields <= 0);
-      p2ShieldChipEl.textContent = `🛡️×${opp.freeRentShields}`;
+      p2ShieldChipEl.classList.toggle('hidden', rightP.freeRentShields <= 0);
+      p2ShieldChipEl.textContent = `🛡️×${rightP.freeRentShields}`;
     }
     if (p2SkillChipEl) {
-      const oppTolls = Math.min(5, Math.max(0, ...Object.values(opp.tollPaidByTarget || {})));
-      p2SkillChipEl.textContent = opp.skillReady ? '⚡MAX!' : `⚡${oppTolls}/5`;
-      p2SkillChipEl.classList.toggle('ready', !!opp.skillReady);
+      const oppTolls = Math.min(5, Math.max(0, ...Object.values(rightP.tollPaidByTarget || {})));
+      p2SkillChipEl.textContent = rightP.skillReady ? '⚡MAX!' : `⚡${oppTolls}/5`;
+      p2SkillChipEl.classList.toggle('ready', !!rightP.skillReady);
     }
   }
   if (inflationPillEl) {
@@ -977,6 +1164,7 @@ function showModal({ badge, title, desc, themeClass = '', buttons }) {
     modalActionsEl.appendChild(btn);
   });
   gameModalEl.classList.remove('hidden');
+  updateGameHUD();
 }
 
 const settlementOverlayEl = document.getElementById('settlement-overlay');
@@ -1051,7 +1239,10 @@ function finishGameWithResult(reasonText) {
   }
 
   updateGameHUD(titleText);
-  audio.playGameOver(winnerId === localPlayerIdx ? 'win' : winnerId !== -1 ? 'lose' : 'draw');
+  const soundOutcome = isLocal2P()
+    ? (winnerId !== -1 ? 'win' : 'draw')
+    : (winnerId === localPlayerIdx ? 'win' : winnerId !== -1 ? 'lose' : 'draw');
+  audio.playGameOver(soundOutcome);
   settlementTitleEl.textContent = titleText;
   settlementReasonEl.textContent = reasonText;
 
@@ -1136,7 +1327,13 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   applyWorldHour(8);
   initPlayersWithSelection(forcedHostCharIdx, forcedGuestCharIdx);
   syncPlayModeUI();
-  updateGameHUD(isLocalTurn() ? '輪到你擲骰子！' : `⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`);
+  updateGameHUD(
+    isLocal2P()
+      ? `輪到 ${players[0].name} 擲骰子！`
+      : isLocalTurn()
+        ? '輪到你擲骰子！'
+        : `⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`
+  );
   focusOnPlayer(players[0]);
 
   clearInterval(timerInterval);
@@ -1193,10 +1390,10 @@ function checkInflationTrigger(onAfter) {
   isAnimatingMove = true;
   pendingAfterInflation = onAfter || null;
 
-  const me = getLocalPlayer();
-  const opp = getOpponentPlayer();
+  const me = isLocal2P() ? players[0] : getLocalPlayer();
+  const opp = isLocal2P() ? players[1] : getOpponentPlayer();
   if (inflationPillEl) inflationPillEl.classList.remove('hidden');
-  inflationCashReadoutEl.textContent = `雙方現金皆已達 $20,000 以上（你 $${me.money.toLocaleString()}｜${opp.shortName} $${opp.money.toLocaleString()}）！`;
+  inflationCashReadoutEl.textContent = `雙方現金皆已達 $20,000 以上（${me.shortName} $${me.money.toLocaleString()}｜${opp.shortName} $${opp.money.toLocaleString()}）！`;
   audio.playInflationAlert();
   showToast('📈 通貨膨脹爆發！全島地價與過路費全面上漲 2 倍！');
 
@@ -1311,7 +1508,10 @@ function endTurn() {
     return;
   }
 
-  if (isPlayerLocal(nextP)) {
+  if (isLocal2P()) {
+    updateGameHUD(`輪到 ${nextP.name} 擲骰子！`);
+    showToast(`🎲 換 ${nextP.name} 的回合！`);
+  } else if (isPlayerLocal(nextP)) {
     updateGameHUD('輪到你擲骰子！');
   } else {
     updateGameHUD(`⏳ 等待 ${nextP.name} 擲骰子…`);
@@ -1590,7 +1790,7 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
     showModal({
       badge: `${isChance ? '🎲 機會卡片・CHANCE' : '🔮 命運卡片・FATE'}｜${outcomeBadge}`,
       themeClass: isChance ? 'modal-chance' : 'modal-fate',
-      title: picked.title,
+      title: isLocal2P() ? `${player.name}：${picked.title}` : picked.title,
       desc: fullDesc,
       buttons: [
         {
@@ -1742,7 +1942,7 @@ function handleLanding(player) {
       } else if (player.money >= effectiveCost) {
         showModal({
           badge: `🏝️ 空地・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
-          title: `要買下「${isl.name}」嗎？`,
+          title: isLocal2P() ? `${player.name} 要買下「${isl.name}」嗎？` : `要買下「${isl.name}」嗎？`,
           desc: `${isl.summary}（過路費為地價 35%，目前餘額 $${player.money.toLocaleString()}${inflationActive ? '｜通膨 2 倍中' : ''}）`,
           buttons: [
             {
@@ -1755,7 +1955,7 @@ function handleLanding(player) {
                 audio.playBuyProperty();
                 const spot = world.landmarkSpots.get(isl.id);
                 if (spot) world.spawnBurst(spot.roofWorld, [0xff2e4c, 0xffe600, 0x00d4ff], 22);
-                updateGameHUD(`成功買下 ${isl.name}！`);
+                updateGameHUD(`${isLocal2P() ? player.name : '成功'}買下 ${isl.name}！`);
                 if (playMode === 'online' && onlineConnected) {
                   mp.send({ type: 'buy_decision', playerIdx: player.id, islandId: isl.id, buy: true });
                 }
@@ -1782,8 +1982,8 @@ function handleLanding(player) {
         showToast(`💸 資產不足！購買「${isl.name}」還差 $${shortage.toLocaleString()}`);
         showModal({
           badge: `💸 資產不足・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
-          title: `資產不夠，無法購買「${isl.name}」！`,
-          desc: `地產價格 $${effectiveCost.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''}，你目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
+          title: `${isLocal2P() ? player.name + ' ' : ''}資產不夠，無法購買「${isl.name}」！`,
+          desc: `地產價格 $${effectiveCost.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''}，目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
           buttons: [
             {
               label: '😅 知道了，下次再買',
@@ -1872,7 +2072,7 @@ function handleLanding(player) {
             ? `💸 支付過路費通知${inflationActive ? '・📈通膨×2' : ''}`
             : `💰 收取過路費通知${inflationActive ? '・📈通膨×2' : ''}`,
           title: isPlayerPaying
-            ? `踩到 ${owner.name} 的「${isl.name}」！`
+            ? `${isLocal2P() ? player.name + ' ' : ''}踩到 ${owner.name} 的「${isl.name}」！`
             : `${player.name} 踩到你的「${isl.name}」！`,
           desc: isPlayerPaying
             ? `必須支付 35% 過路費 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 給 ${owner.name}！（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
@@ -1984,7 +2184,7 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
     return;
   }
   isUserDragging = false;
-  const isEnemyCast = !isPlayerLocal(caster);
+  const isEnemyCast = isLocal2P() ? false : !isPlayerLocal(caster);
 
   const targetId = caster.skillTargetId ?? opp.id;
   caster.tollPaidByTarget[targetId] = 0;
@@ -2095,14 +2295,14 @@ function finishSkillFlow() {
 }
 
 useSkillBtn.addEventListener('click', () => {
-  const me = getLocalPlayer();
+  const me = getActiveLocalController();
   if (isLocalTurn() && me?.skillReady) {
-    const opp = getOpponentPlayer();
+    const opp = players[1 - me.id];
     const targetIslandId = pickSkillTargetIslandId(me, opp);
     if (playMode === 'online' && onlineConnected) {
       mp.send({ type: 'cast_skill', casterIdx: me.id, targetIslandId });
     }
-    castCharacterSkill(me.id, () => updateGameHUD('輪到你擲骰子！'), targetIslandId);
+    castCharacterSkill(me.id, () => updateGameHUD(isLocal2P() ? `輪到 ${me.name} 擲骰子！` : '輪到你擲骰子！'), targetIslandId);
   }
 });
 
@@ -2589,7 +2789,7 @@ function clearSelectedIsland() {
 }
 
 document.getElementById('btn-jump-current').addEventListener('click', () => {
-  const me = getLocalPlayer();
+  const me = getActiveLocalController();
   if (!me) return;
   const targetId = me.isOnRoof && me.onRoofIslandId
     ? me.onRoofIslandId
@@ -2598,7 +2798,7 @@ document.getElementById('btn-jump-current').addEventListener('click', () => {
 });
 
 jumpDownBtn.addEventListener('click', () => {
-  const me = getLocalPlayer();
+  const me = getActiveLocalController();
   if (!me) return;
   jumpPlayerToPlaza(me.id, true);
 });

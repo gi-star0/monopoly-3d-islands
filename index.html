@@ -215,16 +215,33 @@
           <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
         </ul>
         <div class="mode-section-title">🎮 請選擇遊玩人數 / 對戰方式 🎮</div>
-        <div class="play-mode-grid" id="play-mode-grid">
-          <button type="button" class="play-mode-card selected" data-playmode="single">
-            <span class="play-mode-badge">單人對戰</span>
-            <span class="play-mode-icon">🤖</span>
-            <div class="play-mode-text">
-              <strong>單人模式（與電腦玩）</strong>
-              <small>隨時開局挑戰 AI 對手</small>
+        <div class="play-mode-row" id="play-mode-grid">
+          <div class="local-switch-card selected" id="local-switch-card">
+            <span class="play-mode-badge">同畫面遊玩</span>
+            <div class="local-switch-head">
+              <strong>🖥️ 滑動切換遊玩人數</strong>
+              <small id="local-switch-hint">目前：單人模式（你 vs 電腦 AI）</small>
             </div>
-          </button>
-          <button type="button" class="play-mode-card" data-playmode="online">
+            <div
+              class="player-slide-switch"
+              id="player-slide-switch"
+              role="switch"
+              aria-checked="false"
+              aria-label="滑動切換單人與電腦玩或雙人同機輪流"
+              tabindex="0"
+            >
+              <div class="slide-switch-thumb" id="slide-switch-thumb" aria-hidden="true"></div>
+              <button type="button" class="slide-opt active" id="btn-slide-single" data-localmode="single">
+                <span>🤖 單人</span>
+                <small>與電腦玩</small>
+              </button>
+              <button type="button" class="slide-opt" id="btn-slide-local2p" data-localmode="local2p">
+                <span>👥 雙人</span>
+                <small>同機輪流</small>
+              </button>
+            </div>
+          </div>
+          <button type="button" class="play-mode-card" id="btn-mode-online" data-playmode="online">
             <span class="play-mode-badge online">好友連線</span>
             <span class="play-mode-icon">🌐</span>
             <div class="play-mode-text">
@@ -310,6 +327,10 @@
         <div class="online-char-banner hidden" id="online-char-banner">
           <span class="online-room-chip" id="char-room-badge">🌐 房號 ----</span>
           <span id="online-char-status-text">等待雙方選擇角色…</span>
+        </div>
+        <div class="local2p-char-bar hidden" id="local2p-char-bar">
+          <button type="button" class="local2p-slot-btn active" id="btn-pick-p1" data-slot="0">🔴 正在選「玩家 1」：里奇</button>
+          <button type="button" class="local2p-slot-btn" id="btn-pick-p2" data-slot="1">🔵 點此選「玩家 2」：洛奇</button>
         </div>
         <div class="char-stage" id="char-stage">
           <img class="char-stage-scenery" src="./assets/char_select_scenery.jpg" alt="角色選擇背景" />
