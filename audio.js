@@ -500,6 +500,17 @@ export function createAudioEngine() {
     tone(2093.0, { delay: 0.13, dur: 0.3, type: 'sine', gain: 0.16 });
   }
 
+  function playCoinBurst(count = 7, spreadSec = 0.65) {
+    duckBgm(0.6);
+    const bellNotes = [1975.53, 2637.02, 2349.32, 3135.96, 2093.0];
+    for (let i = 0; i < count; i++) {
+      const d = (i / Math.max(1, count)) * spreadSec;
+      const baseF = bellNotes[i % bellNotes.length] + (i % 3) * 45;
+      tone(baseF, { delay: d, dur: 0.12, type: 'sine', gain: 0.17 });
+      tone(baseF * 1.5, { delay: d + 0.025, dur: 0.15, type: 'triangle', gain: 0.09 });
+    }
+  }
+
   function playChanceCard(isPositive = true) {
     duckBgm(0.7);
     const sparkle = [NOTE_FREQ.C5, NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.B5];
@@ -688,6 +699,7 @@ export function createAudioEngine() {
     playBuyProperty,
     playPayRent,
     playReceiveRent,
+    playCoinBurst,
     playChanceCard,
     playVolcanoBoom,
     playJailBonk,

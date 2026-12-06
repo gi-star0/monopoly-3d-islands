@@ -1706,21 +1706,22 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
   const plantingFlags = [];
   const coinAnimations = [];
 
-  const coinGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.045, 14);
+  const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.075, 16);
   coinGeo.rotateX(Math.PI / 2);
 
   function createGoldCoinMesh() {
     const mat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
+      color: 0xfde047,
       emissive: 0xf59e0b,
-      emissiveIntensity: 0.42,
-      metalness: 0.78,
-      roughness: 0.22,
+      emissiveIntensity: 0.62,
+      metalness: 0.68,
+      roughness: 0.2,
       transparent: true,
       opacity: 1
     });
     const m = new THREE.Mesh(coinGeo, mat);
     m.castShadow = true;
+    m.renderOrder = 6;
     return m;
   }
 
@@ -1847,7 +1848,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     });
   }
 
-  function spawnCoinShower(targetPos, { count = 36, duration = 1.75, onComplete } = {}) {
+  function spawnCoinShower(targetPos, { count = 40, duration = 1.85, onComplete } = {}) {
     const base = targetPos.clone();
     const coins = [];
     for (let i = 0; i < count; i++) {
@@ -1881,9 +1882,9 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     });
   }
 
-  function spawnCoinTransfer(fromPos, toPos, { count = 18, duration = 1.35, onProgress, onComplete } = {}) {
-    const start = fromPos.clone().add(new THREE.Vector3(0, 0.95, 0));
-    const end = toPos.clone().add(new THREE.Vector3(0, 0.95, 0));
+  function spawnCoinTransfer(fromPos, toPos, { count = 24, duration = 1.55, onProgress, onComplete } = {}) {
+    const start = fromPos.clone().add(new THREE.Vector3(0, 1.0, 0));
+    const end = toPos.clone().add(new THREE.Vector3(0, 1.0, 0));
     const coins = [];
     for (let i = 0; i < count; i++) {
       const mesh = createGoldCoinMesh();
@@ -1892,11 +1893,11 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       worldGroup.add(mesh);
       coins.push({
         mesh,
-        delay: (i / count) * 0.28,
-        flightDur: Math.max(0.55, duration - 0.3),
-        arcHeight: 2.5 + Math.random() * 1.0,
-        lateralX: (Math.random() - 0.5) * 0.85,
-        lateralZ: (Math.random() - 0.5) * 0.85,
+        delay: (i / count) * 0.34,
+        flightDur: Math.max(0.75, duration - 0.35),
+        arcHeight: 2.8 + Math.random() * 1.1,
+        lateralX: (Math.random() - 0.5) * 1.05,
+        lateralZ: (Math.random() - 0.5) * 1.05,
         spinX: 8 + Math.random() * 6,
         spinY: 10 + Math.random() * 8
       });

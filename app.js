@@ -213,15 +213,10 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #ef4444, #f97316)',
     portrait2d: './assets/richie_2d.png',
     model3dImage: './assets/char_3d_rich.png',
-    model3dViews: {
-      front: './assets/char_3d_rich.png',
-      side: './assets/char_3d_rich_side.png',
-      back: './assets/char_3d_rich_back.png'
-    },
     cardArt: './assets/char_card_rich.png',
     skillArt: './assets/rich_skill_cutin.png',
     sfTheme: { c1: '#b91c1c', c2: '#f59e0b', accent: '#fde047' },
-    slotPos: { left: 8, top: 3, width: 40, height: 47 },
+    slotPos: { left: 4, top: 2, width: 39, height: 46 },
     skill: {
       name: '黃金大撒幣',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -243,15 +238,10 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #0284c7, #06b6d4)',
     portrait2d: './assets/rocky_2d.png',
     model3dImage: './assets/char_3d_rocky.png',
-    model3dViews: {
-      front: './assets/char_3d_rocky.png',
-      side: './assets/char_3d_rocky_side.png',
-      back: './assets/char_3d_rocky_back.png'
-    },
     cardArt: './assets/char_card_rocky.png',
     skillArt: './assets/rocky_skill_cutin.png',
     sfTheme: { c1: '#0369a1', c2: '#06b6d4', accent: '#67e8f9' },
-    slotPos: { left: 52, top: 3, width: 40, height: 47 },
+    slotPos: { left: 57, top: 2, width: 39, height: 46 },
     skill: {
       name: '探險大佔地',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -273,15 +263,10 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #7c3aed, #db2777)',
     portrait2d: './assets/zimilu_2d.png',
     model3dImage: './assets/char_3d_zimilu.png',
-    model3dViews: {
-      front: './assets/char_3d_zimilu.png',
-      side: './assets/char_3d_zimilu_side.png',
-      back: './assets/char_3d_zimilu_back.png'
-    },
     cardArt: './assets/char_card_zimilu.png',
     skillArt: './assets/zimilu_skill_cutin.png',
     sfTheme: { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' },
-    slotPos: { left: 5, top: 48, width: 42, height: 49 },
+    slotPos: { left: 4, top: 50, width: 40, height: 47 },
     skill: {
       name: '星光逆轉咒',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -303,15 +288,10 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #15803d, #10b981)',
     portrait2d: './assets/afu_2d.png',
     model3dImage: './assets/char_3d_afu.png',
-    model3dViews: {
-      front: './assets/char_3d_afu.png',
-      side: './assets/char_3d_afu_side.png',
-      back: './assets/char_3d_afu_back.png'
-    },
     cardArt: './assets/char_card_afu.png',
     skillArt: './assets/afu_skill_cutin.png',
     sfTheme: { c1: '#14532d', c2: '#10b981', accent: '#fde047' },
-    slotPos: { left: 53, top: 48, width: 42, height: 49 },
+    slotPos: { left: 56, top: 50, width: 40, height: 47 },
     skill: {
       name: '大亨免租盾',
       condition: '付給同一位對手 5 次過路費後即可使用',
@@ -531,26 +511,6 @@ function initPlayersWithSelection() {
   const c2 = pickedAI.c;
   const c2Idx = pickedAI.idx;
 
-  function attachMovingBubble(tokenMesh, avatarUrl) {
-    const wrapper = document.createElement('div');
-    wrapper.style.display = 'none';
-    const bubble = document.createElement('div');
-    bubble.className = 'moving-bubble';
-    const img = document.createElement('img');
-    img.className = 'moving-bubble-avatar';
-    img.src = avatarUrl;
-    const span = document.createElement('span');
-    span.textContent = '衝啊！💨';
-    bubble.append(img, span);
-    wrapper.appendChild(bubble);
-
-    const obj = new CSS2DObject(wrapper);
-    obj.position.set(0, 1.58, 0);
-    obj.visible = false;
-    tokenMesh.add(obj);
-    return { wrapper, textEl: span, obj };
-  }
-
   const t1 = createChibiWalker({
     shirtColor: c1.shirtColor,
     colorHex: c1.colorHex,
@@ -558,7 +518,6 @@ function initPlayersWithSelection() {
     hatColor: c1.hatColor,
     style: c1.style,
     model3dImage: c1.model3dImage,
-    model3dViews: c1.model3dViews,
     name: 'P1'
   });
   const t2 = createChibiWalker({
@@ -568,7 +527,6 @@ function initPlayersWithSelection() {
     hatColor: c2.hatColor,
     style: c2.style,
     model3dImage: c2.model3dImage,
-    model3dViews: c2.model3dViews,
     name: 'P2'
   });
 
@@ -599,7 +557,7 @@ function initPlayersWithSelection() {
       sfTheme: c1.sfTheme,
       token: t1,
       charPreviewUrl: c1.portrait2d,
-      bubble: attachMovingBubble(t1.mesh, c1.portrait2d),
+      bubble: null,
       offset: new THREE.Vector3(-0.48, 0, 1.05)
     },
     {
@@ -626,7 +584,7 @@ function initPlayersWithSelection() {
       sfTheme: c2.sfTheme,
       token: t2,
       charPreviewUrl: c2.portrait2d,
-      bubble: attachMovingBubble(t2.mesh, c2.portrait2d),
+      bubble: null,
       offset: new THREE.Vector3(0.48, 0, 1.05)
     }
   ];
@@ -870,11 +828,20 @@ function startNewGame() {
   }
 }
 
+let isStartingSpin = false;
 startGameBtn.addEventListener('click', () => {
+  if (isStartingSpin) return;
+  isStartingSpin = true;
   audio.unlock();
-  audio.playGameStart();
-  charOverlayEl.classList.add('hidden');
-  startNewGame();
+  audio.playDiceRoll(520);
+  startGameBtn.classList.add('spinning');
+  setTimeout(() => {
+    startGameBtn.classList.remove('spinning');
+    isStartingSpin = false;
+    audio.playGameStart();
+    charOverlayEl.classList.add('hidden');
+    startNewGame();
+  }, 560);
 });
 
 function checkInflationTrigger(onAfter) {
@@ -993,11 +960,6 @@ const moveStepNameEl = document.getElementById('move-step-name');
 const moveStepTextEl = document.getElementById('move-step-text');
 
 function setMovingBubble(player, visible, text = '') {
-  if (player && player.bubble) {
-    player.bubble.obj.visible = visible;
-    player.bubble.wrapper.style.display = visible ? 'block' : 'none';
-    if (text) player.bubble.textEl.textContent = text;
-  }
   if (visible && player) {
     moveStepAvatarEl.src = player.charPreviewUrl || '';
     moveStepNameEl.textContent = player.name;
@@ -1057,6 +1019,7 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
         player.money += 2000;
         const newTimeLabel = advanceWorldHour();
         audio.playPassGo();
+        audio.playCoinBurst(5, 0.35);
         updateGameHUD(`${player.name} 通過起點 +$2,000！世界時間 ${newTimeLabel}`);
         showToast(`🎉 ${player.name} 踩到起點！+$2,000｜⏰ ${newTimeLabel}`);
         world.spawnBurst(pB.clone().add(new THREE.Vector3(0, 1.0, 0)), [0xffe600, 0xfacc15, 0xffffff], 24);
@@ -1179,24 +1142,33 @@ function playCoinTransferSequence(payer, receiver, onDone) {
     if (onDone) onDone();
     return;
   }
+  isUserDragging = false;
   const fromPos = payer.token.mesh.position.clone();
   const toPos = receiver.token.mesh.position.clone();
   focusOnPlayer(payer);
   setTimeout(() => {
+    isUserDragging = false;
+    let midSfxPlayed = false;
+    audio.playCoinBurst(5, 0.35);
     world.spawnCoinTransfer(fromPos, toPos, {
-      count: 18,
-      duration: 1.35,
-      onProgress(centroid) {
+      count: 24,
+      duration: 1.55,
+      onProgress(centroid, progress) {
+        if (!midSfxPlayed && progress >= 0.45) {
+          midSfxPlayed = true;
+          audio.playCoinBurst(4, 0.3);
+        }
         if (!isUserDragging) {
           camGoalPos = null;
           camGoalTarget = null;
           activeCamOrbit = null;
           const desiredCam = centroid.clone().add(new THREE.Vector3(5.2, 5.6, 7.6));
-          camera.position.lerp(desiredCam, 0.16);
-          controls.target.lerp(centroid, 0.24);
+          camera.position.lerp(desiredCam, 0.24);
+          controls.target.lerp(centroid, 0.34);
         }
       },
       onComplete() {
+        audio.playCoinBurst(6, 0.42);
         audio.playReceiveRent();
         focusOnPlayer(receiver);
         setTimeout(() => {
@@ -1204,7 +1176,7 @@ function playCoinTransferSequence(payer, receiver, onDone) {
         }, 420);
       }
     });
-  }, 320);
+  }, 480);
 }
 
 function handleLanding(player) {
@@ -1515,6 +1487,7 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null) {
   if (!gameStarted || gameOver || !caster || !opp || !caster.skillReady) {
     return;
   }
+  isUserDragging = false;
 
   const targetId = caster.skillTargetId ?? opp.id;
   caster.tollPaidByTarget[targetId] = 0;
@@ -1624,6 +1597,7 @@ useSkillBtn.addEventListener('click', () => {
 
 closeSkillFxBtn.addEventListener('click', () => {
   audio.playUiClick();
+  isUserDragging = false;
   skillFxOverlayEl.classList.add('hidden');
   const caster = players[pendingSkillCasterIdx] || players[0];
   const action = pendingSkillAction;
@@ -1655,6 +1629,26 @@ closeSkillFxBtn.addEventListener('click', () => {
         }, 700);
       });
     }, 620);
+  } else if (action.type === 'rocky_cash') {
+    const rPos = caster.token.mesh.position.clone();
+    flyTo(
+      rPos.clone().add(new THREE.Vector3(4.2, 4.4, 6.2)),
+      rPos.clone().add(new THREE.Vector3(0, 1.05, 0))
+    );
+    updateGameHUD(`🪙 ${caster.shortName} 發現深海秘寶 +$1,500！`);
+    showToast(`🪙 ${caster.charName} 獲得 +$1,500 探險金幣雨！`);
+    setTimeout(() => {
+      audio.playCoinBurst(9, 0.9);
+      audio.playPassGo();
+      world.spawnCoinShower(rPos, {
+        count: 32,
+        duration: 1.65,
+        onComplete() {
+          focusOnPlayer(caster);
+          finishSkillFlow();
+        }
+      });
+    }, 450);
   } else if (action.type === 'rich_coins') {
     const runCoinShower = () => {
       const rPos = caster.token.mesh.position.clone();
@@ -1665,16 +1659,17 @@ closeSkillFxBtn.addEventListener('click', () => {
       updateGameHUD(`🪙 ${caster.shortName}頭頂召喚黃金雨！`);
       showToast(`🪙 叮鈴鈴！${caster.charName} 頭上狂下黃金金幣雨！`);
       setTimeout(() => {
+        audio.playCoinBurst(10, 1.1);
         audio.playPassGo();
         world.spawnCoinShower(rPos, {
-          count: 38,
-          duration: 1.75,
+          count: 40,
+          duration: 1.85,
           onComplete() {
             focusOnPlayer(caster);
             finishSkillFlow();
           }
         });
-      }, 420);
+      }, 450);
     };
 
     if (action.steal > 0 && action.opp) {
@@ -1689,38 +1684,36 @@ closeSkillFxBtn.addEventListener('click', () => {
     if (caster.token.setShieldCount) caster.token.setShieldCount(0);
     let shownCount = 0;
 
-    if (!isUserDragging) {
-      camGoalPos = null;
-      camGoalTarget = null;
-      activeCamOrbit = {
-        center,
-        radius: 5.6,
-        height: 3.1,
-        startYaw: Math.atan2(camera.position.x - center.x, camera.position.z - center.z),
-        elapsed: 0,
-        duration: 1.65,
-        onProgress(p) {
-          const targetShown = Math.min(action.nextCount, Math.floor(p * action.nextCount + 0.35));
-          if (targetShown > shownCount) {
-            shownCount = targetShown;
-            if (caster.token.setShieldCount) caster.token.setShieldCount(shownCount);
-            audio.playSkillReady();
-            world.spawnBurst(center, [0x10b981, 0xfacc15, 0xffffff], 14);
-          }
-        },
-        onComplete() {
-          if (caster.token.setShieldCount) caster.token.setShieldCount(action.nextCount);
-          world.spawnShockwave(pPos, 0x10b981);
-          updateGameHUD(`🛡️ ${caster.shortName}展開 ${action.nextCount} 層防護盾！`);
-          showToast(`🛡️ ${caster.charName} 獲得 ${action.nextCount} 次免付過路費防護盾！`);
-          focusOnPlayer(caster);
-          finishSkillFlow();
+    camGoalPos = null;
+    camGoalTarget = null;
+    audio.playCoinBurst(7, 0.65);
+    world.spawnCoinShower(pPos, { count: 24, duration: 1.5 });
+
+    activeCamOrbit = {
+      center,
+      radius: 5.6,
+      height: 3.1,
+      startYaw: Math.atan2(camera.position.x - center.x, camera.position.z - center.z),
+      elapsed: 0,
+      duration: 1.65,
+      onProgress(p) {
+        const targetShown = Math.min(action.nextCount, Math.floor(p * action.nextCount + 0.35));
+        if (targetShown > shownCount) {
+          shownCount = targetShown;
+          if (caster.token.setShieldCount) caster.token.setShieldCount(shownCount);
+          audio.playSkillReady();
+          world.spawnBurst(center, [0x10b981, 0xfacc15, 0xffffff], 14);
         }
-      };
-    } else {
-      if (caster.token.setShieldCount) caster.token.setShieldCount(action.nextCount);
-      finishSkillFlow();
-    }
+      },
+      onComplete() {
+        if (caster.token.setShieldCount) caster.token.setShieldCount(action.nextCount);
+        world.spawnShockwave(pPos, 0x10b981);
+        updateGameHUD(`🛡️ ${caster.shortName}展開 ${action.nextCount} 層防護盾！`);
+        showToast(`🛡️ ${caster.charName} 獲得 ${action.nextCount} 次免付過路費防護盾！`);
+        focusOnPlayer(caster);
+        finishSkillFlow();
+      }
+    };
   } else if (action.type === 'zimilu') {
     const runPurify = () => {
       if (!action.purifyIsland) {
@@ -1852,8 +1845,17 @@ window.__debugRotateTokens = () => {
   camera.position.set(center.x + nx, camera.position.y, center.z + nz);
   controls.update();
   players.forEach((p) => {
-    if (p.token.faceCamera) p.token.faceCamera(camera, controls.target);
+    if (p.token.faceCamera) p.token.faceCamera(camera);
   });
+};
+
+let debugDiceFaceToggle = 3;
+window.__debugShowDiceFace3 = () => {
+  debugDiceFaceToggle = debugDiceFaceToggle === 2 ? 3 : 2;
+  diceCubeEl.classList.remove('rolling');
+  diceCubeEl.style.transform = DICE_FACE_ROTATIONS[debugDiceFaceToggle];
+  diceResultBadgeEl.textContent = `💥 測試骰出 ${debugDiceFaceToggle} 點！`;
+  diceOverlayEl.classList.remove('hidden');
 };
 
 window.__debugTestSkillByChar = (charId) => {
@@ -1919,6 +1921,7 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
     if (e.altKey && e.shiftKey && e.code === 'KeyI') window.__debugTriggerInflation();
     if (e.altKey && e.shiftKey && e.code === 'KeyM') window.__debugTestInflatedBuy();
     if (e.altKey && e.shiftKey && e.code === 'KeyR') window.__debugRotateTokens();
+    if (e.altKey && e.shiftKey && e.code === 'KeyD') window.__debugShowDiceFace3();
     if (e.altKey && e.shiftKey && e.code === 'Digit1') window.__debugTestSkillByChar('rocky');
     if (e.altKey && e.shiftKey && e.code === 'Digit2') window.__debugTestSkillByChar('richie');
     if (e.altKey && e.shiftKey && e.code === 'Digit3') window.__debugTestSkillByChar('afu');
@@ -2098,7 +2101,7 @@ function animate() {
   }
 
   players.forEach((p, idx) => {
-    if (p.token.faceCamera) p.token.faceCamera(camera, controls.target);
+    if (p.token.faceCamera) p.token.faceCamera(camera);
     if (p.token.updateShields) p.token.updateShields(dt, elapsed);
     if ((!activeHop || activeHop.player !== p) && p.token.animateIdle) {
       p.token.animateIdle(elapsed + idx * 1.4);

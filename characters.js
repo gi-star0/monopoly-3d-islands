@@ -3,54 +3,15 @@ import * as THREE from 'three';
 const textureLoader = new THREE.TextureLoader();
 const textureCache = new Map();
 
-// 預設鏡頭與總覽鏡頭的基準水平方位角 (~27.5 deg)
-// 只要在預設遊戲畫面角度附近 (±0.72 rad) 一律固定顯示正面公仔，使用者手動旋轉視角時自動切換側面 / 背面立體圖
-const DEFAULT_FRONT_CAM_YAW = 0.48;
-
-const MODEL_3D_VIEWS_BY_STYLE = {
-  richie: {
-    front: './assets/char_3d_rich.png',
-    side: './assets/char_3d_rich_side.png',
-    back: './assets/char_3d_rich_back.png'
-  },
-  rocky: {
-    front: './assets/char_3d_rocky.png',
-    side: './assets/char_3d_rocky_side.png',
-    back: './assets/char_3d_rocky_back.png'
-  },
-  explorer: {
-    front: './assets/char_3d_rocky.png',
-    side: './assets/char_3d_rocky_side.png',
-    back: './assets/char_3d_rocky_back.png'
-  },
-  zimilu: {
-    front: './assets/char_3d_zimilu.png',
-    side: './assets/char_3d_zimilu_side.png',
-    back: './assets/char_3d_zimilu_back.png'
-  },
-  wizard: {
-    front: './assets/char_3d_zimilu.png',
-    side: './assets/char_3d_zimilu_side.png',
-    back: './assets/char_3d_zimilu_back.png'
-  },
-  afu: {
-    front: './assets/char_3d_afu.png',
-    side: './assets/char_3d_afu_side.png',
-    back: './assets/char_3d_afu_back.png'
-  },
-  magnate: {
-    front: './assets/char_3d_afu.png',
-    side: './assets/char_3d_afu_side.png',
-    back: './assets/char_3d_afu_back.png'
-  }
+const MODEL_3D_BY_STYLE = {
+  richie: './assets/char_3d_rich.png',
+  rocky: './assets/char_3d_rocky.png',
+  explorer: './assets/char_3d_rocky.png',
+  zimilu: './assets/char_3d_zimilu.png',
+  wizard: './assets/char_3d_zimilu.png',
+  afu: './assets/char_3d_afu.png',
+  magnate: './assets/char_3d_afu.png'
 };
-
-function normalizeAngle(rad) {
-  let a = rad % (Math.PI * 2);
-  if (a <= -Math.PI) a += Math.PI * 2;
-  if (a > Math.PI) a -= Math.PI * 2;
-  return a;
-}
 
 function loadFigurineTexture(url, onReady) {
   let entry = textureCache.get(url);
@@ -114,7 +75,6 @@ export function createChibiWalker({
   colorHex,
   style = 'richie',
   model3dImage,
-  model3dViews,
   name
 }) {
   const group = new THREE.Group();
@@ -156,23 +116,13 @@ export function createChibiWalker({
   baseDisc.receiveShadow = true;
   group.add(goldRim, baseDisc);
 
-  // 立體 Q 版多視角公仔層 (預設視角一律顯示正面；轉動鏡頭視角時自動切換側面 / 背面立體圖)
+  // 立體 Q 版正面公仔層 (無論從任何視角觀看，始終朝向攝影機正面)
   const figPivot = new THREE.Group();
   const basePivotY = 0.085;
   figPivot.position.y = basePivotY;
 
   const figHeight = isAfu ? 1.24 : 1.32;
-  const fallbackViews = MODEL_3D_VIEWS_BY_STYLE[style] || MODEL_3D_VIEWS_BY_STYLE.richie;
-  const views = {
-    front: model3dViews?.front || model3dImage || fallbackViews.front,
-    side: model3dViews?.side || fallbackViews.side,
-    back: model3dViews?.back || fallbackViews.back
-  };
-
-  let baseAspect = 0.85;
-  let activeViewKey = 'front';
-  let activeFlipSign = 1;
-  let lastAppliedToken = '';
+  const imgUrl = model3dImage || MODEL_3D_BY_STYLE[style] || MODEL_3D_BY_STYLE.richie;
 
   const mat = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -180,60 +130,28 @@ export function createChibiWalker({
     side: THREE.DoubleSide
   });
 
-  const figMesh = new THREE.Mesh(new THREE.PlaneGeometry(figHeight * baseAspect, figHeight), mat);
+  const figMesh = new THREE.Mesh(new THREE.PlaneGeometry(figHeight * 0.85, figHeight), mat);
   figMesh.position.y = figHeight * 0.5;
   figMesh.castShadow = true;
 
+  const tex = loadFigurineTexture(imgUrl, (loadedTex) => {
+    const img = loadedTex.image;
+    if (img && img.width && img.height) {
+      const aspect = img.width / img.height;
+      figMesh.geometry.dispose();
+      figMesh.geometry = new THREE.PlaneGeometry(figHeight * aspect, figHeight);
+      figMesh.position.y = figHeight * 0.5;
+    }
+  });
+  mat.map = tex;
+  mat.needsUpdate = true;
+
   figMesh.customDepthMaterial = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
+    map: tex,
     alphaTest: 0.45,
     side: THREE.DoubleSide
   });
-
-  const viewStates = {};
-  ['front', 'side', 'back'].forEach((key) => {
-    const state = { loaded: false, tex: null, aspect: baseAspect };
-    viewStates[key] = state;
-    state.tex = loadFigurineTexture(views[key], (loadedTex) => {
-      const img = loadedTex.image;
-      if (img && img.width && img.height) {
-        state.aspect = img.width / img.height;
-      }
-      state.loaded = true;
-      if (key === 'front') {
-        baseAspect = state.aspect;
-        figMesh.geometry.dispose();
-        figMesh.geometry = new THREE.PlaneGeometry(figHeight * baseAspect, figHeight);
-        figMesh.position.y = figHeight * 0.5;
-      }
-      applyView(activeViewKey, activeFlipSign, true);
-    });
-  });
-
-  function applyView(viewKey, flipSign, force = false) {
-    activeViewKey = viewKey;
-    activeFlipSign = flipSign;
-
-    const requested = viewStates[viewKey] || viewStates.front;
-    if (!requested) return;
-    const resolved = requested.loaded ? requested : (viewStates.front || requested);
-    if (!resolved || !resolved.tex) return;
-    const token = `${resolved === requested ? viewKey : 'front'}|${flipSign}|${resolved.aspect.toFixed(4)}|${baseAspect.toFixed(4)}`;
-    if (!force && token === lastAppliedToken) return;
-    lastAppliedToken = token;
-
-    if (mat.map !== resolved.tex) {
-      mat.map = resolved.tex;
-      mat.needsUpdate = true;
-      figMesh.customDepthMaterial.map = resolved.tex;
-      figMesh.customDepthMaterial.needsUpdate = true;
-    }
-
-    const ratioX = (resolved.aspect || baseAspect) / (baseAspect || 0.85);
-    figMesh.scale.x = flipSign * ratioX;
-  }
-
-  applyView('front', 1, true);
 
   figPivot.add(figMesh);
   group.add(figPivot);
@@ -345,26 +263,11 @@ export function createChibiWalker({
 
   return {
     mesh: group,
-    faceCamera(camera, camTarget) {
+    faceCamera(camera) {
       if (!camera) return;
       group.getWorldPosition(worldPos);
       const yawToCam = Math.atan2(camera.position.x - worldPos.x, camera.position.z - worldPos.z);
       figPivot.rotation.y = yawToCam - group.rotation.y;
-
-      const viewYaw = camTarget
-        ? Math.atan2(camera.position.x - camTarget.x, camera.position.z - camTarget.z)
-        : yawToCam;
-      const camDelta = normalizeAngle(viewYaw - DEFAULT_FRONT_CAM_YAW);
-
-      if (Math.abs(camDelta) < 0.72) {
-        applyView('front', 1);
-      } else if (Math.abs(camDelta) > 2.38) {
-        applyView('back', 1);
-      } else if (camDelta > 0) {
-        applyView('side', 1);
-      } else {
-        applyView('side', -1);
-      }
     },
     setShieldCount,
     animateBreakOneShield,
