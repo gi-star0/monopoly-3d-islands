@@ -3922,8 +3922,9 @@ body[data-theme="night"] .skill-btn.locked {
 
 /* 對話彈窗透明大頭表情 */
 .modal-emote-wrap {
-  margin: 8px auto 6px;
-  display: inline-flex;
+  margin: 10px auto 6px;
+  display: flex;
+  width: fit-content;
   flex-direction: column;
   align-items: center;
   gap: 4px;
