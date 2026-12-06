@@ -497,7 +497,8 @@ const LOADING_TIPS = [
   { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：里奇的「黃金大撒幣」可強徵對手現金並降下黃金雨！' },
   { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：每次經過或踩到「GO 起點」可領 +$2,000 與推進世界時間！' },
   { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：洛奇的「探險大佔地」可直接搶下 1 座無主空地插旗收租！' },
-  { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：點選「跳上屋頂」或「全景」視角，隨時俯瞰整座 3D 浮島！' },
+  { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：點擊右上角「👁️ 島名」與下方「收起」，可隨時隱藏名牌享受純淨 3D 風景！' },
+  { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：點擊狀態欄的「😊 表情」，能發送喜怒哀樂互動氣泡給好友看喔！' },
   { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：紫米露擁有 60% 超高好運機率抽到正面「機會 / 命運」事件卡！' },
   { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：紫米露的「星光逆轉咒」可吸取對手金幣並淨化對方旗幟！' },
   { charName: '阿福', avatar: './assets/afu_2d.png', tip: '💡 小提示：阿福的「大亨免租盾」可展開 3 層防護盾，免付對手過路費！' },
@@ -1432,8 +1433,17 @@ const skillFxDescEl = document.getElementById('skill-fx-desc');
 const inflationOverlayEl = document.getElementById('inflation-fx-overlay');
 const inflationCashReadoutEl = document.getElementById('inflation-cash-readout');
 const closeInflationFxBtn = document.getElementById('btn-close-inflation-fx');
-const jumpCurrentBtn = document.getElementById('btn-jump-current');
-const jumpDownBtn = document.getElementById('btn-jump-down');
+const labelsContainerEl = document.getElementById('labels');
+const monopolyBarEl = document.getElementById('monopoly-bar');
+const toggleHudBtn = document.getElementById('btn-toggle-hud');
+const hudToggleArrowEl = document.getElementById('hud-toggle-arrow');
+const hudToggleTextEl = document.getElementById('hud-toggle-text');
+const toggleLabelsBtn = document.getElementById('btn-toggle-labels');
+const eyeOpenIconEl = document.getElementById('eye-icon-open');
+const eyeOffIconEl = document.getElementById('eye-icon-off');
+const emoteControlWrapEl = document.getElementById('emote-control-wrap');
+const emoteToggleBtn = document.getElementById('btn-emote-toggle');
+const emotePickerEl = document.getElementById('emote-picker');
 const gameStatusEl = document.getElementById('game-status');
 
 const gameModalEl = document.getElementById('game-modal');
@@ -1455,6 +1465,7 @@ function getEffectiveToll(isl) {
 }
 
 function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
+  clearAllEmotes();
   players.forEach((p) => scene.remove(p.token.mesh));
 
   const isOnline = playMode === 'online' && onlineConnected;
@@ -1595,10 +1606,10 @@ function updateGameHUD(statusText) {
   const isMyTurn = isLocalTurn();
   rollDiceBtn.disabled = !isMyTurn;
   if (diceDockEl) diceDockEl.classList.toggle('player-turn', isMyTurn);
+  if (emoteToggleBtn) {
+    emoteToggleBtn.disabled = !(gameStarted && !gameOver);
+  }
   if (ctrlP) {
-    jumpCurrentBtn.textContent = ctrlP.isOnRoof ? '🦘 在屋頂跳跳！' : '🦘 跳上屋頂';
-    jumpDownBtn.style.display = ctrlP.isOnRoof ? 'inline-flex' : 'none';
-
     const maxTolls = Math.min(5, Math.max(0, ...Object.values(ctrlP.tollPaidByTarget || {})));
     const readyNow = ctrlP.skillReady;
     useSkillBtn.disabled = !(readyNow && isMyTurn);
@@ -2087,94 +2098,72 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
   };
 }
 
-// 玩家跳上建築物屋頂（或跳回地面空地）雙向切換互動
-function jumpPlayerToRoof(islandId, targetIdx = localPlayerIdx, broadcast = false) {
-  const player = players[targetIdx];
-  if (!gameStarted || isAnimatingMove || activeHop || !player) return;
-  const isl = world.islandById.get(islandId);
-  const spot = world.landmarkSpots.get(islandId);
-  if (!isl || !spot) return;
+// 角色喜怒哀樂互動表情系統 (含音效與聯機同步)
+const EMOTE_PRESETS = {
+  joy: { label: '喜', emoji: '😆', phrase: '超開心啦！', colors: [0xfacc15, 0xf97316, 0xffffff], cls: 'emote-joy' },
+  angry: { label: '怒', emoji: '💢', phrase: '氣噗噗！', colors: [0xef4444, 0xf97316, 0x111111], cls: 'emote-angry' },
+  sad: { label: '哀', emoji: '😭', phrase: '嗚嗚嗚…', colors: [0x38bdf8, 0x6366f1, 0xffffff], cls: 'emote-sad' },
+  laugh: { label: '樂', emoji: '🥳', phrase: '哈哈太爽啦！', colors: [0xec4899, 0xfacc15, 0x22d3ee], cls: 'emote-laugh' }
+};
 
-  if (broadcast && playMode === 'online' && onlineConnected) {
-    mp.send({ type: 'jump_roof', playerIdx: targetIdx, islandId });
-  }
+const activeEmotes = new Map();
 
-  const pA = player.token.mesh.position.clone();
-  const pB = spot.roofWorld.clone();
-
-  audio.playJumpRoof();
-  isAnimatingMove = true;
-  rollDiceBtn.disabled = true;
-
-  const dir = pB.clone().sub(pA);
-  dir.y = 0;
-  if (dir.lengthSq() > 0.001) {
-    player.token.mesh.rotation.y = Math.atan2(dir.x, dir.z);
-  }
-  flyTo(pB.clone().add(new THREE.Vector3(4.8, 5.2, 7.2)), pB);
-
-  activeHop = {
-    player,
-    pA,
-    pB,
-    arcHeight: 2.35,
-    speed: 1.85,
-    t: 0,
-    onDone() {
-      isAnimatingMove = false;
-      player.isOnRoof = true;
-      player.onRoofIslandId = isl.id;
-      audio.playRoofLand();
-      updateGameHUD(`🦘 ${player.shortName}跳上了「${isl.name}」屋頂！`);
-      world.bounceIsland(isl.id);
-      world.spawnBurst(pB, [0xffe600, 0xff2e4c, 0x00d4ff], 22);
-      world.spawnShockwave(pB, 0xffe600);
-      showToast(`🦘 BOING! ${player.shortName}跳上了「${isl.name}」建築物！`);
-    }
-  };
+function clearPlayerEmote(playerIdx) {
+  const entry = activeEmotes.get(playerIdx);
+  if (!entry) return;
+  if (entry.timer) clearTimeout(entry.timer);
+  if (entry.obj) scene.remove(entry.obj);
+  activeEmotes.delete(playerIdx);
 }
 
-function jumpPlayerToPlaza(targetIdx = localPlayerIdx, broadcast = false) {
-  const player = players[targetIdx];
-  if (!gameStarted || isAnimatingMove || activeHop || !player) return;
-  const currIsl = ISLANDS[player.tileIdx];
-  if (!currIsl) return;
+function clearAllEmotes() {
+  for (const idx of Array.from(activeEmotes.keys())) {
+    clearPlayerEmote(idx);
+  }
+}
+
+function triggerPlayerEmote(playerIdx, emoteKey, broadcast = false) {
+  const player = players[playerIdx];
+  const preset = EMOTE_PRESETS[emoteKey];
+  if (!gameStarted || gameOver || !player || !preset) return;
 
   if (broadcast && playMode === 'online' && onlineConnected) {
-    mp.send({ type: 'jump_plaza', playerIdx: targetIdx });
+    mp.send({ type: 'player_emote', playerIdx, emoteKey });
   }
 
-  const pA = player.token.mesh.position.clone();
-  const pB = axialToWorld(currIsl.q, currIsl.r, currIsl.elevation + 0.2).add(player.offset);
+  clearPlayerEmote(playerIdx);
 
-  audio.playJumpDown();
-  isAnimatingMove = true;
-  rollDiceBtn.disabled = true;
+  const wrapper = document.createElement('div');
+  const bubbleEl = document.createElement('div');
+  bubbleEl.className = `emote-3d-bubble ${preset.cls}`;
+  bubbleEl.innerHTML = `
+    <img class="emote-3d-avatar" src="${player.portrait2d}" alt="${player.charName}" />
+    <span class="emote-3d-emoji">${preset.emoji}</span>
+    <span class="emote-3d-tag">${preset.label}</span>
+    <span>${preset.phrase}</span>
+  `;
+  wrapper.appendChild(bubbleEl);
 
-  const dir = pB.clone().sub(pA);
-  dir.y = 0;
-  if (dir.lengthSq() > 0.001) {
-    player.token.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+  const obj = new CSS2DObject(wrapper);
+  obj.position.copy(player.token.mesh.position).add(new THREE.Vector3(0, 2.35, 0));
+  scene.add(obj);
+
+  audio.playEmote(emoteKey);
+  world.spawnBurst(
+    player.token.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+    preset.colors,
+    18
+  );
+
+  if (!isPlayerLocal(player) || isLocal2P()) {
+    showToast(`${preset.emoji} ${player.name}（${preset.label}）：${preset.phrase}`);
   }
-  flyTo(pB.clone().add(new THREE.Vector3(4.8, 5.2, 7.2)), pB);
 
-  activeHop = {
-    player,
-    pA,
-    pB,
-    arcHeight: 1.9,
-    speed: 2.0,
-    t: 0,
-    onDone() {
-      isAnimatingMove = false;
-      player.isOnRoof = false;
-      player.onRoofIslandId = null;
-      updateGameHUD(`⬇️ ${player.shortName}跳回了「${currIsl.name}」地面空地！`);
-      world.bounceIsland(currIsl.id);
-      world.spawnShockwave(pB, 0x00d4ff);
-      showToast(`⬇️ 順利跳回「${currIsl.name}」地面空地！`);
-    }
-  };
+  const timer = setTimeout(() => {
+    clearPlayerEmote(playerIdx);
+  }, 2800);
+
+  activeEmotes.set(playerIdx, { obj, timer });
 }
 
 const GOOD_EVENT_CARDS = [
@@ -3056,14 +3045,9 @@ function handleMultiplayerMessage(msg) {
     case 'close_inflation_fx':
       proceedCloseInflationFx();
       break;
-    case 'jump_roof':
-      if (typeof msg.playerIdx === 'number' && msg.islandId) {
-        jumpPlayerToRoof(msg.islandId, msg.playerIdx, false);
-      }
-      break;
-    case 'jump_plaza':
-      if (typeof msg.playerIdx === 'number') {
-        jumpPlayerToPlaza(msg.playerIdx, false);
+    case 'player_emote':
+      if (typeof msg.playerIdx === 'number' && msg.emoteKey) {
+        triggerPlayerEmote(msg.playerIdx, msg.emoteKey, false);
       }
       break;
     case 'rematch':
@@ -3329,20 +3313,71 @@ function clearSelectedIsland() {
   }
 }
 
-document.getElementById('btn-jump-current').addEventListener('click', () => {
-  const me = getActiveLocalController();
-  if (!me) return;
-  const targetId = me.isOnRoof && me.onRoofIslandId
-    ? me.onRoofIslandId
-    : ISLANDS[me.tileIdx]?.id;
-  if (targetId) jumpPlayerToRoof(targetId, me.id, true);
-});
+let hudCollapsed = false;
+if (toggleHudBtn && monopolyBarEl) {
+  toggleHudBtn.addEventListener('click', () => {
+    hudCollapsed = !hudCollapsed;
+    monopolyBarEl.classList.toggle('collapsed', hudCollapsed);
+    toggleHudBtn.setAttribute('aria-expanded', hudCollapsed ? 'false' : 'true');
+    if (hudToggleArrowEl) hudToggleArrowEl.textContent = hudCollapsed ? '▴' : '▾';
+    if (hudToggleTextEl) hudToggleTextEl.textContent = hudCollapsed ? '展開狀態欄' : '收起';
+    if (hudCollapsed && emotePickerEl && emoteToggleBtn) {
+      emotePickerEl.classList.add('hidden');
+      emoteToggleBtn.setAttribute('aria-expanded', 'false');
+    }
+    audio.playUiToggle(!hudCollapsed);
+  });
+}
 
-jumpDownBtn.addEventListener('click', () => {
-  const me = getActiveLocalController();
-  if (!me) return;
-  jumpPlayerToPlaza(me.id, true);
-});
+let islandNamesVisible = true;
+if (toggleLabelsBtn && labelsContainerEl) {
+  toggleLabelsBtn.addEventListener('click', () => {
+    islandNamesVisible = !islandNamesVisible;
+    labelsContainerEl.classList.toggle('hide-island-names', !islandNamesVisible);
+    toggleLabelsBtn.classList.toggle('active', islandNamesVisible);
+    toggleLabelsBtn.classList.toggle('muted', !islandNamesVisible);
+    toggleLabelsBtn.setAttribute('aria-pressed', islandNamesVisible ? 'true' : 'false');
+    if (eyeOpenIconEl) eyeOpenIconEl.classList.toggle('hidden', !islandNamesVisible);
+    if (eyeOffIconEl) eyeOffIconEl.classList.toggle('hidden', islandNamesVisible);
+    audio.playUiToggle(islandNamesVisible);
+  });
+}
+
+if (emoteToggleBtn && emotePickerEl) {
+  emoteToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    audio.playUiClick();
+    if (!gameStarted || gameOver) {
+      showToast('請先開始遊戲再發送角色表情！');
+      return;
+    }
+    const willOpen = emotePickerEl.classList.contains('hidden');
+    emotePickerEl.classList.toggle('hidden', !willOpen);
+    emoteToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+
+  emotePickerEl.querySelectorAll('.emote-choice-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      const emoteKey = btn.dataset.emote;
+      const ctrl = getActiveLocalController();
+      if (ctrl && emoteKey) {
+        triggerPlayerEmote(ctrl.id, emoteKey, true);
+      }
+      emotePickerEl.classList.add('hidden');
+      emoteToggleBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (emoteControlWrapEl && !emoteControlWrapEl.contains(e.target)) {
+      emotePickerEl.classList.add('hidden');
+      emoteToggleBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
 
 // 3D 點擊選取 (Raycasting)
 const raycaster = new THREE.Raycaster();
@@ -3475,6 +3510,10 @@ function animate() {
     if (p.token.updateShields) p.token.updateShields(dt, elapsed);
     if ((!activeHop || activeHop.player !== p) && p.token.animateIdle) {
       p.token.animateIdle(elapsed + idx * 1.4);
+    }
+    const activeEm = activeEmotes.get(p.id);
+    if (activeEm?.obj) {
+      activeEm.obj.position.copy(p.token.mesh.position).add(new THREE.Vector3(0, 2.35, 0));
     }
   });
 

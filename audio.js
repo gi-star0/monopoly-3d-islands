@@ -643,6 +643,28 @@ export function createAudioEngine() {
     }
   }
 
+  function playEmote(emotion = 'joy') {
+    unlock();
+    if (!state.sfxEnabled) return;
+    if (emotion === 'joy') {
+      tone(NOTE_FREQ.C5, { dur: 0.1, type: 'triangle', gain: 0.14 });
+      tone(NOTE_FREQ.E5, { delay: 0.07, dur: 0.1, type: 'triangle', gain: 0.15 });
+      tone(NOTE_FREQ.G5, { delay: 0.14, dur: 0.12, type: 'triangle', gain: 0.16 });
+      tone(NOTE_FREQ.C6, { delay: 0.22, dur: 0.22, type: 'sine', gain: 0.17 });
+    } else if (emotion === 'angry') {
+      tone(190, { dur: 0.14, type: 'sawtooth', gain: 0.14, cutoff: 700 });
+      tone(155, { delay: 0.12, dur: 0.18, type: 'sawtooth', gain: 0.15, cutoff: 620 });
+    } else if (emotion === 'sad') {
+      tone(NOTE_FREQ.G4, { dur: 0.16, type: 'sine', gain: 0.14, freqEnd: NOTE_FREQ.F4 });
+      tone(NOTE_FREQ.E4, { delay: 0.16, dur: 0.28, type: 'sine', gain: 0.15, freqEnd: NOTE_FREQ.C4 });
+    } else {
+      tone(NOTE_FREQ.E5, { dur: 0.08, type: 'sine', gain: 0.14 });
+      tone(NOTE_FREQ.G5, { delay: 0.08, dur: 0.08, type: 'sine', gain: 0.14 });
+      tone(NOTE_FREQ.E5, { delay: 0.16, dur: 0.08, type: 'sine', gain: 0.14 });
+      tone(NOTE_FREQ.C6, { delay: 0.24, dur: 0.22, type: 'sine', gain: 0.16 });
+    }
+  }
+
   function setBgmEnabled(enabled) {
     state.bgmEnabled = !!enabled;
     saveState();
@@ -708,6 +730,7 @@ export function createAudioEngine() {
     playSkillActivate,
     playFlagVanish,
     playInflationAlert,
-    playGameOver
+    playGameOver,
+    playEmote
   };
 }

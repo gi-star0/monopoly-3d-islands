@@ -49,6 +49,19 @@
         <button class="quick-btn audio-btn active" id="btn-toggle-sfx" title="開啟/關閉遊戲音效">
           <span>🔊</span><span id="sfx-toggle-text">音效</span>
         </button>
+        <button class="quick-btn audio-btn active" id="btn-toggle-labels" aria-pressed="true" title="顯示／隱藏所有島嶼名稱">
+          <svg class="eye-svg" id="eye-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <svg class="eye-svg hidden" id="eye-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.9 4.2A9.8 9.8 0 0 1 12 4c6.2 0 10 8 10 8a17.5 17.5 0 0 1-3.1 4.2"/>
+            <path d="M6.6 6.6A17.7 17.7 0 0 0 2 12s3.8 8 10 8a9.8 9.8 0 0 0 4.4-1"/>
+            <path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/>
+            <line x1="2" y1="2" x2="22" y2="22"/>
+          </svg>
+          <span id="labels-toggle-text">島名</span>
+        </button>
         <button class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
           <span>↗</span><span>全景</span>
         </button>
@@ -79,32 +92,45 @@
         <div class="dice-result-badge" id="dice-result-badge">🎲 擲骰中…</div>
       </div>
 
-      <!-- 大富翁遊戲控制列 -->
+      <!-- 大富翁遊戲控制列 (支援收起 / 展開) -->
       <div class="monopoly-bar" id="monopoly-bar">
-        <div class="player-pill active-turn" id="p1-pill">
-          <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
-          <span id="p1-name">你 (里奇)</span>
-          <span class="player-money" id="p1-money">$5,000</span>
-          <span class="shield-chip hidden" id="p1-shield-chip" title="阿福專屬免租防護盾剩餘次數">🛡️×0</span>
-        </div>
-        <button type="button" class="jump-roof-btn" id="btn-jump-current" title="跳上或持續在屋頂上跳躍">🦘 跳上屋頂</button>
-        <button type="button" class="jump-roof-btn" id="btn-jump-down" style="display:none; background:#00d4ff;" title="跳回地面空地">⬇️ 跳回空地</button>
-        <button type="button" class="skill-btn locked" id="btn-use-skill" disabled title="付給同一位對手 5 次過路費後即可使用專屬必殺技">
-          <span class="skill-btn-icon">⚡</span>
-          <span class="skill-btn-label" id="skill-btn-label">必殺技能</span>
-          <span class="skill-charge-pill" id="skill-charge-pill">0/5</span>
+        <button type="button" class="hud-collapse-btn" id="btn-toggle-hud" aria-expanded="true" title="收起或展開下方狀態欄">
+          <span id="hud-toggle-arrow">▾</span>
+          <span id="hud-toggle-text">收起</span>
         </button>
-        <div class="player-pill" id="p2-pill">
-          <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
-          <span id="p2-name">電腦 (洛奇)</span>
-          <span class="player-money" id="p2-money">$5,000</span>
-          <span class="shield-chip hidden" id="p2-shield-chip" title="對手免租防護盾剩餘次數">🛡️×0</span>
-          <span class="ai-skill-chip" id="p2-skill-chip" title="對手必殺技能充能進度">⚡0/5</span>
+        <div class="monopoly-bar-content" id="monopoly-bar-content">
+          <div class="player-pill active-turn" id="p1-pill">
+            <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
+            <span id="p1-name">你 (里奇)</span>
+            <span class="player-money" id="p1-money">$5,000</span>
+            <span class="shield-chip hidden" id="p1-shield-chip" title="阿福專屬免租防護盾剩餘次數">🛡️×0</span>
+          </div>
+          <div class="emote-control-wrap" id="emote-control-wrap">
+            <button type="button" class="emote-toggle-btn" id="btn-emote-toggle" aria-expanded="false" aria-haspopup="menu" title="發送角色喜怒哀樂表情">😊 表情</button>
+            <div class="emote-picker hidden" id="emote-picker" role="menu" aria-label="選擇角色表情">
+              <button type="button" class="emote-choice-btn joy" data-emote="joy" role="menuitem">😆 喜</button>
+              <button type="button" class="emote-choice-btn angry" data-emote="angry" role="menuitem">💢 怒</button>
+              <button type="button" class="emote-choice-btn sad" data-emote="sad" role="menuitem">😭 哀</button>
+              <button type="button" class="emote-choice-btn laugh" data-emote="laugh" role="menuitem">🥳 樂</button>
+            </div>
+          </div>
+          <button type="button" class="skill-btn locked" id="btn-use-skill" disabled title="付給同一位對手 5 次過路費後即可使用專屬必殺技">
+            <span class="skill-btn-icon">⚡</span>
+            <span class="skill-btn-label" id="skill-btn-label">必殺技能</span>
+            <span class="skill-charge-pill" id="skill-charge-pill">0/5</span>
+          </button>
+          <div class="player-pill" id="p2-pill">
+            <span class="player-dot" id="p2-dot" style="background:#00d4ff"></span>
+            <span id="p2-name">電腦 (洛奇)</span>
+            <span class="player-money" id="p2-money">$5,000</span>
+            <span class="shield-chip hidden" id="p2-shield-chip" title="對手免租防護盾剩餘次數">🛡️×0</span>
+            <span class="ai-skill-chip" id="p2-skill-chip" title="對手必殺技能充能進度">⚡0/5</span>
+          </div>
+          <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
+          <div class="online-room-pill hidden" id="online-room-pill" title="目前線上對戰房間代碼">🌐 房號 0000</div>
+          <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
+          <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
         </div>
-        <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
-        <div class="online-room-pill hidden" id="online-room-pill" title="目前線上對戰房間代碼">🌐 房號 0000</div>
-        <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
-        <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
       </div>
 
       <!-- 最右側大型圓底擲骰按鈕 -->
@@ -234,7 +260,7 @@
         <ul class="rules-list">
           <li><span class="rule-tag">🎲 擲骰搶地</span> 輪流擲骰跳躍跨島，每次經過或踩到「GO 起點」領 <strong>+$2,000</strong>，世界時間也會推進 <strong>1 小時</strong>！</li>
           <li><span class="rule-tag">🏠 插旗收租</span> 買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>；付滿 5 次解鎖角色專屬必殺技！</li>
-          <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能按 <strong>🦘 跳上屋頂</strong>！</li>
+          <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能發送 <strong>😊 角色喜怒哀樂表情互動</strong>！</li>
         </ul>
         <div class="resume-room-card hidden" id="resume-room-card">
           <div class="resume-room-info">

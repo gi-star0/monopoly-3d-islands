@@ -88,6 +88,10 @@ html, body {
   z-index: 4;
 }
 
+#labels.hide-island-names .island-label {
+  display: none !important;
+}
+
 /* 美式漫畫風島嶼名牌 */
 .island-label {
   pointer-events: auto;
@@ -328,6 +332,17 @@ body[data-theme="night"] .island-label.active {
   background: var(--card-surface);
   color: var(--muted);
   opacity: 0.78;
+}
+
+.eye-svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.eye-svg.hidden {
+  display: none !important;
 }
 
 .volume-pill {
@@ -3581,6 +3596,184 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 /* =========================================================
+   狀態欄收折、喜怒哀樂表情面板與 3D 頭頂表情氣泡
+   ========================================================= */
+.monopoly-bar-content {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hud-collapse-btn {
+  position: absolute;
+  top: -21px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 12px;
+  border-radius: 999px 999px 0 0;
+  border: 2.5px solid #111111;
+  border-bottom: none;
+  background: #fde047;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 2px 0px 0px #111111;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+.hud-collapse-btn:hover {
+  background: #facc15;
+}
+
+.monopoly-bar.collapsed {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.monopoly-bar.collapsed .monopoly-bar-content {
+  display: none !important;
+}
+
+.monopoly-bar.collapsed .hud-collapse-btn {
+  position: static;
+  transform: none;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border-bottom: 2.5px solid #111111;
+  font-size: 12px;
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.emote-control-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.emote-toggle-btn {
+  border: 2.5px solid #111111;
+  background: linear-gradient(135deg, #fde047, #fbbf24);
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 900;
+  padding: 7px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px #111111;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.emote-toggle-btn:hover {
+  transform: translate(-1px, -2px);
+  background: #facc15;
+}
+
+.emote-picker {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 14px;
+  border: 3px solid #111111;
+  background: #fffdf5;
+  box-shadow: 4px 4px 0px #111111;
+  white-space: nowrap;
+}
+
+.emote-picker.hidden {
+  display: none !important;
+}
+
+.emote-choice-btn {
+  border: 2px solid #111111;
+  background: #ffffff;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  padding: 5px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px #111111;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.emote-choice-btn:hover {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.emote-choice-btn.joy { background: #fef08a; }
+.emote-choice-btn.angry { background: #fecaca; }
+.emote-choice-btn.sad { background: #bae6fd; }
+.emote-choice-btn.laugh { background: #fbcfe8; }
+
+.emote-3d-bubble {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 7px;
+  border-radius: 999px;
+  border: 3px solid #111111;
+  background: #fffbeb;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 4px 4px 0px #111111;
+  white-space: nowrap;
+  animation: emotePopBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.emote-3d-bubble.emote-joy { background: linear-gradient(135deg, #fef9c3, #fde047); }
+.emote-3d-bubble.emote-angry { background: linear-gradient(135deg, #fee2e2, #fca5a5); }
+.emote-3d-bubble.emote-sad { background: linear-gradient(135deg, #e0f2fe, #bae6fd); }
+.emote-3d-bubble.emote-laugh { background: linear-gradient(135deg, #fce7f3, #f9a8d4); }
+
+.emote-3d-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #111111;
+  background: #ffffff;
+  object-fit: cover;
+  object-position: 50% 15%;
+}
+
+.emote-3d-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.emote-3d-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #111111;
+  background: #ffffff;
+  font-size: 11px;
+}
+
+@keyframes emotePopBounce {
+  0% { transform: translateY(10px) scale(0.45); opacity: 0; }
+  70% { transform: translateY(-4px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* =========================================================
    手機橫向 & 手機直向響應式排版修復
    ========================================================= */
 @media (max-width: 960px) and (max-height: 520px) {
@@ -3588,7 +3781,7 @@ body[data-theme="night"] .skill-btn.locked {
     top: 8px;
     left: 8px;
     gap: 5px;
-    max-width: calc(100% - 210px);
+    max-width: calc(100% - 260px);
   }
   .brand-card {
     padding: 5px 10px;
@@ -3625,8 +3818,12 @@ body[data-theme="night"] .skill-btn.locked {
     padding: 5px 9px;
     gap: 5px;
   }
+  .monopoly-bar.collapsed {
+    right: auto;
+    padding: 0;
+  }
   .player-pill,
-  .jump-roof-btn,
+  .emote-toggle-btn,
   .skill-btn,
   .game-status-pill,
   .online-room-pill,
@@ -3713,8 +3910,9 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 4px;
   }
   .quick-btn {
-    padding: 5px 8px;
-    font-size: 11px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+    gap: 4px;
   }
   .monopoly-bar {
     bottom: 8px;
@@ -3727,8 +3925,12 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 5px;
     justify-content: flex-start;
   }
+  .monopoly-bar.collapsed {
+    right: auto;
+    padding: 0;
+  }
   .player-pill,
-  .jump-roof-btn,
+  .emote-toggle-btn,
   .skill-btn,
   .game-status-pill,
   .online-room-pill,
