@@ -217,7 +217,7 @@ const CHARACTER_ROSTER = [
     portrait2d: './assets/richie_2d.png',
     model3dImage: './assets/char_3d_rich.png',
     cardArt: './assets/char_card_rich.png',
-    skillArt: './assets/rich_skill_cutin.png',
+    skillArt: './assets/rich_skill_cutin.png?v=2',
     sfTheme: { c1: '#b91c1c', c2: '#f59e0b', accent: '#fde047' },
     slotPos: { left: 4, top: 2, width: 39, height: 46 },
     skill: {
@@ -242,7 +242,7 @@ const CHARACTER_ROSTER = [
     portrait2d: './assets/rocky_2d.png',
     model3dImage: './assets/char_3d_rocky.png',
     cardArt: './assets/char_card_rocky.png',
-    skillArt: './assets/rocky_skill_cutin.png',
+    skillArt: './assets/rocky_skill_cutin.png?v=2',
     sfTheme: { c1: '#0369a1', c2: '#06b6d4', accent: '#67e8f9' },
     slotPos: { left: 57, top: 2, width: 39, height: 46 },
     skill: {
@@ -267,7 +267,7 @@ const CHARACTER_ROSTER = [
     portrait2d: './assets/zimilu_2d.png',
     model3dImage: './assets/char_3d_zimilu.png',
     cardArt: './assets/char_card_zimilu.png',
-    skillArt: './assets/zimilu_skill_cutin.png',
+    skillArt: './assets/zimilu_skill_cutin.png?v=2',
     sfTheme: { c1: '#4c1d95', c2: '#db2777', accent: '#facc15' },
     slotPos: { left: 4, top: 50, width: 40, height: 47 },
     skill: {
@@ -292,7 +292,7 @@ const CHARACTER_ROSTER = [
     portrait2d: './assets/afu_2d.png',
     model3dImage: './assets/char_3d_afu.png',
     cardArt: './assets/char_card_afu.png',
-    skillArt: './assets/afu_skill_cutin.png',
+    skillArt: './assets/afu_skill_cutin.png?v=2',
     sfTheme: { c1: '#14532d', c2: '#10b981', accent: '#fde047' },
     slotPos: { left: 56, top: 50, width: 40, height: 47 },
     skill: {
