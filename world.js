@@ -283,6 +283,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
   const animatedProps = [];
   const bounceTimers = new Map();
   const ownerFlags = new Map();
+  const ownerHalos = new Map();
   const shorelineRings = [];
 
   ISLANDS.forEach((isl) => {
@@ -1791,6 +1792,12 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     }
 
     ownerFlags.delete(islandId);
+    const haloEntry = ownerHalos.get(islandId);
+    if (haloEntry) {
+      grp.remove(haloEntry.group);
+      haloEntry.disposables.forEach((d) => d.dispose());
+      ownerHalos.delete(islandId);
+    }
 
     const ringGeo = new THREE.TorusGeometry(0.45, 0.045, 10, 28);
     const ringMat = new THREE.MeshStandardMaterial({
@@ -1824,9 +1831,13 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     });
   }
 
-  function animatePlantIslandOwner(islandId, colorHex, onComplete) {
-    setIslandOwner(islandId, colorHex);
+  function animatePlantIslandOwner(islandId, colorHex, onComplete, ownerMeta = null) {
+    setIslandOwner(islandId, colorHex, ownerMeta);
     const flagGrp = ownerFlags.get(islandId);
+    const haloEntry = ownerHalos.get(islandId);
+    if (haloEntry) {
+      haloEntry.group.scale.setScalar(0.45);
+    }
     if (!flagGrp) {
       if (onComplete) onComplete();
       return;
@@ -1839,6 +1850,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     plantingFlags.push({
       islandId,
       flagGrp,
+      haloEntry,
       targetY,
       startY: targetY + 2.9,
       elapsed: 0,
@@ -1915,7 +1927,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     });
   }
 
-  function setIslandOwner(islandId, colorHex) {
+  function setIslandOwner(islandId, colorHex, ownerMeta = null) {
     const grp = islandGroups.get(islandId);
     const isl = islandById.get(islandId);
     if (!grp || !isl) return;
@@ -1925,25 +1937,93 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       grp.remove(existing);
       ownerFlags.delete(islandId);
     }
+    const existingHalo = ownerHalos.get(islandId);
+    if (existingHalo) {
+      grp.remove(existingHalo.group);
+      existingHalo.disposables.forEach((d) => d.dispose());
+      ownerHalos.delete(islandId);
+    }
     if (!colorHex) return;
 
+    const isMine = ownerMeta ? ownerMeta.isMine !== false : true;
     const scale = isl.islandScale || 1.0;
+
+    // 1. Low-clutter hex territory perimeter halo matching island top hex rotation
+    const haloGrp = new THREE.Group();
+    haloGrp.position.set(0, isl.elevation + 0.218, 0);
+    const disposables = [];
+
+    const outerGeo = new THREE.RingGeometry(HEX_R * 0.89 * scale, HEX_R * 1.01 * scale, 6);
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: isMine ? 0.62 : 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const outerRing = new THREE.Mesh(outerGeo, outerMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.rotation.z = Math.PI / 6;
+    outerRing.userData.nonInteractive = true;
+    haloGrp.add(outerRing);
+    disposables.push(outerGeo, outerMat);
+
+    // Opponent territories add a thin dark double-rim silhouette for quick visual contrast
+    let innerMat = null;
+    if (!isMine) {
+      const innerGeo = new THREE.RingGeometry(HEX_R * 0.82 * scale, HEX_R * 0.865 * scale, 6);
+      innerMat = new THREE.MeshBasicMaterial({
+        color: 0x0f172a,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const innerRing = new THREE.Mesh(innerGeo, innerMat);
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.rotation.z = Math.PI / 6;
+      innerRing.position.y = 0.002;
+      innerRing.userData.nonInteractive = true;
+      haloGrp.add(innerRing);
+      disposables.push(innerGeo, innerMat);
+    }
+
+    haloGrp.userData.nonInteractive = true;
+    grp.add(haloGrp);
+    ownerHalos.set(islandId, {
+      group: haloGrp,
+      mat: outerMat,
+      innerMat,
+      isMine,
+      phase: (isl.num || 1) * 0.55,
+      disposables
+    });
+
+    // 2. Stylized crisp owner pennant flag
     const flagGrp = new THREE.Group();
     flagGrp.position.set(-1.18 * scale, isl.elevation + 0.18, 0.88 * scale);
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.1, 10), stoneMat(0xe2e8f0));
-    plinth.position.y = 0.05;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.25, 8), goldMat());
-    pole.position.y = 0.65;
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.11, 10), stoneMat(0xe2e8f0));
+    plinth.position.y = 0.055;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 1.42, 8), goldMat());
+    pole.position.y = 0.74;
     pole.castShadow = true;
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), goldMat());
-    finial.position.y = 1.3;
-    const banner = new THREE.Mesh(
-      new RoundedBoxGeometry(0.62, 0.36, 0.06, 2, 0.02),
-      pbrMat(colorHex, { roughness: 0.45, emissive: colorHex, emissiveIntensity: 0.15 })
+    const finial = new THREE.Mesh(
+      new THREE.SphereGeometry(0.088, 10, 10),
+      pbrMat(colorHex, { roughness: 0.25, emissive: colorHex, emissiveIntensity: 0.42 })
     );
-    banner.position.set(0.32, 1.06, 0);
+    finial.position.y = 1.48;
+    const banner = new THREE.Mesh(
+      new RoundedBoxGeometry(0.72, 0.4, 0.06, 2, 0.02),
+      pbrMat(colorHex, { roughness: 0.4, emissive: colorHex, emissiveIntensity: 0.22 })
+    );
+    banner.position.set(0.36, 1.2, 0);
     banner.castShadow = true;
-    flagGrp.add(plinth, pole, finial, banner);
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.07, 0.07),
+      pbrMat(isMine ? 0xffffff : 0x111111, { roughness: 0.35 })
+    );
+    trim.position.set(0.36, 1.05, 0);
+    flagGrp.add(plinth, pole, finial, banner, trim);
     grp.add(flagGrp);
     ownerFlags.set(islandId, flagGrp);
   }
@@ -2062,12 +2142,16 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
         flagGrp.position.y = targetY + settle;
         flagGrp.rotation.y = 0;
         flagGrp.scale.setScalar(1.0 + Math.sin(k * Math.PI) * 0.08 * (1 - k));
+        if (item.haloEntry) {
+          item.haloEntry.group.scale.setScalar(0.55 + 0.45 * k);
+        }
       }
 
       if (p >= 1) {
         flagGrp.position.y = targetY;
         flagGrp.rotation.y = 0;
         flagGrp.scale.set(1, 1, 1);
+        if (item.haloEntry) item.haloEntry.group.scale.setScalar(1);
         plantingFlags.splice(i, 1);
         if (item.onComplete) item.onComplete();
       }
@@ -2207,12 +2291,17 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       }
     }
 
-    // Gentle owner flag flutter
+    // Gentle owner flag flutter & territory rim pulse
     for (const flagGrp of ownerFlags.values()) {
       const banner = flagGrp.children[3];
-      if (banner) {
-        banner.rotation.y = Math.sin(elapsed * 4.5) * 0.14;
-      }
+      const trim = flagGrp.children[4];
+      const flutter = Math.sin(elapsed * 4.5) * 0.14;
+      if (banner) banner.rotation.y = flutter;
+      if (trim) trim.rotation.y = flutter;
+    }
+    for (const halo of ownerHalos.values()) {
+      const baseOp = halo.isMine ? 0.58 : 0.7;
+      halo.mat.opacity = baseOp + Math.sin(elapsed * 3.0 + halo.phase) * 0.12;
     }
 
     // Sharks

@@ -14,9 +14,9 @@
     }
   </script>
 </head>
-<body data-theme="day">
+<body data-theme="day" data-page="title">
   <div id="app">
-    <main id="stage" aria-label="互動式 3D 大富翁高低起伏浮島地圖">
+    <main id="stage" class="stage-hidden" aria-label="互動式 3D 大富翁高低起伏浮島地圖">
       <canvas id="webgl-canvas"></canvas>
       <div id="labels"></div>
 
@@ -24,7 +24,7 @@
         <div class="brand-card">
           <div class="brand-wordmark">MONOPOLY<br />ISLANDS.</div>
           <div>
-            <div class="brand-title">大富翁奇幻浮島地圖</div>
+            <div class="brand-title">大富翁奇幻浮島</div>
             <div class="brand-sub">3D ELEVATED HEX ARCHIPELAGO</div>
           </div>
         </div>
@@ -35,21 +35,30 @@
             <span id="world-clock-time">08:00</span>
             <span class="world-clock-phase" id="world-clock-phase">白天</span>
           </div>
-          <label class="volume-pill" title="調整整體音量">
-            <span>🎚️</span>
-            <input id="audio-volume" type="range" min="0" max="100" value="70" aria-label="整體音量" />
-          </label>
         </div>
       </header>
 
       <div class="hud-top-right">
-        <button class="quick-btn audio-btn active" id="btn-toggle-bgm" title="開啟/關閉背景音樂">
-          <span>🎵</span><span id="bgm-toggle-text">音樂</span>
-        </button>
-        <button class="quick-btn audio-btn active" id="btn-toggle-sfx" title="開啟/關閉遊戲音效">
-          <span>🔊</span><span id="sfx-toggle-text">音效</span>
-        </button>
-        <button class="quick-btn audio-btn active" id="btn-toggle-labels" aria-pressed="true" title="顯示／隱藏所有島嶼名稱">
+        <div class="audio-menu-wrap" id="audio-menu-wrap">
+          <button type="button" class="quick-btn audio-menu-btn" id="btn-audio-menu" aria-expanded="false" aria-haspopup="true" title="聲音設定">
+            <span>⚙️</span><span>聲音</span>
+          </button>
+          <div class="audio-popover hidden" id="audio-popover" role="region" aria-label="音樂與音量設定">
+            <div class="audio-popover-row">
+              <button type="button" class="quick-btn audio-btn active" id="btn-toggle-bgm" title="開啟/關閉背景音樂">
+                <span>🎵</span><span id="bgm-toggle-text">音樂</span>
+              </button>
+              <button type="button" class="quick-btn audio-btn active" id="btn-toggle-sfx" title="開啟/關閉遊戲音效">
+                <span>🔊</span><span id="sfx-toggle-text">音效</span>
+              </button>
+            </div>
+            <label class="volume-pill" title="調整整體音量">
+              <span>🎚️</span>
+              <input id="audio-volume" type="range" min="0" max="100" value="70" aria-label="整體音量" />
+            </label>
+          </div>
+        </div>
+        <button type="button" class="quick-btn audio-btn active" id="btn-toggle-labels" aria-pressed="true" title="顯示／隱藏所有島嶼名稱">
           <svg class="eye-svg" id="eye-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
             <circle cx="12" cy="12" r="3"/>
@@ -62,7 +71,7 @@
           </svg>
           <span id="labels-toggle-text">島名</span>
         </button>
-        <button class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
+        <button type="button" class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
           <span>↗</span><span>全景</span>
         </button>
       </div>
@@ -76,6 +85,9 @@
 
       <!-- 過起點 / 事件提示氣泡 -->
       <div class="comic-toast hidden" id="comic-toast">🎉 通過起點！領取 +$2,000！</div>
+
+      <!-- 自動抵押資產提醒橫幅 -->
+      <div class="mortgage-banner hidden" id="mortgage-banner" role="status" aria-live="assertive"></div>
 
       <!-- 聊天室與表情氣泡對話框動態區 -->
       <div class="chat-feed" id="chat-feed" aria-live="polite"></div>
@@ -156,6 +168,7 @@
           <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
           <div class="online-room-pill hidden" id="online-room-pill" title="目前線上對戰房間代碼">🌐 房號 0000</div>
           <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
+          <div class="turn-countdown-pill hidden" id="turn-countdown-pill" title="當前回合思考倒數">⏰ 10s</div>
           <div class="game-status-pill" id="game-status">請先選擇玩法與角色！</div>
         </div>
       </div>
@@ -260,6 +273,7 @@
     <div class="title-screen" id="title-screen" role="button" tabindex="0" aria-label="點擊螢幕或按空白鍵開始遊戲">
       <img class="title-bg-img" src="./assets/title_bg.jpg" alt="憶起完島嶼大富翁 Monopoly Islands" decoding="async" fetchpriority="high" />
       <div class="title-vignette"></div>
+      <button type="button" class="title-bgm-btn" id="btn-title-bgm" title="開啟／關閉首頁背景音樂">🎵 音樂：開</button>
       <div class="title-sparkles" aria-hidden="true">
         <span class="sparkle s1">✦</span>
         <span class="sparkle s2">★</span>
@@ -277,21 +291,24 @@
     </div>
     <div class="title-transition-flash" id="title-transition-flash" aria-hidden="true"></div>
 
-    <!-- 玩法介紹與勝利模式選擇介面 (開局第一頁・華麗街機派對風) -->
-    <div class="char-select-overlay hidden" id="intro-overlay" role="dialog" aria-modal="true">
-      <div class="char-panel intro-panel">
+    <!-- 獨立頁面 1：選擇遊戲玩法與勝利模式 -->
+    <section class="app-page page-mode hidden" id="intro-overlay" aria-label="選擇遊戲玩法頁面">
+      <div class="char-panel intro-panel page-panel">
+        <div class="page-top-nav">
+          <button type="button" class="char-back-btn inline" id="btn-back-title">← 返回首頁</button>
+          <span class="page-step-pill">STEP 1 / 2・選擇玩法</span>
+        </div>
         <div class="intro-sparkles" aria-hidden="true">
           <span class="intro-sp sp1">✦</span>
           <span class="intro-sp sp2">★</span>
           <span class="intro-sp sp3">✦</span>
           <span class="intro-sp sp4">★</span>
         </div>
-        <div class="modal-badge intro-top-badge">🎮 ISLAND PARTY MODE・玩法與賽制選擇</div>
-        <h2 class="char-heading intro-heading">歡迎來到 3D 大富翁奇幻浮島！</h2>
+        <div class="modal-badge intro-top-badge">🎮 ISLAND PARTY MODE・玩法與賽制設定</div>
+        <h2 class="char-heading intro-heading">選擇你的大富翁玩法與賽制！</h2>
         <ul class="rules-list">
-          <li><span class="rule-tag">🎲 擲骰搶地</span> 輪流擲骰跳躍跨島，每次經過或踩到「GO 起點」領 <strong>+$2,000</strong>，世界時間也會推進 <strong>1 小時</strong>！</li>
-          <li><span class="rule-tag">🏠 插旗收租</span> 買下空地插上專屬旗幟，對手踩到需付 <strong>35% 過路費</strong>；付滿 5 次解鎖角色專屬必殺技！</li>
-          <li><span class="rule-tag">🌋 奇幻事件</span> 踩到「熾熱火山」會被噴發傳送回起點；還能發送 <strong>😊 角色喜怒哀樂表情互動</strong>！</li>
+          <li><span class="rule-tag">🎲 擲骰搶地</span> 經過「GO 起點」領 <strong>+$2,000</strong>；踩上對手島付 <strong>35% 過路費</strong>（付滿 5 次解鎖必殺技）！</li>
+          <li><span class="rule-tag">🏦 自動抵押</span> 現金不足扣款時將自動抵押最便宜資產補貼；直到現金為 0 且資產全無才判定破產！</li>
         </ul>
         <div class="resume-room-card hidden" id="resume-room-card">
           <div class="resume-room-info">
@@ -403,15 +420,18 @@
             </div>
           </button>
         </div>
-        <button type="button" class="start-game-btn intro-next-btn" id="btn-go-char-select">👉 下一步：選擇角色！</button>
+        <button type="button" class="start-game-btn intro-next-btn" id="btn-go-char-select">👉 下一步：前往選擇角色頁面</button>
       </div>
-    </div>
+    </section>
 
-    <!-- 開局角色選擇介面 (四位獨立人物+名稱元件 + 大頭貼頭像) -->
-    <div class="char-select-overlay hidden" id="char-select-overlay" role="dialog" aria-modal="true">
-      <div class="char-panel char-panel-wide">
-        <button type="button" class="char-back-btn" id="btn-back-intro">← 返回</button>
-        <div class="modal-badge">🎭 CHARACTER SELECT・點擊角色選擇夥伴，點中間骰子出發！</div>
+    <!-- 獨立頁面 2：選擇遊戲角色 -->
+    <section class="app-page page-character hidden" id="char-select-overlay" aria-label="選擇遊戲角色頁面">
+      <div class="char-panel char-panel-wide page-panel">
+        <div class="page-top-nav">
+          <button type="button" class="char-back-btn inline" id="btn-back-intro">← 返回玩法</button>
+          <span class="page-step-pill">STEP 2 / 2・選擇出戰角色</span>
+        </div>
+        <div class="modal-badge">🎭 CHARACTER SELECT・挑選夥伴，點擊中間骰子進入浮島地圖！</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
         <div class="online-char-banner hidden" id="online-char-banner">
           <span class="online-room-chip" id="char-room-badge">🌐 房號 ----</span>
@@ -433,12 +453,15 @@
         </div>
         <div class="char-selected-info" id="char-selected-info"></div>
       </div>
-    </div>
+    </section>
 
-    <!-- 遊戲結束結算畫面 (勝負插畫 + 資產總表) -->
-    <div class="char-select-overlay hidden" id="settlement-overlay" role="dialog" aria-modal="true">
-      <div class="char-panel settlement-panel">
-        <div class="modal-badge" id="settlement-badge">🏆 FINAL SETTLEMENT・遊戲結算</div>
+    <!-- 獨立頁面 4：遊戲結束結算頁面 (專屬背景音樂 + 進場動畫 + 勝負插畫 + 資產總表) -->
+    <section class="app-page page-settlement hidden" id="settlement-overlay" aria-label="遊戲結算頁面">
+      <div class="settlement-confetti" aria-hidden="true">
+        <span>✦</span><span>★</span><span>🏆</span><span>🎉</span><span>✦</span><span>★</span><span>💎</span><span>✨</span>
+      </div>
+      <div class="char-panel settlement-panel page-panel">
+        <div class="modal-badge" id="settlement-badge">🏆 FINAL SETTLEMENT・遊戲結算報告</div>
         <h2 class="char-heading" id="settlement-title">恭喜獲勝！</h2>
         <p class="char-sub" id="settlement-reason"></p>
         <div class="settlement-emote-stage hidden" id="settlement-emote-stage"></div>
@@ -446,12 +469,13 @@
           <div class="settlement-art-sprite" id="settlement-art-sprite"></div>
         </div>
         <div class="settlement-grid" id="settlement-grid"></div>
-        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <button type="button" class="modal-btn secondary" id="btn-settle-reselect">📖 重選玩法／角色</button>
+        <div class="settlement-actions">
           <button type="button" class="start-game-btn" id="btn-settle-replay">🔄 再玩一局！</button>
+          <button type="button" class="modal-btn secondary" id="btn-settle-reselect">📖 重選玩法／角色</button>
+          <button type="button" class="modal-btn secondary" id="btn-settle-home">🏠 返回首頁</button>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- 聯機斷線待機 / 重連視窗 -->
     <div class="char-select-overlay hidden" id="reconnect-overlay" role="dialog" aria-modal="true">

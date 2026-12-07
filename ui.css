@@ -56,6 +56,13 @@ html, body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+
+#stage.stage-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* 柔化電影感微暗角 (Soft Cinematic Vignette) */
@@ -161,6 +168,34 @@ body[data-theme="night"] .island-label.active {
   font-weight: 800;
   opacity: 0.78;
   font-family: var(--font-mono);
+}
+
+/* 低干擾島嶼歸屬辨識：代表色左側飾條 + 僅於全景或選取時顯示精簡標示 */
+.island-label[data-owner="mine"],
+.island-label[data-owner="opp"] {
+  border-left: 5px solid var(--owner-color, #111111);
+}
+
+.island-label[data-owner="opp"] {
+  background: #f8fafc;
+}
+
+.island-owner-tag {
+  display: none;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1.5px solid #111111;
+  background: var(--owner-color, #ffe600);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 900;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+}
+
+body.is-overview .island-label[data-owner="mine"] .island-owner-tag,
+body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
+.island-label.active .island-owner-tag {
+  display: inline-block;
 }
 
 /* 漫畫對話氣泡 & 狀聲詞 (Comic Onomatopoeia & Speech Bubbles) */
@@ -292,14 +327,64 @@ body[data-theme="night"] .island-label.active {
   box-shadow: 2px 2px 0px #111111;
 }
 
-/* Top-right Quick Actions */
+/* Top-right Quick Actions & Consolidated Audio Popover */
 .hud-top-right {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 8;
+  top: 14px;
+  right: 14px;
+  z-index: 12;
   display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.audio-menu-wrap {
+  position: relative;
+}
+
+.audio-menu-btn {
+  background: #ffffff;
+}
+
+.audio-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 3px solid var(--line);
+  background: var(--cream-glass);
+  box-shadow: 4px 4px 0px var(--line);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  min-width: 196px;
+}
+
+.audio-popover.hidden {
+  display: none !important;
+}
+
+.audio-popover-row {
+  display: flex;
+  gap: 6px;
+}
+
+.audio-popover-row .quick-btn {
+  flex: 1;
+  justify-content: center;
+  padding: 6px 10px;
+}
+
+.audio-popover .volume-pill {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.audio-popover .volume-pill input[type="range"] {
+  width: 100%;
+  flex: 1;
 }
 
 .quick-btn {
@@ -927,9 +1012,27 @@ body[data-theme="night"] .skill-btn.locked {
   transform: translateY(2px) scale(0.95);
 }
 
+.dice-dock.dice-locked .dice-dock-halo {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+.dice-dock.dice-locked .dice-dock-base {
+  background: radial-gradient(circle at 35% 30%, #e2e8f0 0%, #cbd5e1 65%, #94a3b8 100%);
+  border-color: #475569;
+  box-shadow: 0 6px 0 #475569, 0 10px 20px rgba(15, 23, 42, 0.24);
+}
+
 .dice-dock-btn:disabled {
   cursor: not-allowed;
-  filter: grayscale(0.45) brightness(0.84);
+  filter: grayscale(0.95) brightness(0.84);
+  opacity: 0.72;
+}
+
+.dice-dock.dice-locked .dice-dock-label {
+  background: #e2e8f0;
+  color: #475569;
+  border-color: #475569;
 }
 
 .dice-dock-cube {
@@ -1770,11 +1873,240 @@ body[data-theme="night"] .skill-btn.locked {
   100% { opacity: 0; transform: scale(2.6); }
 }
 
-/* 角色選擇介面 */
+.title-bgm-btn {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 5;
+  padding: 8px 15px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 3px solid #111111;
+  background: rgba(255, 253, 245, 0.94);
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 3px 3px 0px #111111;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.title-bgm-btn:hover {
+  transform: translateY(-2px);
+  background: #ffe600;
+}
+
+.title-bgm-btn.muted {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+/* 獨立全螢幕頁面架構 (玩法選擇 / 角色選擇 / 結算頁面) */
+.app-page {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: max(14px, env(safe-area-inset-top)) clamp(10px, 3vw, 24px) max(20px, env(safe-area-inset-bottom));
+  transition: opacity 0.34s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-page.page-mode {
+  background:
+    radial-gradient(circle at 14% 18%, rgba(254, 240, 138, 0.72), transparent 40%),
+    radial-gradient(circle at 86% 22%, rgba(56, 189, 248, 0.55), transparent 42%),
+    linear-gradient(150deg, #bae6fd 0%, #fef9c3 50%, #fde68a 100%);
+}
+
+.app-page.page-character {
+  background:
+    radial-gradient(circle at 18% 16%, rgba(244, 114, 182, 0.48), transparent 42%),
+    radial-gradient(circle at 84% 82%, rgba(34, 211, 238, 0.45), transparent 44%),
+    linear-gradient(145deg, #dbeafe 0%, #fce7f3 52%, #fef3c7 100%);
+}
+
+.app-page.page-settlement {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(250, 204, 21, 0.65), transparent 48%),
+    radial-gradient(circle at 15% 80%, rgba(16, 185, 129, 0.35), transparent 42%),
+    linear-gradient(155deg, #fef08a 0%, #e0f2fe 52%, #f3e8ff 100%);
+}
+
+.app-page.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.985);
+}
+
+.page-panel {
+  max-height: none;
+  overflow: visible;
+  margin: auto 0;
+}
+
+.page-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.page-step-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: #fde047;
+  color: #111111;
+  font-size: 11.5px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.char-back-btn.inline {
+  position: static;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 獨立結算頁面專屬動畫特效 */
+.settlement-confetti {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.settlement-confetti span {
+  position: absolute;
+  top: -8%;
+  font-size: clamp(18px, 2.8vw, 28px);
+  opacity: 0.72;
+  animation: confettiDrift 6s linear infinite;
+}
+
+.settlement-confetti span:nth-child(1) { left: 8%; animation-delay: 0s; color: #ef4444; }
+.settlement-confetti span:nth-child(2) { left: 20%; animation-delay: 1.2s; color: #f59e0b; }
+.settlement-confetti span:nth-child(3) { left: 34%; animation-delay: 0.6s; }
+.settlement-confetti span:nth-child(4) { left: 48%; animation-delay: 2.1s; }
+.settlement-confetti span:nth-child(5) { left: 62%; animation-delay: 0.9s; color: #3b82f6; }
+.settlement-confetti span:nth-child(6) { left: 74%; animation-delay: 1.8s; color: #ec4899; }
+.settlement-confetti span:nth-child(7) { left: 85%; animation-delay: 0.3s; }
+.settlement-confetti span:nth-child(8) { left: 93%; animation-delay: 2.6s; }
+
+@keyframes confettiDrift {
+  0% { transform: translateY(-10vh) rotate(0deg) scale(0.9); opacity: 0; }
+  12% { opacity: 0.85; }
+  90% { opacity: 0.85; }
+  100% { transform: translateY(108vh) rotate(360deg) scale(1.08); opacity: 0; }
+}
+
+.page-settlement:not(.hidden) .settlement-panel {
+  position: relative;
+  z-index: 1;
+  animation: settlePageIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-settlement:not(.hidden) .settle-card {
+  animation: settleCardRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-settlement:not(.hidden) .settle-card:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+@keyframes settlePageIn {
+  0% { opacity: 0; transform: translateY(28px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes settleCardRise {
+  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.settlement-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* 自動抵押橫幅與 10 秒緊急倒數特效 */
+.mortgage-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 9px 18px;
+  border-radius: 14px;
+  border: 3px solid #111111;
+  background: linear-gradient(135deg, #fef08a 0%, #fed7aa 100%);
+  color: #7c2d12;
+  font-family: var(--font-sans);
+  font-size: clamp(12px, 2.6vw, 14px);
+  font-weight: 900;
+  box-shadow: 4px 4px 0px #111111;
+  text-align: center;
+  pointer-events: none;
+  animation: comicPopBanner 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mortgage-banner.hidden {
+  display: none !important;
+}
+
+@keyframes comicPopBanner {
+  0% { opacity: 0; transform: translate(-50%, -12px) scale(0.9); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.turn-countdown-pill {
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 2px solid #111111;
+  background: #fde047;
+  color: #111111;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.turn-countdown-pill.hidden {
+  display: none !important;
+}
+
+.urgent-10s {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #111111 !important;
+  box-shadow: 0 0 0 2px #fde047, 0 0 14px rgba(239, 68, 68, 0.78);
+  animation: urgentPulse10s 0.52s ease-in-out infinite alternate;
+}
+
+@keyframes urgentPulse10s {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.07); }
+}
+
+/* 角色選擇界面 */
 .char-select-overlay {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: 48;
   background: rgba(17, 17, 17, 0.72);
   backdrop-filter: blur(8px);
   display: flex;
@@ -4076,24 +4408,20 @@ body[data-theme="night"] .skill-btn.locked {
   .hud-top-left {
     top: 8px;
     left: 8px;
-    gap: 5px;
-    max-width: calc(100% - 260px);
+    gap: 4px;
+    max-width: calc(100% - 210px);
   }
   .brand-card {
-    padding: 5px 10px;
-    gap: 8px;
+    padding: 4px 9px;
+    gap: 7px;
     box-shadow: 3px 3px 0px #111111;
   }
-  .brand-wordmark { font-size: 11px; }
-  .brand-title { font-size: 13px; }
+  .brand-wordmark { font-size: 10px; }
+  .brand-title { font-size: 12px; }
   .brand-sub { display: none; }
-  .world-clock-pill,
-  .volume-pill {
+  .world-clock-pill {
     padding: 3px 8px;
     font-size: 11px;
-  }
-  .volume-pill input[type="range"] {
-    width: 64px;
   }
   .hud-top-right {
     top: 8px;
@@ -4101,13 +4429,14 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 5px;
   }
   .quick-btn {
-    padding: 5px 9px;
+    padding: 6px 10px;
+    min-height: 36px;
     font-size: 11px;
   }
   .monopoly-bar {
     bottom: 8px;
     left: 8px;
-    right: 104px;
+    right: 96px;
     transform: none;
     max-width: none;
     width: auto;
@@ -4123,23 +4452,24 @@ body[data-theme="night"] .skill-btn.locked {
   .skill-btn,
   .game-status-pill,
   .online-room-pill,
-  .inflation-pill {
-    padding: 3px 8px;
+  .inflation-pill,
+  .turn-countdown-pill {
+    padding: 4px 8px;
     font-size: 11px;
   }
   .dice-dock {
     right: 8px;
     bottom: 8px;
-    width: 82px;
-    height: 82px;
+    width: 80px;
+    height: 80px;
   }
   .dice-dock-btn {
     width: 72px;
     height: 72px;
   }
   .dice-dock-cube {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 10px;
   }
   .dock-pip.p3 { width: 14px; height: 14px; }
@@ -4155,17 +4485,22 @@ body[data-theme="night"] .skill-btn.locked {
     padding: 4px 10px 4px 4px;
     font-size: 11px;
   }
-  .intro-panel,
-  .char-panel-wide {
-    padding: 12px 14px;
-    max-height: calc(100dvh - 14px);
+  .app-page {
+    justify-content: flex-start;
+    padding: 8px 10px 14px;
   }
+  .intro-panel,
+  .char-panel-wide,
+  .settlement-panel {
+    padding: 12px 14px;
+  }
+  .rules-list { display: none; }
   .char-stage {
-    height: 220px;
+    height: 210px;
   }
   .char-start-dice-cube {
-    width: 66px;
-    height: 66px;
+    width: 64px;
+    height: 64px;
     border-radius: 16px;
   }
   .char-start-pip-one { width: 18px; height: 18px; }
@@ -4185,35 +4520,63 @@ body[data-theme="night"] .skill-btn.locked {
   .loading-tip-text { font-size: 11px; }
 }
 
+@media (max-width: 1024px) and (min-width: 601px) {
+  .monopoly-bar {
+    left: 12px;
+    right: 132px;
+    transform: none;
+    max-width: none;
+    width: auto;
+    justify-content: flex-start;
+  }
+  .dice-dock {
+    right: 14px;
+    bottom: 14px;
+    width: 112px;
+    height: 112px;
+  }
+  .dice-dock-btn {
+    width: 98px;
+    height: 98px;
+  }
+  .dice-dock-cube {
+    width: 54px;
+    height: 54px;
+  }
+}
+
 @media (max-width: 600px) {
   .hud-top-left {
-    top: 46px;
+    top: 50px;
     left: 8px;
-    gap: 5px;
+    gap: 4px;
     max-width: calc(100% - 16px);
   }
   .brand-card {
     padding: 5px 10px;
-    gap: 8px;
+    gap: 7px;
     box-shadow: 3px 3px 0px #111111;
   }
-  .brand-wordmark { font-size: 11px; }
+  .brand-wordmark { font-size: 10.5px; }
   .brand-title { font-size: 13px; }
   .brand-sub { display: none; }
   .hud-top-right {
     top: 8px;
     right: 8px;
-    gap: 4px;
+    left: 8px;
+    justify-content: flex-end;
+    gap: 5px;
   }
   .quick-btn {
-    padding: 4px 7px;
-    font-size: 10.5px;
+    padding: 6px 10px;
+    min-height: 38px;
+    font-size: 11.5px;
     gap: 4px;
   }
   .monopoly-bar {
     bottom: 8px;
     left: 8px;
-    right: 98px;
+    right: 92px;
     transform: none;
     max-width: none;
     width: auto;
@@ -4225,20 +4588,30 @@ body[data-theme="night"] .skill-btn.locked {
     right: auto;
     padding: 0;
   }
+  .monopoly-bar-content {
+    gap: 5px;
+  }
   .player-pill,
   .emote-toggle-btn,
   .skill-btn,
   .game-status-pill,
   .online-room-pill,
-  .inflation-pill {
-    padding: 4px 7px;
+  .inflation-pill,
+  .turn-countdown-pill {
+    padding: 5px 8px;
+    min-height: 34px;
     font-size: 11px;
+  }
+  .chat-feed {
+    left: 8px;
+    bottom: 132px;
+    max-width: calc(100% - 106px);
   }
   .dice-dock {
     right: 8px;
     bottom: 10px;
-    width: 82px;
-    height: 82px;
+    width: 78px;
+    height: 78px;
   }
   .dice-dock-btn {
     width: 72px;
@@ -4257,20 +4630,36 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 4px;
   }
   .island-label-elev { display: none; }
+  .app-page {
+    justify-content: flex-start;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
+  }
   .intro-panel,
-  .char-panel-wide {
+  .char-panel-wide,
+  .settlement-panel {
     padding: 14px 12px;
-    max-height: calc(100dvh - 18px);
+  }
+  .char-heading { font-size: 20px; }
+  .play-mode-row,
+  .mode-grid,
+  .settlement-grid {
+    grid-template-columns: 1fr;
   }
   .char-stage {
-    height: 260px;
+    height: 256px;
   }
   .char-start-dice-cube {
-    width: 70px;
-    height: 70px;
+    width: 68px;
+    height: 68px;
     border-radius: 18px;
   }
-  .char-start-pip-one { width: 20px; height: 20px; }
+  .char-start-pip-one { width: 19px; height: 19px; }
+  .start-game-btn,
+  .modal-btn {
+    min-height: 44px;
+    width: 100%;
+    max-width: 320px;
+  }
   .game-modal {
     max-width: calc(100% - 20px);
     max-height: calc(100dvh - 28px);

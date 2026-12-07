@@ -52,6 +52,142 @@ const BGM_ARP = [
   'G4', 'C5', 'E5', 'G5', 'E5', 'C5', 'G4', null,
 ];
 
+const BGM_TRACKS = {
+  title: {
+    stepDur: 0.29,
+    oceanGain: 0.055,
+    melody: [
+      'G4', null, 'C5', null, 'E5', null, 'G5', 'E5',
+      'F5', null, 'D5', null, 'B4', null, 'G4', null,
+      'C5', null, 'E5', null, 'A5', 'G5', 'E5', 'D5',
+      'E5', null, 'G5', null, 'C6', null, null, null,
+      'A5', null, 'G5', 'F5', 'E5', null, 'D5', 'C5',
+      'D5', null, 'F5', 'E5', 'D5', null, 'B4', null,
+      'C5', 'D5', 'E5', 'G5', 'A5', null, 'G5', 'E5',
+      'G5', null, 'E5', 'D5', 'C5', null, null, null,
+    ],
+    bass: [
+      'C3', null, null, null, 'G3', null, null, null,
+      'F3', null, null, null, 'G3', null, null, null,
+      'A3', null, null, null, 'E3', null, null, null,
+      'C3', null, 'G3', null, 'C4', null, null, null,
+      'F3', null, null, null, 'C3', null, null, null,
+      'D3', null, null, null, 'G3', null, null, null,
+      'A3', null, 'F3', null, 'G3', null, 'D3', null,
+      'C3', null, 'G3', null, 'C3', null, null, null,
+    ],
+    arp: [
+      'C5', 'E5', 'G5', 'E5', 'C5', 'E5', 'G5', 'E5',
+      'A4', 'C5', 'F5', 'C5', 'G4', 'B4', 'D5', 'B4',
+      'A4', 'C5', 'E5', 'C5', 'G4', 'B4', 'E5', 'B4',
+      'G4', 'C5', 'E5', 'G5', 'C5', 'E5', 'G5', null,
+      'A4', 'C5', 'F5', 'C5', 'G4', 'C5', 'E5', 'C5',
+      'F4', 'A4', 'D5', 'A4', 'G4', 'B4', 'D5', 'B4',
+      'E4', 'A4', 'C5', 'A4', 'D4', 'G4', 'B4', 'G4',
+      'G4', 'C5', 'E5', 'C5', 'C5', null, null, null,
+    ]
+  },
+  lobby: {
+    stepDur: 0.245,
+    oceanGain: 0.035,
+    melody: [
+      'C5', 'E5', 'G5', null, 'E5', 'G5', 'A5', null,
+      'G5', 'E5', 'D5', 'E5', 'C5', null, 'G4', null,
+      'F5', 'A5', 'C6', null, 'A5', 'G5', 'F5', 'E5',
+      'D5', 'F5', 'E5', 'D5', 'G5', null, null, null,
+      'E5', 'G5', 'A5', null, 'G5', 'E5', 'C5', 'D5',
+      'F5', 'E5', 'D5', 'C5', 'D5', null, 'G4', null,
+      'C5', 'D5', 'E5', 'G5', 'A5', 'G5', 'E5', 'D5',
+      'C5', null, 'E5', 'G5', 'C6', null, null, null,
+    ],
+    bass: [
+      'C3', null, 'G3', null, 'C3', null, 'G3', null,
+      'G3', null, 'D3', null, 'C3', null, 'G3', null,
+      'F3', null, 'C3', null, 'F3', null, 'C3', null,
+      'D3', null, 'A3', null, 'G3', null, 'D3', null,
+      'A3', null, 'E3', null, 'A3', null, 'E3', null,
+      'F3', null, 'C3', null, 'G3', null, 'D3', null,
+      'C3', null, 'G3', null, 'F3', null, 'G3', null,
+      'C3', null, 'G3', null, 'C3', null, null, null,
+    ],
+    arp: BGM_ARP
+  },
+  game: {
+    melody: BGM_MELODY,
+    bass: BGM_BASS,
+    arp: BGM_ARP,
+    oceanGain: 0.065
+  },
+  settlement_win: {
+    stepDur: 0.225,
+    oceanGain: 0.0,
+    melody: [
+      'C5', 'E5', 'G5', 'C6', null, 'G5', 'A5', 'C6',
+      'D6', null, 'C6', 'A5', 'G5', null, 'E5', 'G5',
+      'F5', 'A5', 'C6', null, 'G5', 'B5', 'D6', null,
+      'E6', null, 'D6', 'C6', 'C6', null, null, null,
+      'A5', 'G5', 'E5', 'G5', 'C6', null, 'G5', null,
+      'F5', 'E5', 'D5', 'E5', 'G5', null, 'E5', null,
+      'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6', null,
+      'G6', null, 'E6', 'D6', 'C6', null, null, null,
+    ],
+    bass: [
+      'C3', null, 'G3', null, 'C4', null, 'G3', null,
+      'F3', null, 'C4', null, 'C3', null, 'G3', null,
+      'F3', null, 'C3', null, 'G3', null, 'D3', null,
+      'C3', null, 'G3', null, 'C3', null, null, null,
+      'A3', null, 'E3', null, 'C3', null, 'G3', null,
+      'F3', null, 'C3', null, 'G3', null, 'D3', null,
+      'F3', null, 'G3', null, 'C4', null, 'G3', null,
+      'G3', null, 'D3', null, 'C3', null, null, null,
+    ],
+    arp: [
+      'C5', 'E5', 'G5', 'C6', 'C5', 'E5', 'G5', 'C6',
+      'F5', 'A5', 'C6', 'A5', 'E5', 'G5', 'C6', 'G5',
+      'F5', 'A5', 'C6', 'A5', 'G5', 'B5', 'D6', 'B5',
+      'E5', 'G5', 'C6', 'G5', 'C5', 'E5', 'G5', null,
+      'E5', 'A5', 'C6', 'A5', 'E5', 'G5', 'C6', 'G5',
+      'F5', 'A5', 'C6', 'A5', 'D5', 'G5', 'B5', 'G5',
+      'F5', 'A5', 'D6', 'B5', 'E5', 'G5', 'C6', 'G5',
+      'G5', 'B5', 'D6', 'B5', 'C6', null, null, null,
+    ]
+  },
+  settlement_lose: {
+    stepDur: 0.305,
+    oceanGain: 0.0,
+    melody: [
+      'E5', null, 'D5', null, 'C5', null, 'A4', null,
+      'B4', null, 'C5', null, 'G4', null, null, null,
+      'F4', null, 'A4', null, 'G4', null, 'E4', null,
+      'D4', null, 'E4', 'F4', 'G4', null, null, null,
+      'C5', null, 'B4', null, 'A4', null, 'G4', null,
+      'F4', null, 'G4', 'A4', 'E4', null, null, null,
+      'D4', null, 'F4', 'E4', 'D4', null, 'B3' in NOTE_FREQ ? 'B3' : 'G3', null,
+      'C4', null, 'E4', 'G4', 'C5', null, null, null,
+    ],
+    bass: [
+      'A3', null, null, 'E3', 'A3', null, 'E3', null,
+      'G3', null, null, 'D3', 'C3', null, 'G3', null,
+      'F3', null, null, 'C3', 'C3', null, 'G3', null,
+      'D3', null, 'A3', null, 'G3', null, null, null,
+      'A3', null, null, 'E3', 'F3', null, 'C3', null,
+      'D3', null, 'A3', null, 'C3', null, 'G3', null,
+      'F3', null, 'D3', null, 'G3', null, 'D3', null,
+      'C3', null, 'G3', null, 'C3', null, null, null,
+    ],
+    arp: [
+      'A4', 'C5', 'E5', 'C5', 'A4', 'C5', 'E5', 'C5',
+      'G4', 'B4', 'D5', 'B4', 'G4', 'C5', 'E5', 'C5',
+      'F4', 'A4', 'C5', 'A4', 'E4', 'G4', 'C5', 'G4',
+      'F4', 'A4', 'D5', 'A4', 'G4', 'B4', 'D5', null,
+      'A4', 'C5', 'E5', 'C5', 'F4', 'A4', 'C5', 'A4',
+      'F4', 'A4', 'D5', 'A4', 'G4', 'C5', 'E5', null,
+      'F4', 'A4', 'D5', 'A4', 'G4', 'B4', 'D5', 'B4',
+      'G4', 'C5', 'E5', 'C5', 'C5', null, null, null,
+    ]
+  }
+};
+
 export function createAudioEngine() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
 
@@ -76,6 +212,8 @@ export function createAudioEngine() {
   let ambientGain = null;
   let noiseBuffer = null;
   let timeOfDay = 'day';
+  let currentTrack = 'title';
+  let urgentMode = false;
   let unlocked = false;
 
   // BGM scheduler state
@@ -83,6 +221,7 @@ export function createAudioEngine() {
   let bgmStep = 0;
   let nextStepTime = 0;
   let ambientNodes = null;
+  let oceanBedGainNode = null;
 
   function saveState() {
     try {
@@ -163,7 +302,9 @@ export function createAudioEngine() {
     lfoGain.connect(filter.frequency);
 
     const bedGain = ctx.createGain();
-    bedGain.gain.value = 0.065;
+    const trackInfo = BGM_TRACKS[currentTrack] || BGM_TRACKS.game;
+    bedGain.gain.value = typeof trackInfo.oceanGain === 'number' ? trackInfo.oceanGain : 0.065;
+    oceanBedGainNode = bedGain;
 
     src.connect(filter);
     filter.connect(bedGain);
@@ -217,12 +358,26 @@ export function createAudioEngine() {
   }
 
   function scheduleBgmStep(stepIndex, when) {
-    const isNight = timeOfDay === 'night';
-    const isDusk = timeOfDay === 'dusk';
+    const track = BGM_TRACKS[currentTrack] || BGM_TRACKS.game;
+    const isGame = currentTrack === 'game';
+    const isUrgent = isGame && urgentMode;
+    const isNight = isGame && timeOfDay === 'night';
+    const isDusk = isGame && timeOfDay === 'dusk';
 
-    const mel = BGM_MELODY[stepIndex];
+    const mel = track.melody[stepIndex % track.melody.length];
     if (mel && NOTE_FREQ[mel]) {
-      if (isNight) {
+      if (isUrgent) {
+        playBgmNote(NOTE_FREQ[mel], when, 0.16, { type: 'sawtooth', gain: 0.072, cutoff: 2600, attack: 0.004 });
+        playBgmNote(NOTE_FREQ[mel] * 2, when, 0.08, { type: 'triangle', gain: 0.025, cutoff: 3800, attack: 0.003 });
+      } else if (currentTrack === 'title') {
+        playBgmNote(NOTE_FREQ[mel], when, 0.36, { type: 'sine', gain: 0.082, cutoff: 3800, attack: 0.01 });
+        playBgmNote(NOTE_FREQ[mel] * 2, when, 0.14, { type: 'sine', gain: 0.02, cutoff: 4600, attack: 0.005 });
+      } else if (currentTrack === 'settlement_win') {
+        playBgmNote(NOTE_FREQ[mel], when, 0.25, { type: 'triangle', gain: 0.095, cutoff: 3600, attack: 0.006 });
+        playBgmNote(NOTE_FREQ[mel] * 2, when, 0.12, { type: 'sine', gain: 0.03, cutoff: 4800, attack: 0.004 });
+      } else if (currentTrack === 'settlement_lose') {
+        playBgmNote(NOTE_FREQ[mel], when, 0.34, { type: 'sine', gain: 0.072, cutoff: 2100, attack: 0.015 });
+      } else if (isNight) {
         // Music-box / celesta bell
         playBgmNote(NOTE_FREQ[mel], when, 0.42, { type: 'sine', gain: 0.075, cutoff: 4200, attack: 0.005 });
         playBgmNote(NOTE_FREQ[mel] * 2, when, 0.22, { type: 'sine', gain: 0.02, cutoff: 5000, attack: 0.004 });
@@ -236,29 +391,40 @@ export function createAudioEngine() {
       }
     }
 
-    const bass = BGM_BASS[stepIndex];
+    const bass = track.bass[stepIndex % track.bass.length];
     if (bass && NOTE_FREQ[bass]) {
-      playBgmNote(NOTE_FREQ[bass], when, 0.3, {
-        type: 'sine',
-        gain: isNight ? 0.065 : 0.095,
-        cutoff: 700,
-        attack: 0.01
-      });
-    }
-
-    const arp = BGM_ARP[stepIndex];
-    if (arp && NOTE_FREQ[arp]) {
-      playBgmNote(NOTE_FREQ[arp], when, 0.19, {
-        type: 'sine',
-        gain: isNight ? 0.032 : 0.028,
-        cutoff: isDusk ? 1400 : 2400,
+      playBgmNote(NOTE_FREQ[bass], when, isUrgent ? 0.18 : 0.3, {
+        type: isUrgent ? 'triangle' : 'sine',
+        gain: isUrgent ? 0.11 : isNight ? 0.065 : 0.095,
+        cutoff: isUrgent ? 950 : 700,
         attack: 0.008
       });
     }
 
-    if (!isNight && stepIndex % 2 === 1) {
+    const arp = track.arp[stepIndex % track.arp.length];
+    if (arp && NOTE_FREQ[arp]) {
+      playBgmNote(NOTE_FREQ[arp], when, isUrgent ? 0.12 : 0.19, {
+        type: 'sine',
+        gain: isUrgent ? 0.036 : isNight ? 0.032 : 0.028,
+        cutoff: isDusk ? 1400 : 2400,
+        attack: 0.006
+      });
+    }
+
+    if (isUrgent) {
+      playBgmShaker(when, stepIndex % 2 === 0);
+    } else if (!isNight && currentTrack !== 'settlement_lose' && stepIndex % 2 === 1) {
       playBgmShaker(when, stepIndex % 4 === 3);
     }
+  }
+
+  function getCurrentStepDuration() {
+    const track = BGM_TRACKS[currentTrack] || BGM_TRACKS.game;
+    if (currentTrack === 'game') {
+      if (urgentMode) return 0.165;
+      return timeOfDay === 'night' ? 0.31 : timeOfDay === 'dusk' ? 0.285 : 0.26;
+    }
+    return track.stepDur || 0.26;
   }
 
   function startBgmScheduler() {
@@ -266,13 +432,13 @@ export function createAudioEngine() {
     nextStepTime = ctx.currentTime + 0.08;
     bgmTimer = setInterval(() => {
       if (!ctx || ctx.state !== 'running' || !state.bgmEnabled) return;
-      const stepDur = timeOfDay === 'night' ? 0.31 : timeOfDay === 'dusk' ? 0.285 : 0.26;
+      const stepDur = getCurrentStepDuration();
       while (nextStepTime < ctx.currentTime + 0.16) {
         scheduleBgmStep(bgmStep, nextStepTime);
         bgmStep = (bgmStep + 1) % BGM_MELODY.length;
         nextStepTime += stepDur;
       }
-    }, 55);
+    }, 45);
   }
 
   function unlock() {
@@ -655,16 +821,49 @@ export function createAudioEngine() {
       tone(190, { dur: 0.14, type: 'sawtooth', gain: 0.14, cutoff: 700 });
       tone(155, { delay: 0.12, dur: 0.18, type: 'sawtooth', gain: 0.15, cutoff: 620 });
     } else if (emotion === 'sad') {
-      tone(NOTE_FREQ.G4, { dur: 0.16, type: 'sine', gain: 0.14, freqEnd: NOTE_FREQ.F4 });
-      tone(NOTE_FREQ.E4, { delay: 0.16, dur: 0.28, type: 'sine', gain: 0.15, freqEnd: NOTE_FREQ.C4 });
+      tone(NOTE_FREQ.G4, { dur: 0.16, type: 'sine', gain: 0.14, endFreq: NOTE_FREQ.F4 });
+      tone(NOTE_FREQ.E4, { delay: 0.16, dur: 0.28, type: 'sine', gain: 0.15, endFreq: NOTE_FREQ.C4 });
     } else if (emotion === 'shock') {
-      tone(NOTE_FREQ.B4, { dur: 0.08, type: 'triangle', gain: 0.16, freqEnd: NOTE_FREQ.G5 });
-      tone(NOTE_FREQ.A5, { delay: 0.07, dur: 0.16, type: 'sine', gain: 0.17, freqEnd: NOTE_FREQ.D5 });
+      tone(NOTE_FREQ.B4, { dur: 0.08, type: 'triangle', gain: 0.16, endFreq: NOTE_FREQ.G5 });
+      tone(NOTE_FREQ.A5, { delay: 0.07, dur: 0.16, type: 'sine', gain: 0.17, endFreq: NOTE_FREQ.D5 });
     } else {
       tone(NOTE_FREQ.E5, { dur: 0.08, type: 'sine', gain: 0.14 });
       tone(NOTE_FREQ.G5, { delay: 0.08, dur: 0.08, type: 'sine', gain: 0.14 });
       tone(NOTE_FREQ.E5, { delay: 0.16, dur: 0.08, type: 'sine', gain: 0.14 });
       tone(NOTE_FREQ.C6, { delay: 0.24, dur: 0.22, type: 'sine', gain: 0.16 });
+    }
+  }
+
+  function playClockTick(secondsLeft = 10) {
+    if (!state.sfxEnabled) return;
+    const isHigh = secondsLeft % 2 === 0;
+    const tickFreq = isHigh ? 1320 : 980;
+    tone(tickFreq, { dur: 0.045, type: 'triangle', gain: 0.19, cutoff: 4200, attack: 0.002 });
+    noiseBurst({ dur: 0.024, filterType: 'highpass', freq: 3400, gain: 0.08, attack: 0.002 });
+    if (secondsLeft <= 3) {
+      tone(NOTE_FREQ.A5, { delay: 0.035, dur: 0.09, type: 'sine', gain: 0.16 });
+    }
+  }
+
+  function setBgmTrack(trackName = 'game') {
+    const next = BGM_TRACKS[trackName] ? trackName : 'game';
+    if (next !== currentTrack) {
+      currentTrack = next;
+      bgmStep = 0;
+      if (ctx) nextStepTime = ctx.currentTime + 0.06;
+    }
+    if (ctx && oceanBedGainNode) {
+      const targetOcean = typeof BGM_TRACKS[next].oceanGain === 'number' ? BGM_TRACKS[next].oceanGain : 0.065;
+      oceanBedGainNode.gain.setTargetAtTime(targetOcean, ctx.currentTime, 0.2);
+    }
+  }
+
+  function setUrgentMode(urgent) {
+    const next = !!urgent;
+    if (next === urgentMode) return;
+    urgentMode = next;
+    if (ctx && nextStepTime > ctx.currentTime + 0.18) {
+      nextStepTime = ctx.currentTime + 0.06;
     }
   }
 
@@ -706,6 +905,10 @@ export function createAudioEngine() {
     setSfxEnabled,
     setVolume,
     setTimeOfDay,
+    setBgmTrack,
+    setUrgentMode,
+    getBgmTrack: () => currentTrack,
+    isUrgentMode: () => urgentMode,
     isBgmEnabled: () => state.bgmEnabled,
     isSfxEnabled: () => state.sfxEnabled,
     getVolume: () => state.volume,
@@ -734,6 +937,7 @@ export function createAudioEngine() {
     playFlagVanish,
     playInflationAlert,
     playGameOver,
-    playEmote
+    playEmote,
+    playClockTick
   };
 }
