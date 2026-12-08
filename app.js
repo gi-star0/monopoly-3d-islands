@@ -339,6 +339,26 @@ const acquireProtectedIslands = new Map();
 const starlightBarriers = new Map();
 const stormBlockedIslands = new Map();
 
+let pendingRemoteCard = null;
+let awaitingRemoteCardFor = null;
+let pendingRemoteBuy = null;
+let awaitingRemoteBuy = null;
+let pendingRemoteTurnAck = false;
+let awaitingRemoteTurnAck = false;
+let pendingRemoteAcquire = null;
+let awaitingRemoteAcquire = null;
+let pendingRemoteRoll = null;
+let pendingRemoteNews = null;
+let pendingRemoteCloseNews = false;
+let pendingRemoteCloseInflation = false;
+let pendingRemoteSkill = null;
+let pendingRemoteCloseSkill = false;
+let skipTurnTimer = null;
+let scheduledEndTurnTimer = null;
+let pendingTurnReadyTimer = null;
+let onlineSyncWatchdogInterval = null;
+let lastOnlineSyncAt = 0;
+
 const titleScreenEl = document.getElementById('title-screen');
 const titleBgmBtn = document.getElementById('btn-title-bgm');
 const titleFlashEl = document.getElementById('title-transition-flash');
@@ -828,10 +848,118 @@ function hideReconnectModal() {
   if (reconnectOverlayEl) reconnectOverlayEl.classList.add('hidden');
 }
 
+function clearTransientOnlineTimers() {
+  if (skipTurnTimer) {
+    clearTimeout(skipTurnTimer);
+    skipTurnTimer = null;
+  }
+  if (scheduledEndTurnTimer) {
+    clearTimeout(scheduledEndTurnTimer);
+    scheduledEndTurnTimer = null;
+  }
+  if (pendingTurnReadyTimer) {
+    clearTimeout(pendingTurnReadyTimer);
+    pendingTurnReadyTimer = null;
+  }
+}
+
+function resetOnlinePendingQueues() {
+  pendingRemoteCard = null;
+  awaitingRemoteCardFor = null;
+  pendingRemoteBuy = null;
+  awaitingRemoteBuy = null;
+  pendingRemoteAcquire = null;
+  awaitingRemoteAcquire = null;
+  pendingRemoteTurnAck = false;
+  awaitingRemoteTurnAck = false;
+  pendingRemoteRoll = null;
+  pendingRemoteNews = null;
+  pendingRemoteCloseNews = false;
+  pendingRemoteCloseInflation = false;
+  pendingRemoteSkill = null;
+  pendingRemoteCloseSkill = false;
+}
+
+function scheduleEndTurn(delayMs) {
+  if (scheduledEndTurnTimer) clearTimeout(scheduledEndTurnTimer);
+  scheduledEndTurnTimer = setTimeout(() => {
+    scheduledEndTurnTimer = null;
+    endTurn();
+  }, delayMs);
+}
+
+function stopOnlineSyncWatchdog() {
+  if (onlineSyncWatchdogInterval) {
+    clearInterval(onlineSyncWatchdogInterval);
+    onlineSyncWatchdogInterval = null;
+  }
+}
+
+function startOnlineSyncWatchdog() {
+  stopOnlineSyncWatchdog();
+  if (playMode !== 'online' || !onlineConnected) return;
+  onlineSyncWatchdogInterval = setInterval(() => {
+    if (playMode !== 'online' || !onlineConnected || !gameStarted || gameOver) return;
+    if (isAnimatingMove || isSkippingTurn) return;
+    if (currentTurn !== localPlayerIdx) {
+      mp.send({
+        type: 'turn_status_check',
+        fromRole: onlineRole,
+        fromPlayerIdx: localPlayerIdx,
+        believedTurn: currentTurn,
+        completedHalfTurns,
+        hasOpenModal: !gameModalEl.classList.contains('hidden')
+      });
+    }
+  }, 2500);
+}
+
+function isReadyForRemoteTurnAction() {
+  return (
+    gameStarted &&
+    !gameOver &&
+    !isAnimatingMove &&
+    !isSkippingTurn &&
+    gameModalEl.classList.contains('hidden') &&
+    skillFxOverlayEl.classList.contains('hidden') &&
+    inflationOverlayEl.classList.contains('hidden') &&
+    (!newsOverlayEl || newsOverlayEl.classList.contains('hidden')) &&
+    awaitingRemoteCardFor === null &&
+    !awaitingRemoteBuy &&
+    !awaitingRemoteAcquire &&
+    !awaitingRemoteTurnAck
+  );
+}
+
+function flushPendingRemoteActions() {
+  if (!isReadyForRemoteTurnAction()) return;
+  if (pendingRemoteSkill) {
+    const req = pendingRemoteSkill;
+    pendingRemoteSkill = null;
+    castCharacterSkill(
+      req.casterIdx,
+      () => {
+        updateGameHUD(`⏳ 等待 ${players[currentTurn]?.name} 擲骰子…`);
+        flushPendingRemoteActions();
+      },
+      req.targetIslandId || null
+    );
+    return;
+  }
+  if (pendingRemoteRoll) {
+    const req = pendingRemoteRoll;
+    pendingRemoteRoll = null;
+    if (typeof req.playerIdx === 'number') currentTurn = req.playerIdx;
+    rollDiceAndMove(req.dice);
+  }
+}
+
 function applyGameSnapshot(state) {
   if (!state || !Array.isArray(state.players) || state.players.length < 2) return;
   hideLoadingImmediately();
   stopAllCountdowns();
+  clearTransientOnlineTimers();
+  resetOnlinePendingQueues();
   clearGuestAutoRetry();
   hideReconnectModal();
 
@@ -940,7 +1068,121 @@ function applyGameSnapshot(state) {
 
   startMatchTimer();
   startTurnCountdown();
+  startOnlineSyncWatchdog();
   saveOnlineSession();
+  flushPendingRemoteActions();
+}
+
+function reconcileOnlineSnapshot(state, { silent = true } = {}) {
+  if (!state || !Array.isArray(state.players) || state.players.length < 2) return;
+  const hostChar = CHARACTER_ROSTER[state.hostCharIdx]?.id;
+  const guestChar = CHARACTER_ROSTER[state.guestCharIdx]?.id;
+  if (
+    !gameStarted ||
+    gameOver ||
+    players.length < 2 ||
+    players[0]?.charId !== hostChar ||
+    players[1]?.charId !== guestChar
+  ) {
+    applyGameSnapshot(state);
+    return;
+  }
+
+  const prevTurn = currentTurn;
+  const prevHalfTurns = completedHalfTurns;
+
+  clearTransientOnlineTimers();
+  resetOnlinePendingQueues();
+  gameModalEl.classList.add('hidden');
+  skillFxOverlayEl.classList.add('hidden');
+  inflationOverlayEl.classList.add('hidden');
+  if (newsOverlayEl) newsOverlayEl.classList.add('hidden');
+
+  isAnimatingMove = false;
+  isSkippingTurn = false;
+  pendingAfterInflation = null;
+  pendingAfterNews = null;
+  pendingSkillAction = null;
+  pendingAfterSkillComplete = null;
+  activeCamOrbit = null;
+  setCinematicMoving(false);
+
+  inflationActive = !!state.inflationActive;
+  if (inflationPillEl) inflationPillEl.classList.toggle('hidden', !inflationActive);
+  completedHalfTurns = Number(state.completedHalfTurns) || 0;
+  nextNewsTriggerRound = typeof state.nextNewsTriggerRound === 'number' ? state.nextNewsTriggerRound : 4;
+  lastNewsId = state.lastNewsId || null;
+  activeNewsBuff = state.activeNewsBuff ? { ...state.activeNewsBuff } : null;
+  treasureFestivalActive = !!state.treasureFestivalActive;
+  acquiredThisTurn = !!state.acquiredThisTurn;
+
+  acquireProtectedIslands.clear();
+  if (Array.isArray(state.acquireProtectedIslands)) {
+    state.acquireProtectedIslands.forEach(([k, v]) => acquireProtectedIslands.set(k, v));
+  }
+  starlightBarriers.clear();
+  if (Array.isArray(state.starlightBarriers)) {
+    state.starlightBarriers.forEach(([k, v]) => starlightBarriers.set(k, v));
+  }
+  stormBlockedIslands.clear();
+  if (Array.isArray(state.stormBlockedIslands)) {
+    state.stormBlockedIslands.forEach(([k, v]) => stormBlockedIslands.set(k, v));
+  }
+
+  currentTurn = Number(state.currentTurn) || 0;
+  remainingSeconds = typeof state.remainingSeconds === 'number' ? state.remainingSeconds : remainingSeconds;
+  lastRoundOpponentDice = typeof state.lastRoundOpponentDice === 'number' ? state.lastRoundOpponentDice : null;
+  lastDicePlayerId = typeof state.lastDicePlayerId === 'number' ? state.lastDicePlayerId : null;
+  zimiluPurifiedHistory.clear();
+  if (Array.isArray(state.zimiluPurifiedHistory)) {
+    state.zimiluPurifiedHistory.forEach((id) => zimiluPurifiedHistory.add(id));
+  }
+
+  ownership.clear();
+  if (Array.isArray(state.ownership)) {
+    for (const [islId, ownerId] of state.ownership) {
+      if (players[ownerId]) {
+        ownership.set(islId, ownerId);
+      }
+    }
+  }
+  syncAllIslandOwnershipVisuals();
+  syncNewsStatusPills();
+
+  state.players.forEach((sp, idx) => {
+    const p = players[idx];
+    if (!p || !sp) return;
+    p.money = Number(sp.money) || 0;
+    p.tileIdx = Math.max(0, Math.min(ISLANDS.length - 1, Number(sp.tileIdx) || 0));
+    p.skipTurn = !!sp.skipTurn;
+    p.isOnRoof = !!sp.isOnRoof;
+    p.onRoofIslandId = sp.onRoofIslandId || null;
+    p.tollPaidByTarget = { ...(sp.tollPaidByTarget || {}) };
+    p.skillReady = !!sp.skillReady;
+    p.skillTargetId = sp.skillTargetId ?? null;
+    p.skillHoldTurns = sp.skillHoldTurns || 0;
+    p.freeRentShields = sp.freeRentShields || 0;
+    if (p.token.setShieldCount) p.token.setShieldCount(p.freeRentShields);
+
+    const roofSpot = p.isOnRoof && p.onRoofIslandId ? world.landmarkSpots.get(p.onRoofIslandId) : null;
+    if (roofSpot) {
+      p.token.mesh.position.copy(roofSpot.roofWorld);
+    } else {
+      const isl = ISLANDS[p.tileIdx] || ISLANDS[0];
+      p.token.mesh.position.copy(axialToWorld(isl.q, isl.r, isl.elevation + 0.2)).add(p.offset);
+    }
+  });
+
+  applyWorldHour(typeof state.worldHour === 'number' ? state.worldHour : worldHour);
+  syncPlayModeUI();
+  resetTurnCountdown(true);
+  startOnlineSyncWatchdog();
+  focusOnPlayer(players[currentTurn] || players[0]);
+  updateGameHUD(isLocalTurn() ? '輪到你擲骰子！' : `⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`);
+  saveOnlineSession();
+  if (!silent || prevTurn !== currentTurn || prevHalfTurns !== completedHalfTurns) {
+    showToast('🔄 已自動同步當前回合狀態');
+  }
 }
 
 let pendingRemoteTurnAckTimer = null;
@@ -997,6 +1239,8 @@ const mp = createMultiplayerClient({
   onDisconnected(reason) {
     const wasOnlineGame = playMode === 'online' && gameStarted && !gameOver;
     onlineConnected = false;
+    stopOnlineSyncWatchdog();
+    clearTransientOnlineTimers();
     syncPlayModeUI();
     if (wasOnlineGame && players.length === 2) {
       saveOnlineSession();
@@ -2311,6 +2555,7 @@ function syncUrgencyAudioAndUI() {
 function stopAllCountdowns() {
   clearInterval(timerInterval);
   clearInterval(turnTimerInterval);
+  stopOnlineSyncWatchdog();
   timerInterval = null;
   turnTimerInterval = null;
   audio.setUrgentMode(false);
@@ -2562,17 +2807,10 @@ function finishGameWithResult(reasonText) {
   setActivePage('settlement', { settlementOutcome: soundOutcome });
 }
 
-let pendingRemoteCard = null;
-let awaitingRemoteCardFor = null;
-let pendingRemoteBuy = null;
-let awaitingRemoteBuy = null;
-let pendingRemoteTurnAck = false;
-let awaitingRemoteTurnAck = false;
-let pendingRemoteAcquire = null;
-let awaitingRemoteAcquire = null;
-
 function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   stopAllCountdowns();
+  clearTransientOnlineTimers();
+  resetOnlinePendingQueues();
   setActivePage('game');
   setCinematicMoving(false);
   gameStarted = true;
@@ -2632,7 +2870,9 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   remainingSeconds = 20 * 60;
   startMatchTimer();
   startTurnCountdown();
+  startOnlineSyncWatchdog();
   saveOnlineSession();
+  flushPendingRemoteActions();
 }
 
 let isStartingSpin = false;
@@ -2695,17 +2935,23 @@ function checkInflationTrigger(onAfter) {
   void inflationOverlayEl.offsetWidth;
   inflationOverlayEl.classList.remove('hidden');
   updateGameHUD('📈 觸發通貨膨脹！所有物價與過路費 ×2！');
+  if (playMode === 'online' && onlineConnected && pendingRemoteCloseInflation) {
+    pendingRemoteCloseInflation = false;
+    setTimeout(proceedCloseInflationFx, 120);
+  }
   return true;
 }
 
 function proceedCloseInflationFx() {
   audio.playUiClick();
+  pendingRemoteCloseInflation = false;
   inflationOverlayEl.classList.add('hidden');
   const cb = pendingAfterInflation;
   pendingAfterInflation = null;
   isAnimatingMove = false;
   updateGameHUD();
   if (cb) cb();
+  flushPendingRemoteActions();
 }
 
 closeInflationFxBtn.addEventListener('click', () => {
@@ -2954,16 +3200,22 @@ function applyHeadlineNewsSpec(spec, onAfter, { localControlsModal = true } = {}
     newsOverlayEl.classList.remove('hidden');
   }
   updateGameHUD(`📰 頭條新聞：${news.title}`);
+  if (playMode === 'online' && onlineConnected && !localControlsModal && pendingRemoteCloseNews) {
+    pendingRemoteCloseNews = false;
+    setTimeout(proceedCloseNewsFx, 120);
+  }
 }
 
 function proceedCloseNewsFx() {
   audio.playUiClick();
+  pendingRemoteCloseNews = false;
   if (newsOverlayEl) newsOverlayEl.classList.add('hidden');
   const cb = pendingAfterNews;
   pendingAfterNews = null;
   isAnimatingMove = false;
   updateGameHUD();
   if (cb) cb();
+  flushPendingRemoteActions();
 }
 
 if (closeNewsFxBtn) {
@@ -2980,6 +3232,12 @@ function triggerHeadlineNews(onAfter) {
   if (playMode === 'online' && onlineConnected) {
     const controllerIdx = currentTurn;
     if (controllerIdx !== localPlayerIdx) {
+      if (pendingRemoteNews) {
+        const spec = pendingRemoteNews;
+        pendingRemoteNews = null;
+        applyHeadlineNewsSpec(spec, onAfter, { localControlsModal: false });
+        return true;
+      }
       updateGameHUD('⏳ 等待頭條新聞開獎同步…');
       pendingAfterNews = onAfter || null;
       return true;
@@ -3028,7 +3286,9 @@ function advanceTurnAfterChecks() {
     resetTurnCountdown(false);
     updateGameHUD(`${nextP.name} 休息一回合 ☕`);
     showToast(`☕ ${nextP.name} 本回合休息一次！`);
-    setTimeout(() => {
+    clearTimeout(skipTurnTimer);
+    skipTurnTimer = setTimeout(() => {
+      skipTurnTimer = null;
       isSkippingTurn = false;
       endTurn();
     }, 1100);
@@ -3065,7 +3325,16 @@ function advanceTurnAfterChecks() {
   } else {
     updateGameHUD(`⏳ 等待 ${nextP.name} 擲骰子…`);
   }
+  if (playMode === 'online' && onlineConnected && (1 - currentTurn) === localPlayerIdx) {
+    mp.send({
+      type: 'turn_ready',
+      expectedTurn: currentTurn,
+      completedHalfTurns,
+      snapshot: buildGameSnapshot()
+    });
+  }
   saveOnlineSession();
+  flushPendingRemoteActions();
 }
 
 function endTurn() {
@@ -3466,7 +3735,7 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
           primary: true,
           onClick: () => {
             if (playMode === 'online' && onlineConnected) {
-              mp.send({ type: 'turn_ack', playerIdx: player.id });
+              mp.send({ type: 'turn_ack', playerIdx: player.id, reason: 'chance' });
             }
             endTurn();
           }
@@ -3510,7 +3779,7 @@ function executeRemoteBuyDecision(player, isl, shouldBuy) {
     audio.playUiClick();
     updateGameHUD(`${player.name} 略過購買 ${isl.name}`);
   }
-  setTimeout(endTurn, 500);
+  scheduleEndTurn(playMode === 'online' ? 150 : 500);
 }
 
 function handleLanding(player) {
@@ -3540,7 +3809,7 @@ function handleLanding(player) {
       world.spawnBurst(player.token.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0)), [0xffe600, 0xff7b00, 0xffffff], 24);
       updateGameHUD(`${player.name} 回到起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2）' : ''}！`);
       focusOnPlayer(player);
-      setTimeout(endTurn, 850);
+      scheduleEndTurn(850);
     }, 800);
     return;
   }
@@ -3552,7 +3821,7 @@ function handleLanding(player) {
     pushChatBubble(player, 'angry', '🚔 暫停一回合，好氣喔！');
     updateGameHUD(`${player.name} 暫停一回合 ☕`);
     showToast(`🚔 BONK! ${player.name} 在積木要塞休息一回合！`);
-    setTimeout(endTurn, 900);
+    scheduleEndTurn(900);
     return;
   }
 
@@ -3706,9 +3975,18 @@ function handleLanding(player) {
           setPlayerHudMood(player.id, 'happy', 2800);
           pushChatBubble(player, 'joy', `🔮 星光逆轉回饋 +$${refund.toLocaleString()}！`);
           updateGameHUD(`🔮 ${player.name} 踩上星光結界「${isl.name}」，反獲 +$${refund.toLocaleString()} 魔力回饋！`);
-          if (player.isAI || !isPlayerLocal(player)) {
+          if (player.isAI) {
             showToast(`🔮 ${player.name} 踩上星光結界「${isl.name}」反獲 +$${refund.toLocaleString()}！`);
-            setTimeout(endTurn, 950);
+            scheduleEndTurn(950);
+          } else if (!isPlayerLocal(player)) {
+            showToast(`🔮 ${player.name} 踩上星光結界「${isl.name}」反獲 +$${refund.toLocaleString()}！`);
+            if (pendingRemoteTurnAck) {
+              pendingRemoteTurnAck = false;
+              endTurn();
+            } else {
+              awaitingRemoteTurnAck = true;
+              updateGameHUD(`⏳ 等待 ${player.name} 確認星光結界回饋…`);
+            }
           } else {
             showModal({
               badge: '🔮 星光逆轉結界發動・免租反彈',
@@ -3717,7 +3995,16 @@ function handleLanding(player) {
               emoteSpeaker: player.name,
               title: `星光結界逆轉「${isl.name}」！`,
               desc: `本回合「${isl.name}」處於星光逆轉結界中，不僅免付過路費，還為你返還原過路費 50% 共 +$${refund.toLocaleString()} 魔力金幣！`,
-              buttons: [{ label: '✨ 太神奇啦！', primary: true, onClick: () => endTurn() }]
+              buttons: [{
+                label: '✨ 太神奇啦！',
+                primary: true,
+                onClick: () => {
+                  if (playMode === 'online' && onlineConnected) {
+                    mp.send({ type: 'turn_ack', playerIdx: player.id, reason: 'starlight' });
+                  }
+                  endTurn();
+                }
+              }]
             });
           }
         } else {
@@ -3812,7 +4099,11 @@ function handleLanding(player) {
         if (isOnlinePassive) {
           if (pendingRemoteTurnAck) {
             pendingRemoteTurnAck = false;
-            maybeOfferAcquisition(player, owner, isl, endTurn);
+            if (isPlayerBankrupt(player)) {
+              endTurn();
+            } else {
+              maybeOfferAcquisition(player, owner, isl, endTurn);
+            }
             return;
           }
           awaitingRemoteTurnAck = true;
@@ -3844,7 +4135,7 @@ function handleLanding(player) {
               onClick: () => {
                 if (isOnlinePassive) return;
                 if (playMode === 'online' && onlineConnected && isPlayerPaying) {
-                  mp.send({ type: 'turn_ack', playerIdx: player.id });
+                  mp.send({ type: 'turn_ack', playerIdx: player.id, reason: 'rent' });
                 }
                 if (isPlayerBankrupt(player)) {
                   endTurn();
@@ -3883,7 +4174,7 @@ function executeLandAcquisition(player, owner, isl, onComplete = null) {
     if (onComplete) onComplete();
     return false;
   }
-  stopAllCountdowns();
+  resetTurnCountdown(false);
   player.money -= cost;
   owner.money += cost;
   ownership.set(isl.id, player.id);
@@ -3957,9 +4248,7 @@ function maybeOfferAcquisition(player, owner, isl, onDone) {
           if (onDone) onDone();
         });
       } else {
-        setTimeout(() => {
-          if (onDone) onDone();
-        }, 500);
+        if (onDone) onDone();
       }
     } else {
       awaitingRemoteAcquire = { playerIdx: player.id, islandId: isl.id, ownerId: owner.id, onDone };
@@ -4259,6 +4548,10 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
   void skillFxOverlayEl.offsetWidth;
   skillFxOverlayEl.classList.remove('hidden');
   updateGameHUD(`⚡ ${caster.name} 發動必殺技「${caster.skill.name}」！`);
+  if (playMode === 'online' && onlineConnected && !isPlayerLocal(caster) && pendingRemoteCloseSkill) {
+    pendingRemoteCloseSkill = false;
+    setTimeout(executeCloseSkillFx, 120);
+  }
 }
 
 function finishSkillFlow() {
@@ -4267,12 +4560,14 @@ function finishSkillFlow() {
   if (checkInflationTrigger(() => {
     if (afterCb) afterCb();
     else updateGameHUD();
+    flushPendingRemoteActions();
   })) {
     return;
   }
   isAnimatingMove = false;
   updateGameHUD();
   if (afterCb) afterCb();
+  flushPendingRemoteActions();
 }
 
 useSkillBtn.addEventListener('click', () => {
@@ -4533,7 +4828,19 @@ function handleMultiplayerMessage(msg) {
       triggerStartSpinAndLaunch(hostCharIdx, guestCharIdx);
       break;
     case 'roll_dice':
-      if (!gameStarted || gameOver) return;
+      if (gameOver) return;
+      if (isSkippingTurn && skipTurnTimer && msg.playerIdx !== currentTurn) {
+        pendingRemoteRoll = { playerIdx: msg.playerIdx, dice: msg.dice };
+        clearTimeout(skipTurnTimer);
+        skipTurnTimer = null;
+        isSkippingTurn = false;
+        endTurn();
+        break;
+      }
+      if (!isReadyForRemoteTurnAction()) {
+        pendingRemoteRoll = { playerIdx: msg.playerIdx, dice: msg.dice };
+        break;
+      }
       if (typeof msg.playerIdx === 'number') currentTurn = msg.playerIdx;
       rollDiceAndMove(msg.dice);
       break;
@@ -4569,13 +4876,13 @@ function handleMultiplayerMessage(msg) {
         const p = players[msg.playerIdx];
         const isl = p ? ISLANDS[p.tileIdx] : null;
         const oid = isl ? ownership.get(isl.id) : undefined;
-        if (p && isl && oid !== undefined && oid !== p.id && !isPlayerBankrupt(p)) {
+        if (msg.reason === 'rent' && p && isl && oid !== undefined && oid !== p.id && !isPlayerBankrupt(p)) {
           maybeOfferAcquisition(p, players[oid], isl, endTurn);
         } else {
           endTurn();
         }
       } else {
-        pendingRemoteTurnAck = true;
+        pendingRemoteTurnAck = msg.reason || 'generic';
       }
       break;
     case 'acquire_decision': {
@@ -4590,9 +4897,7 @@ function handleMultiplayerMessage(msg) {
             if (onDone) onDone();
           });
         } else {
-          setTimeout(() => {
-            if (onDone) onDone();
-          }, 450);
+          if (onDone) onDone();
         }
       } else {
         pendingRemoteAcquire = msg;
@@ -4601,20 +4906,98 @@ function handleMultiplayerMessage(msg) {
     }
     case 'headline_news':
       if (msg.spec) {
-        applyHeadlineNewsSpec(msg.spec, pendingAfterNews || (() => advanceTurnAfterChecks()), { localControlsModal: false });
+        if (pendingAfterNews) {
+          const cb = pendingAfterNews;
+          pendingAfterNews = null;
+          applyHeadlineNewsSpec(msg.spec, cb, { localControlsModal: false });
+        } else {
+          pendingRemoteNews = msg.spec;
+        }
       }
       break;
     case 'close_news_fx':
-      proceedCloseNewsFx();
+      if (!newsOverlayEl || newsOverlayEl.classList.contains('hidden')) {
+        pendingRemoteCloseNews = true;
+      } else {
+        proceedCloseNewsFx();
+      }
       break;
-    case 'cast_skill':
-      castCharacterSkill(msg.casterIdx, () => updateGameHUD(`⏳ 等待 ${players[currentTurn]?.name} 擲骰子…`), msg.targetIslandId || null);
+    case 'cast_skill': {
+      const skillReq = { casterIdx: msg.casterIdx, targetIslandId: msg.targetIslandId || null };
+      if (!isReadyForRemoteTurnAction()) {
+        pendingRemoteSkill = skillReq;
+      } else {
+        castCharacterSkill(
+          skillReq.casterIdx,
+          () => {
+            updateGameHUD(`⏳ 等待 ${players[currentTurn]?.name} 擲骰子…`);
+            flushPendingRemoteActions();
+          },
+          skillReq.targetIslandId
+        );
+      }
       break;
+    }
     case 'close_skill_fx':
-      executeCloseSkillFx();
+      if (skillFxOverlayEl.classList.contains('hidden')) {
+        pendingRemoteCloseSkill = true;
+      } else {
+        executeCloseSkillFx();
+      }
       break;
     case 'close_inflation_fx':
-      proceedCloseInflationFx();
+      if (inflationOverlayEl.classList.contains('hidden')) {
+        pendingRemoteCloseInflation = true;
+      } else {
+        proceedCloseInflationFx();
+      }
+      break;
+    case 'turn_ready':
+      if (pendingTurnReadyTimer) {
+        clearTimeout(pendingTurnReadyTimer);
+        pendingTurnReadyTimer = null;
+      }
+      if (!gameStarted || gameOver) break;
+      if (currentTurn === msg.expectedTurn && completedHalfTurns >= msg.completedHalfTurns && isReadyForRemoteTurnAction()) {
+        break;
+      }
+      pendingTurnReadyTimer = setTimeout(() => {
+        pendingTurnReadyTimer = null;
+        if (!gameStarted || gameOver || isAnimatingMove) return;
+        if (completedHalfTurns < msg.completedHalfTurns || currentTurn !== msg.expectedTurn) {
+          if (msg.snapshot) reconcileOnlineSnapshot(msg.snapshot, { silent: true });
+        }
+      }, 1200);
+      break;
+    case 'turn_status_check': {
+      if (!gameStarted || gameOver || isAnimatingMove || isSkippingTurn) break;
+      const now = Date.now();
+      const peerBehind = completedHalfTurns > Number(msg.completedHalfTurns || 0);
+      const peerAhead = completedHalfTurns < Number(msg.completedHalfTurns || 0);
+      const mutualDeadlock = currentTurn !== localPlayerIdx && msg.believedTurn !== msg.fromPlayerIdx;
+      if (!peerBehind && !peerAhead && !mutualDeadlock) break;
+      if (now - lastOnlineSyncAt < 2000) break;
+      if (peerBehind) {
+        lastOnlineSyncAt = now;
+        mp.send({ type: 'state_sync', silent: true, state: buildGameSnapshot() });
+      } else if (peerAhead) {
+        lastOnlineSyncAt = now;
+        mp.send({ type: 'request_state_sync' });
+      } else if (mutualDeadlock) {
+        if (onlineRole === 'host') {
+          lastOnlineSyncAt = now;
+          mp.send({ type: 'state_sync', silent: true, state: buildGameSnapshot() });
+        } else {
+          lastOnlineSyncAt = now;
+          mp.send({ type: 'request_state_sync' });
+        }
+      }
+      break;
+    }
+    case 'request_state_sync':
+      if (gameStarted && !gameOver) {
+        mp.send({ type: 'state_sync', silent: true, state: buildGameSnapshot() });
+      }
       break;
     case 'player_emote':
       if (typeof msg.playerIdx === 'number' && msg.emoteKey) {
@@ -4671,8 +5054,12 @@ function handleMultiplayerMessage(msg) {
     }
     case 'state_sync':
       pendingResumeSession = null;
-      applyGameSnapshot(msg.state);
-      showToast(`🎉 已成功回到房間 ${onlineRoomCode} 繼續遊戲！`);
+      if (msg.silent) {
+        reconcileOnlineSnapshot(msg.state, { silent: true });
+      } else {
+        applyGameSnapshot(msg.state);
+        showToast(`🎉 已成功回到房間 ${onlineRoomCode} 繼續遊戲！`);
+      }
       break;
   }
 }
@@ -4913,6 +5300,14 @@ window.__debugTestDiceDistribution = (samples = 1000) => {
 };
 
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+  window.__debugSimulateTurnDeadlock = () => {
+    if (!gameStarted || gameOver || playMode !== 'online' || !players[0] || !players[1]) return null;
+    currentTurn = 1 - localPlayerIdx;
+    isAnimatingMove = false;
+    isSkippingTurn = false;
+    updateGameHUD(`⏳ 等待 ${getOpponentPlayer().name} 擲骰子…`);
+    return { onlineRole, localPlayerIdx, currentTurn, completedHalfTurns };
+  };
   window.addEventListener('keydown', (e) => {
     if (e.altKey && e.shiftKey && e.code === 'KeyS') window.__debugFillSkill();
     if (e.altKey && e.shiftKey && e.code === 'KeyW') window.__debugEndGame(0);
@@ -4960,6 +5355,10 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
         isSkippingTurn = false;
         updateGameHUD('解除休息測試狀態');
       }
+    }
+    if (e.altKey && e.shiftKey && e.code === 'KeyX') {
+      const res = window.__debugSimulateTurnDeadlock?.();
+      document.body.dataset.debugResult = JSON.stringify(res || null);
     }
     if (e.altKey && e.shiftKey && e.code === 'KeyQ') {
       const res = window.__debugTestDiceDistribution(1000);

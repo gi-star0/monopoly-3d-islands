@@ -5034,8 +5034,38 @@ body[data-theme="night"] .skill-btn.locked {
   .island-label-elev { display: none; }
   .move-step-banner {
     top: 8px;
-    padding: 4px 10px 4px 4px;
+    padding: 4px 10px 4px 5px;
+    gap: 5px;
+    border-width: 2.5px;
     font-size: 11px;
+    box-shadow: 3px 3px 0px #111111;
+    max-width: calc(100vw - 20px);
+  }
+  .moving-bubble-avatar {
+    width: 20px;
+    height: 20px;
+  }
+  .move-step-text {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+  .comic-toast,
+  .mortgage-banner {
+    top: 92px;
+    display: block;
+    padding: 4px 10px;
+    min-height: 0;
+    border-radius: 999px;
+    border-width: 2.5px;
+    font-size: 11px;
+    line-height: 1.25;
+    box-shadow: 3px 3px 0px #111111;
+    max-width: calc(100vw - 24px);
+    width: max-content;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
   }
   .app-page {
     justify-content: flex-start;
@@ -5210,7 +5240,41 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 4px;
   }
   .island-label-elev { display: none; }
-  .app-page {
+  .move-step-banner {
+    top: 12px;
+    padding: 5px 12px 5px 6px;
+    gap: 6px;
+    border-width: 2.5px;
+    font-size: 12px;
+    box-shadow: 3px 3px 0px #111111;
+    max-width: calc(100vw - 24px);
+  }
+  .moving-bubble-avatar {
+    width: 22px;
+    height: 22px;
+  }
+  .move-step-text {
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .comic-toast,
+  .mortgage-banner {
+    top: 142px;
+    display: block;
+    padding: 5px 12px;
+    min-height: 0;
+    border-radius: 999px;
+    border-width: 2.5px;
+    font-size: 12px;
+    line-height: 1.25;
+    box-shadow: 3px 3px 0px #111111;
+    max-width: calc(100vw - 24px);
+    width: max-content;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
     justify-content: flex-start;
     padding: max(10px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
   }
