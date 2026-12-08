@@ -1807,6 +1807,10 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
     if (p.token.setShieldCount) p.token.setShieldCount(0);
     scene.add(p.token.mesh);
     p.token.mesh.position.copy(axialToWorld(startIsl.q, startIsl.r, startIsl.elevation + 0.2)).add(p.offset);
+    VALID_EMOTE_MOODS.forEach((mood) => {
+      const preloadImg = new Image();
+      preloadImg.src = getEmoteUrl(p.charId, mood);
+    });
   });
 
   const initActive = players[currentTurn] || players[0];
