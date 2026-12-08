@@ -279,6 +279,21 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
   font-weight: 800;
 }
 
+.brand-logo-wrap {
+  pointer-events: none;
+  width: fit-content;
+  line-height: 0;
+}
+
+.brand-logo-img {
+  display: block;
+  height: 68px;
+  width: auto;
+  max-width: 240px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+}
+
 .toolbar-row {
   display: flex;
   flex-wrap: wrap;
@@ -1449,7 +1464,22 @@ body[data-theme="night"] .skill-btn.locked {
   letter-spacing: 4px;
 }
 
+.news-anchor-wrap {
+  width: clamp(240px, 28vw, 340px);
+  height: 300px;
+}
+
+.news-anchor-art {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 16px rgba(253, 224, 71, 0.65)) drop-shadow(6px 8px 0px #111111);
+}
+
 @media (max-width: 720px) {
+  .news-anchor-wrap {
+    width: 195px;
+    height: 185px;
+  }
   .inflation-emblem-wrap {
     width: 200px;
     height: 190px;
@@ -1506,7 +1536,7 @@ body[data-theme="night"] .skill-btn.locked {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 5px 14px 5px 10px;
   border-radius: 10px;
   border: 2.5px solid var(--line);
   background: var(--card-surface);
@@ -1648,6 +1678,48 @@ body[data-theme="night"] .skill-btn.locked {
   line-height: 1.55;
   color: var(--muted);
   margin: 0 0 16px;
+}
+
+.modal-price-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 10px 16px;
+  max-width: 260px;
+  border-radius: 12px;
+  border: 2px solid #111111;
+  background: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.modal-price-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #111111;
+}
+
+.modal-price-list li::before {
+  content: '•';
+  color: #ff2e4c;
+  font-weight: 900;
+  margin-right: -6px;
+}
+
+.modal-price-label {
+  flex: 1;
+  color: #334155;
+}
+
+.modal-price-val {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  color: #111111;
 }
 
 .modal-actions {
@@ -4273,11 +4345,12 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 .player-hud-avatar {
-  width: 26px;
-  height: 26px;
+  width: 65px;
+  height: 65px;
+  margin: -14px 2px -12px -4px;
   object-fit: contain;
   flex-shrink: 0;
-  filter: drop-shadow(1px 1px 0 #111111);
+  filter: drop-shadow(0 2px 0 #111111);
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -4577,6 +4650,8 @@ body[data-theme="night"] .skill-btn.locked {
   .brand-wordmark { font-size: 10px; }
   .brand-title { font-size: 12px; }
   .brand-sub { display: none; }
+  .brand-logo-img { height: 42px; max-width: 160px; }
+  .player-hud-avatar { width: 56px; height: 56px; margin: -4px 2px -6px -2px; }
   .world-clock-pill,
   .toolbar-row .top-timer-pill,
   .toolbar-row .turn-countdown-pill,
@@ -4745,6 +4820,8 @@ body[data-theme="night"] .skill-btn.locked {
   .brand-wordmark { font-size: 10.5px; }
   .brand-title { font-size: 13px; }
   .brand-sub { display: none; }
+  .brand-logo-img { height: 48px; max-width: 185px; }
+  .player-hud-avatar { width: 56px; height: 56px; margin: -4px 2px -6px -2px; }
   .hud-top-left .toolbar-row {
     gap: 4px;
   }

@@ -1520,7 +1520,6 @@ function renderCharSelect() {
 renderCharSelect();
 
 const activePlayerPillEl = document.getElementById('active-player-pill');
-const activePlayerDotEl = document.getElementById('active-player-dot');
 const activePlayerAvatarEl = document.getElementById('active-player-avatar');
 const activePlayerNameEl = document.getElementById('active-player-name');
 const activePlayerMoneyEl = document.getElementById('active-player-money');
@@ -1541,8 +1540,6 @@ const inflationOverlayEl = document.getElementById('inflation-fx-overlay');
 const inflationCashReadoutEl = document.getElementById('inflation-cash-readout');
 const closeInflationFxBtn = document.getElementById('btn-close-inflation-fx');
 const newsOverlayEl = document.getElementById('news-fx-overlay');
-const newsFxEmojiEl = document.getElementById('news-fx-emoji');
-const newsFxTagEl = document.getElementById('news-fx-tag');
 const newsFxRoundEl = document.getElementById('news-fx-round');
 const newsFxTitleEl = document.getElementById('news-fx-title');
 const newsFxDescEl = document.getElementById('news-fx-desc');
@@ -1816,7 +1813,6 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
   const initActive = players[currentTurn] || players[0];
   if (initActive) {
     if (activePlayerNameEl) activePlayerNameEl.textContent = initActive.name;
-    if (activePlayerDotEl) activePlayerDotEl.style.background = initActive.color;
     if (activePlayerMoneyEl) activePlayerMoneyEl.textContent = `$${initActive.money.toLocaleString()}`;
   }
   updateHudAvatars(true);
@@ -1836,7 +1832,6 @@ function updateGameHUD(statusText) {
   if (miniP2MoneyEl && rightP) miniP2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
   if (miniP2DotEl && rightP) miniP2DotEl.style.background = rightP.color;
   if (activeP) {
-    if (activePlayerDotEl) activePlayerDotEl.style.background = activeP.color;
     if (activePlayerNameEl) activePlayerNameEl.textContent = activeP.name;
     if (activePlayerMoneyEl) activePlayerMoneyEl.textContent = `$${activeP.money.toLocaleString()}`;
     if (activePlayerAvatarEl) {
@@ -1887,7 +1882,7 @@ function updateGameHUD(statusText) {
   refreshEmotePickerStickers();
 }
 
-function showModal({ badge, title, desc, themeClass = '', emoteCharId = null, emoteMood = 'normal', emoteSpeaker = '', buttons }) {
+function showModal({ badge, title, desc = '', descBullets = null, themeClass = '', emoteCharId = null, emoteMood = 'normal', emoteSpeaker = '', buttons }) {
   gameModalEl.classList.remove('modal-chance', 'modal-fate');
   if (themeClass) gameModalEl.classList.add(themeClass);
   modalBadgeEl.textContent = badge;
@@ -1907,7 +1902,26 @@ function showModal({ badge, title, desc, themeClass = '', emoteCharId = null, em
     }
   }
   modalTitleEl.textContent = title;
-  modalDescEl.textContent = desc;
+  if (Array.isArray(descBullets) && descBullets.length) {
+    modalDescEl.textContent = '';
+    const ul = document.createElement('ul');
+    ul.className = 'modal-price-list';
+    descBullets.forEach((item) => {
+      const li = document.createElement('li');
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'modal-price-label';
+      labelSpan.textContent = item.label;
+      const valSpan = document.createElement('span');
+      valSpan.className = 'modal-price-val';
+      valSpan.textContent = item.value;
+      li.appendChild(labelSpan);
+      li.appendChild(valSpan);
+      ul.appendChild(li);
+    });
+    modalDescEl.appendChild(ul);
+  } else {
+    modalDescEl.textContent = desc;
+  }
   modalActionsEl.innerHTML = '';
   buttons.forEach((b) => {
     const btn = document.createElement('button');
@@ -2717,8 +2731,6 @@ function applyHeadlineNewsSpec(spec, onAfter, { localControlsModal = true } = {}
   audio.playInflationAlert();
   showToast(`📰 浮島頭條新聞：${news.title}`);
 
-  if (newsFxEmojiEl) newsFxEmojiEl.textContent = news.emoji;
-  if (newsFxTagEl) newsFxTagEl.textContent = news.tag;
   if (newsFxRoundEl) newsFxRoundEl.textContent = `第 ${Math.max(4, Math.floor(completedHalfTurns / 2))} 回合・全域頭條事件`;
   if (newsFxTitleEl) newsFxTitleEl.textContent = news.title;
   if (newsFxDescEl) newsFxDescEl.textContent = detailLine;
@@ -3392,13 +3404,19 @@ function handleLanding(player) {
           updateGameHUD(`⏳ ${player.name} 正在考慮是否購買「${isl.name}」…`);
         }
       } else if (player.money >= effectiveCost) {
+        const effectiveToll = getEffectiveToll(isl);
+        const acquirePrice = getAcquireCost(isl);
         showModal({
           badge: `🏝️ 空地・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
           emoteCharId: player.charId,
           emoteMood: 'normal',
           emoteSpeaker: player.name,
           title: isLocal2P() ? `${player.name} 要買下「${isl.name}」嗎？` : `要買下「${isl.name}」嗎？`,
-          desc: `${isl.summary}（過路費為地價 35%，目前餘額 $${player.money.toLocaleString()}${inflationActive ? '｜通膨 2 倍中' : ''}）`,
+          descBullets: [
+            { label: '過路費', value: `$${effectiveToll.toLocaleString()}` },
+            { label: '購買價格', value: `$${effectiveCost.toLocaleString()}` },
+            { label: '收購價', value: `$${acquirePrice.toLocaleString()}` }
+          ],
           buttons: [
             {
               label: `🏠 購買 ($${effectiveCost.toLocaleString()})`,
