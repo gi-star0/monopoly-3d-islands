@@ -85,6 +85,7 @@ ISLANDS.forEach((isl) => {
     <span class="island-label-num">${isl.num}</span>
     <span>${isl.name}</span>
     <span class="island-owner-tag"></span>
+    <span class="island-status-badge"></span>
     <span class="island-label-elev">${Math.round(isl.elevation * 100)}m</span>
   `;
   btn.addEventListener('click', (e) => {
@@ -248,7 +249,7 @@ const CHARACTER_ROSTER = [
     skill: {
       name: '探險大佔地',
       condition: '付給同一位對手 5 次過路費後即可使用',
-      desc: '隨機獲得 1 座無主空地並插上你的旗幟（若場上已無空地，則改獲 +$1,500 探險獎金）！'
+      desc: '隨機獲得 1 座無主空地並插旗；若場上已無空地，改為支付 50% 半價強制徵收對手最便宜的 1 座地產（現金不足半價時改獲 +$1,000）！'
     },
     shirtColor: 0x2ab3f3,
     pantsColor: 0x4d4f56,
@@ -258,7 +259,7 @@ const CHARACTER_ROSTER = [
     id: 'zimilu',
     name: '紫米露',
     enName: 'ZimiLu',
-    role: '紫帽斗篷魔法師・好運抽卡 60%',
+    role: '紫帽斗篷魔法師・好運抽卡 65%',
     style: 'zimilu',
     emoji: '🟣',
     colorHex: '#9333ea',
@@ -273,7 +274,7 @@ const CHARACTER_ROSTER = [
     skill: {
       name: '星光逆轉咒',
       condition: '付給同一位對手 5 次過路費後即可使用',
-      desc: '將對手隨機 1 座地產淨化變回空地並收除旗幟，同時從對手吸取 $1,200 魔力金幣！'
+      desc: '從對手吸取 $1,000 魔力金幣，並對對手隨機 1 座地產施放 1 回合「星光逆轉結界」（無法收租或收購；紫米露踩上反獲原過路費 50% 回饋）！'
     },
     shirtColor: 0x7d4ca8,
     pantsColor: 0x4e4c59,
@@ -298,7 +299,7 @@ const CHARACTER_ROSTER = [
     skill: {
       name: '大亨免租盾',
       condition: '付給同一位對手 5 次過路費後即可使用',
-      desc: '立即獲得 $1,000 補償金，並啟動「接下來 3 次踩到對手地產完全免付過路費」護盾！'
+      desc: '立即獲得 $1,000 補償金，並啟動 3 次「踩到對手地產免付過路費」護盾；每次觸發免租時額外向該地主收取地價 20% 的大亨回饋金！'
     },
     shirtColor: 0x47a45b,
     pantsColor: 0x7c5838,
@@ -351,6 +352,16 @@ let gameOver = false;
 let gameStarted = false;
 let inflationActive = false;
 let pendingAfterInflation = null;
+let acquiredThisTurn = false;
+let completedHalfTurns = 0;
+let nextNewsTriggerRound = 4;
+let lastNewsId = null;
+let activeNewsBuff = null; // { id, shortLabel, remainingRounds }
+let treasureFestivalActive = false;
+let pendingAfterNews = null;
+const acquireProtectedIslands = new Map();
+const starlightBarriers = new Map();
+const stormBlockedIslands = new Map();
 
 const titleScreenEl = document.getElementById('title-screen');
 const titleBgmBtn = document.getElementById('btn-title-bgm');
@@ -441,6 +452,7 @@ function isLocalTurn() {
   if (typeof gameModalEl !== 'undefined' && gameModalEl && !gameModalEl.classList.contains('hidden')) return false;
   if (typeof skillFxOverlayEl !== 'undefined' && skillFxOverlayEl && !skillFxOverlayEl.classList.contains('hidden')) return false;
   if (typeof inflationOverlayEl !== 'undefined' && inflationOverlayEl && !inflationOverlayEl.classList.contains('hidden')) return false;
+  if (typeof newsOverlayEl !== 'undefined' && newsOverlayEl && !newsOverlayEl.classList.contains('hidden')) return false;
   if (isLocal2P()) return true;
   return currentTurn === localPlayerIdx;
 }
@@ -730,6 +742,15 @@ function buildGameSnapshot() {
     remainingSeconds,
     worldHour,
     inflationActive,
+    completedHalfTurns,
+    nextNewsTriggerRound,
+    lastNewsId,
+    activeNewsBuff: activeNewsBuff ? { ...activeNewsBuff } : null,
+    treasureFestivalActive,
+    acquiredThisTurn,
+    acquireProtectedIslands: Array.from(acquireProtectedIslands.entries()),
+    starlightBarriers: Array.from(starlightBarriers.entries()),
+    stormBlockedIslands: Array.from(stormBlockedIslands.entries()),
     lastRoundOpponentDice,
     lastDicePlayerId,
     zimiluPurifiedHistory: Array.from(zimiluPurifiedHistory),
@@ -839,9 +860,11 @@ function applyGameSnapshot(state) {
   hideReconnectModal();
 
   setActivePage('game');
+  setCinematicMoving(false);
   gameModalEl.classList.add('hidden');
   skillFxOverlayEl.classList.add('hidden');
   inflationOverlayEl.classList.add('hidden');
+  if (newsOverlayEl) newsOverlayEl.classList.add('hidden');
 
   playMode = 'online';
   if (state.roomCode) onlineRoomCode = state.roomCode;
@@ -857,6 +880,7 @@ function applyGameSnapshot(state) {
   isAnimatingMove = false;
   isSkippingTurn = false;
   pendingAfterInflation = null;
+  pendingAfterNews = null;
   pendingSkillAction = null;
   pendingAfterSkillComplete = null;
   activeCamOrbit = null;
@@ -864,9 +888,29 @@ function applyGameSnapshot(state) {
   awaitingRemoteCardFor = null;
   pendingRemoteBuy = null;
   awaitingRemoteBuy = null;
+  pendingRemoteAcquire = null;
+  awaitingRemoteAcquire = null;
   pendingRemoteTurnAck = false;
   awaitingRemoteTurnAck = false;
   inflationActive = !!state.inflationActive;
+  completedHalfTurns = Number(state.completedHalfTurns) || 0;
+  nextNewsTriggerRound = typeof state.nextNewsTriggerRound === 'number' ? state.nextNewsTriggerRound : 4;
+  lastNewsId = state.lastNewsId || null;
+  activeNewsBuff = state.activeNewsBuff ? { ...state.activeNewsBuff } : null;
+  treasureFestivalActive = !!state.treasureFestivalActive;
+  acquiredThisTurn = !!state.acquiredThisTurn;
+  acquireProtectedIslands.clear();
+  if (Array.isArray(state.acquireProtectedIslands)) {
+    state.acquireProtectedIslands.forEach(([k, v]) => acquireProtectedIslands.set(k, v));
+  }
+  starlightBarriers.clear();
+  if (Array.isArray(state.starlightBarriers)) {
+    state.starlightBarriers.forEach(([k, v]) => starlightBarriers.set(k, v));
+  }
+  stormBlockedIslands.clear();
+  if (Array.isArray(state.stormBlockedIslands)) {
+    state.stormBlockedIslands.forEach(([k, v]) => stormBlockedIslands.set(k, v));
+  }
   currentTurn = Number(state.currentTurn) || 0;
   remainingSeconds = typeof state.remainingSeconds === 'number' ? state.remainingSeconds : 20 * 60;
   lastRoundOpponentDice = typeof state.lastRoundOpponentDice === 'number' ? state.lastRoundOpponentDice : null;
@@ -887,6 +931,7 @@ function applyGameSnapshot(state) {
     }
   }
   syncAllIslandOwnershipVisuals();
+  syncNewsStatusPills();
 
   state.players.forEach((sp, idx) => {
     const p = players[idx];
@@ -1504,11 +1549,26 @@ const skillFxDescEl = document.getElementById('skill-fx-desc');
 const inflationOverlayEl = document.getElementById('inflation-fx-overlay');
 const inflationCashReadoutEl = document.getElementById('inflation-cash-readout');
 const closeInflationFxBtn = document.getElementById('btn-close-inflation-fx');
+const newsOverlayEl = document.getElementById('news-fx-overlay');
+const newsFxEmojiEl = document.getElementById('news-fx-emoji');
+const newsFxTagEl = document.getElementById('news-fx-tag');
+const newsFxRoundEl = document.getElementById('news-fx-round');
+const newsFxTitleEl = document.getElementById('news-fx-title');
+const newsFxDescEl = document.getElementById('news-fx-desc');
+const closeNewsFxBtn = document.getElementById('btn-close-news-fx');
+const newsBuffPillEl = document.getElementById('news-buff-pill');
+const topNewsPillEl = document.getElementById('top-news-pill');
 const labelsContainerEl = document.getElementById('labels');
 const monopolyBarEl = document.getElementById('monopoly-bar');
 const toggleHudBtn = document.getElementById('btn-toggle-hud');
 const hudToggleArrowEl = document.getElementById('hud-toggle-arrow');
 const hudToggleTextEl = document.getElementById('hud-toggle-text');
+const miniP1DotEl = document.getElementById('mini-p1-dot');
+const miniP1NameEl = document.getElementById('mini-p1-name');
+const miniP1MoneyEl = document.getElementById('mini-p1-money');
+const miniP2DotEl = document.getElementById('mini-p2-dot');
+const miniP2NameEl = document.getElementById('mini-p2-name');
+const miniP2MoneyEl = document.getElementById('mini-p2-money');
 const toggleLabelsBtn = document.getElementById('btn-toggle-labels');
 const eyeOpenIconEl = document.getElementById('eye-icon-open');
 const eyeOffIconEl = document.getElementById('eye-icon-off');
@@ -1610,8 +1670,36 @@ function getEffectiveCost(isl) {
   return (isl?.cost || 0) * getPriceMultiplier();
 }
 
+function getCurrentTollRate() {
+  return activeNewsBuff?.id === 'tourism_boom' ? 0.5 : 0.35;
+}
+
 function getEffectiveToll(isl) {
-  return Math.round(getEffectiveCost(isl) * 0.35);
+  return Math.round(getEffectiveCost(isl) * getCurrentTollRate());
+}
+
+function getAcquireMultiplier() {
+  return activeNewsBuff?.id === 'housing_easing' ? 1.2 : 1.5;
+}
+
+function getAcquireCost(isl) {
+  return Math.round(getEffectiveCost(isl) * getAcquireMultiplier());
+}
+
+function setCinematicMoving(active) {
+  if (!stageEl) return;
+  const on = !!active;
+  stageEl.classList.toggle('moving-cinematic', on);
+  if (on) {
+    if (emotePickerEl && emoteToggleBtn) {
+      emotePickerEl.classList.add('hidden');
+      emoteToggleBtn.setAttribute('aria-expanded', 'false');
+    }
+    if (audioPopoverEl && audioMenuBtn) {
+      audioPopoverEl.classList.add('hidden');
+      audioMenuBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
 }
 
 function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
@@ -1752,6 +1840,12 @@ function updateGameHUD(statusText) {
   const ctrlP = getActiveLocalController();
   p1MoneyEl.textContent = `$${leftP.money.toLocaleString()}`;
   p2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
+  if (miniP1NameEl) miniP1NameEl.textContent = leftP.shortName;
+  if (miniP1MoneyEl) miniP1MoneyEl.textContent = `$${leftP.money.toLocaleString()}`;
+  if (miniP1DotEl) miniP1DotEl.style.background = leftP.color;
+  if (miniP2NameEl) miniP2NameEl.textContent = rightP.shortName;
+  if (miniP2MoneyEl) miniP2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
+  if (miniP2DotEl) miniP2DotEl.style.background = rightP.color;
   p1PillEl.classList.toggle('active-turn', currentTurn === leftP.id && !gameOver);
   p2PillEl.classList.toggle('active-turn', currentTurn === rightP.id && !gameOver);
   if (statusText) gameStatusEl.textContent = statusText;
@@ -1901,6 +1995,33 @@ function applyIslandOwnershipVisual(islandId, ownerId) {
       tagEl.textContent = owner ? (isLocal2P() ? (owner.id === 0 ? 'P1' : 'P2') : (isMine ? '我' : '敵')) : '';
     }
   }
+  syncIslandStatusVisual(islandId);
+}
+
+function syncIslandStatusVisual(islandId) {
+  let effectType = null;
+  let badgeText = '';
+  if (starlightBarriers.has(islandId)) {
+    effectType = 'starlight';
+    badgeText = '🔮結界';
+  } else if (stormBlockedIslands.has(islandId)) {
+    effectType = 'storm';
+    badgeText = '⛈️暴雨';
+  } else if (acquireProtectedIslands.has(islandId)) {
+    effectType = 'shield';
+    badgeText = '🛡️護';
+  }
+  world.setIslandStatusEffect(islandId, effectType);
+  const lbl = labelObjects.get(islandId);
+  if (lbl && lbl.btn) {
+    if (effectType) {
+      lbl.btn.dataset.status = effectType;
+    } else {
+      delete lbl.btn.dataset.status;
+    }
+    const badgeEl = lbl.btn.querySelector('.island-status-badge');
+    if (badgeEl) badgeEl.textContent = badgeText;
+  }
 }
 
 function syncAllIslandOwnershipVisuals() {
@@ -2026,7 +2147,8 @@ function startTurnCountdown() {
     const modalClosed =
       gameModalEl.classList.contains('hidden') &&
       skillFxOverlayEl.classList.contains('hidden') &&
-      inflationOverlayEl.classList.contains('hidden');
+      inflationOverlayEl.classList.contains('hidden') &&
+      (!newsOverlayEl || newsOverlayEl.classList.contains('hidden'));
     if (!isLocalTurn() || !modalClosed) {
       syncUrgencyAudioAndUI();
       return;
@@ -2104,6 +2226,7 @@ function formatMMSS(sec) {
 
 function finishGameWithResult(reasonText) {
   gameOver = true;
+  setCinematicMoving(false);
   stopAllCountdowns();
   clearGuestAutoRetry();
   hideReconnectModal();
@@ -2234,15 +2357,28 @@ let pendingRemoteBuy = null;
 let awaitingRemoteBuy = null;
 let pendingRemoteTurnAck = false;
 let awaitingRemoteTurnAck = false;
+let pendingRemoteAcquire = null;
+let awaitingRemoteAcquire = null;
 
 function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   stopAllCountdowns();
   setActivePage('game');
+  setCinematicMoving(false);
   gameStarted = true;
   gameOver = false;
   isAnimatingMove = false;
   isSkippingTurn = false;
   inflationActive = false;
+  acquiredThisTurn = false;
+  completedHalfTurns = 0;
+  nextNewsTriggerRound = 4;
+  lastNewsId = null;
+  activeNewsBuff = null;
+  treasureFestivalActive = false;
+  pendingAfterNews = null;
+  acquireProtectedIslands.clear();
+  starlightBarriers.clear();
+  stormBlockedIslands.clear();
   lastRoundOpponentDice = null;
   lastDicePlayerId = null;
   zimiluPurifiedHistory.clear();
@@ -2254,10 +2390,13 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   awaitingRemoteCardFor = null;
   pendingRemoteBuy = null;
   awaitingRemoteBuy = null;
+  pendingRemoteAcquire = null;
+  awaitingRemoteAcquire = null;
   pendingRemoteTurnAck = false;
   awaitingRemoteTurnAck = false;
   skillFxOverlayEl.classList.add('hidden');
   inflationOverlayEl.classList.add('hidden');
+  if (newsOverlayEl) newsOverlayEl.classList.add('hidden');
   gameModalEl.classList.add('hidden');
   if (inflationPillEl) inflationPillEl.classList.add('hidden');
   if (mortgageBannerEl) mortgageBannerEl.classList.add('hidden');
@@ -2267,6 +2406,7 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   ownership.clear();
   initPlayersWithSelection(forcedHostCharIdx, forcedGuestCharIdx);
   syncAllIslandOwnershipVisuals();
+  syncNewsStatusPills();
   applyWorldHour(8);
   syncPlayModeUI();
   updateGameHUD(
@@ -2389,7 +2529,10 @@ function shouldAICastSkill(ai, human) {
   }
   if (ai.charId === 'rocky') {
     const emptyIslands = getEmptyPurchasableIslands();
-    return emptyIslands.length > 0 || ai.money < 1500;
+    if (emptyIslands.length > 0) return true;
+    const oppOwned = getOwnedIslands(human).sort((a, b) => getEffectiveCost(a) - getEffectiveCost(b));
+    if (oppOwned.length > 0 && ai.money >= Math.round(getEffectiveCost(oppOwned[0]) * 0.5)) return true;
+    return ai.money < 1500;
   }
   if (ai.charId === 'zimilu') {
     const humanOwned = getOwnedIslands(human);
@@ -2398,16 +2541,268 @@ function shouldAICastSkill(ai, human) {
   return getOwnedIslands(human).length >= 2 || hasOpponentPropertyAhead(ai, human, 6) || ai.money < 1800;
 }
 
-function endTurn() {
-  awaitingRemoteCardFor = null;
-  awaitingRemoteBuy = null;
-  awaitingRemoteTurnAck = false;
-  if (isPlayerBankrupt(players[0]) || isPlayerBankrupt(players[1])) {
-    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
-    return;
+const HEADLINE_NEWS_POOL = [
+  {
+    id: 'high_tide_rebate',
+    emoji: '🌊',
+    tag: 'SUBSIDY',
+    title: '🌊 漲潮退稅日！',
+    desc: '島嶼管理處發放普惠退稅：目前現金較少的一方獲得 +$1,500 補助金（雙方現金相同則各得 +$800）！',
+    durationRounds: 0
+  },
+  {
+    id: 'housing_easing',
+    emoji: '🏠',
+    tag: '1.2× 收購',
+    title: '🏠 房市寬鬆政策！',
+    desc: '接下來 2 回合內，踩到對手土地發動「收購土地」的價格倍率由 1.5 倍優惠降為 1.2 倍！',
+    shortLabel: '🏠 收購 1.2×',
+    durationRounds: 2
+  },
+  {
+    id: 'landlord_shield',
+    emoji: '🛡️',
+    tag: '禁收購',
+    title: '🛡️ 地主保障條例！',
+    desc: '接下來 2 回合內，全島暫停「收購土地」功能（踩到對手土地仍須正常支付過路費）！',
+    shortLabel: '🛡️ 暫停收購',
+    durationRounds: 2
+  },
+  {
+    id: 'tourism_boom',
+    emoji: '🔥',
+    tag: '過路費50%',
+    title: '🔥 奇幻觀光熱潮！',
+    desc: '接下來 2 回合內，旅客大量湧入浮島，所有地產的過路費比例額外 +15%（由 35% 提升為 50%）！',
+    shortLabel: '🔥 過路費 50%',
+    durationRounds: 2
+  },
+  {
+    id: 'seasonal_storm',
+    emoji: '⛈️',
+    tag: '暴雨封鎖',
+    title: '⛈️ 季節性暴風雨！',
+    desc: '突發海風暴雨襲擊！隨機最多 2 座已插旗的地產進入「暴雨封鎖狀態」，1 回合內無法收取過路費！',
+    durationRounds: 0
+  },
+  {
+    id: 'treasure_festival',
+    emoji: '💎',
+    tag: '起點×2',
+    title: '💎 浮島尋寶祭！',
+    desc: '下一位經過或停留在「GO 起點碼頭」的玩家，領取的起點獎金翻倍（由 +$2,000 變為 +$4,000）！',
+    shortLabel: '💎 下次起點×2',
+    durationRounds: 0
+  },
+  {
+    id: 'wealth_property_tax',
+    emoji: '🏦',
+    tag: '資產稅',
+    title: '🏦 富豪資產稅！',
+    desc: '全島稅務稽查啟動：持有最多地產的一方須按「持有地產數 × $250」繳納維護稅（相同則免稅）！',
+    durationRounds: 0
+  },
+  {
+    id: 'mana_surge',
+    emoji: '⚡',
+    tag: '充能 +1',
+    title: '⚡ 魔力充能潮汐！',
+    desc: '天地星辰共鳴！雙方玩家的專屬必殺技充能進度同時 +1（最高充至 5/5 解鎖）！',
+    durationRounds: 0
+  }
+];
+
+function syncNewsStatusPills() {
+  const parts = [];
+  if (activeNewsBuff && activeNewsBuff.remainingRounds > 0) {
+    parts.push(`${activeNewsBuff.shortLabel}（剩 ${activeNewsBuff.remainingRounds} 回合）`);
+  }
+  if (treasureFestivalActive) {
+    parts.push('💎 下次起點 +$4,000');
+  }
+  const hasActive = parts.length > 0;
+  const text = hasActive ? `📰 ${parts.join('｜')}` : '';
+  if (newsBuffPillEl) {
+    newsBuffPillEl.textContent = text;
+    newsBuffPillEl.classList.toggle('hidden', !hasActive);
+  }
+  if (topNewsPillEl) {
+    topNewsPillEl.textContent = text;
+    topNewsPillEl.classList.toggle('hidden', !hasActive);
+  }
+}
+
+function consumeGoBonus(player) {
+  if (treasureFestivalActive) {
+    treasureFestivalActive = false;
+    syncNewsStatusPills();
+    return { amount: 4000, doubled: true };
+  }
+  return { amount: 2000, doubled: false };
+}
+
+function pickHeadlineNewsSpec() {
+  const ownedIds = Array.from(ownership.keys());
+  let candidates = HEADLINE_NEWS_POOL.filter((item) => {
+    if (item.id === lastNewsId) return false;
+    if (item.id === 'seasonal_storm' && ownedIds.length < 2) return false;
+    return true;
+  });
+  if (candidates.length === 0) {
+    candidates = HEADLINE_NEWS_POOL.filter((x) => x.id !== 'seasonal_storm' || ownedIds.length >= 2);
+  }
+  const picked = candidates[Math.floor(Math.random() * candidates.length)];
+  let stormTargets = [];
+  if (picked.id === 'seasonal_storm') {
+    const shuffled = [...ownedIds].sort(() => Math.random() - 0.5);
+    stormTargets = shuffled.slice(0, 2);
+  }
+  return { newsId: picked.id, stormTargets };
+}
+
+function applyHeadlineNewsSpec(spec, onAfter, { localControlsModal = true } = {}) {
+  const news = HEADLINE_NEWS_POOL.find((n) => n.id === spec.newsId) || HEADLINE_NEWS_POOL[0];
+  lastNewsId = news.id;
+  isAnimatingMove = true;
+  pendingAfterNews = onAfter || null;
+
+  let detailLine = news.desc;
+  const p0 = players[0];
+  const p1 = players[1];
+
+  if (news.id === 'high_tide_rebate' && p0 && p1) {
+    if (p0.money === p1.money) {
+      p0.money += 800;
+      p1.money += 800;
+      detailLine = `雙方現金相同，各自獲得 +$800 退稅補助！`;
+    } else {
+      const poor = p0.money < p1.money ? p0 : p1;
+      poor.money += 1500;
+      detailLine = `${poor.name} 目前現金較少，獲得 +$1,500 漲潮補助金！`;
+    }
+  } else if (news.id === 'housing_easing' || news.id === 'landlord_shield' || news.id === 'tourism_boom') {
+    activeNewsBuff = {
+      id: news.id,
+      shortLabel: news.shortLabel,
+      remainingRounds: news.durationRounds
+    };
+  } else if (news.id === 'seasonal_storm') {
+    const targets = (spec.stormTargets || []).filter((id) => ownership.has(id));
+    targets.forEach((id) => {
+      stormBlockedIslands.set(id, { turnsLeft: 2, appliedOnHalfTurn: completedHalfTurns });
+      syncIslandStatusVisual(id);
+    });
+    const names = targets.map((id) => world.islandById.get(id)?.name || id).join('、');
+    detailLine = targets.length
+      ? `暴雨襲擊「${names}」，這 ${targets.length} 座地產 1 回合內暫停收租！`
+      : news.desc;
+  } else if (news.id === 'treasure_festival') {
+    treasureFestivalActive = true;
+  } else if (news.id === 'wealth_property_tax' && p0 && p1) {
+    const c0 = getOwnedIslands(p0).length;
+    const c1 = getOwnedIslands(p1).length;
+    if (c0 === c1) {
+      detailLine = `雙方持有地產數量皆為 ${c0} 座，本次平手免徵維護稅！`;
+    } else {
+      const rich = c0 > c1 ? p0 : p1;
+      const cnt = Math.max(c0, c1);
+      const tax = cnt * 250;
+      chargePlayerMoney(rich, tax, '富豪資產稅');
+      detailLine = `${rich.name} 持有最多 ${cnt} 座地產，須繳納維護稅 -$${tax.toLocaleString()}！`;
+    }
+  } else if (news.id === 'mana_surge') {
+    [p0, p1].forEach((pl) => {
+      if (!pl) return;
+      const oppId = 1 - pl.id;
+      const prev = Math.min(5, pl.tollPaidByTarget[oppId] || 0);
+      const next = Math.min(5, prev + 1);
+      pl.tollPaidByTarget[oppId] = next;
+      if (next >= 5 && !pl.skillReady) {
+        pl.skillReady = true;
+        pl.skillTargetId = oppId;
+      }
+    });
+    detailLine = '雙方玩家的專屬必殺技充能進度同時 +1！';
   }
 
-  if (checkInflationTrigger(() => endTurn())) {
+  syncNewsStatusPills();
+  audio.playInflationAlert();
+  showToast(`📰 浮島頭條新聞：${news.title}`);
+
+  if (newsFxEmojiEl) newsFxEmojiEl.textContent = news.emoji;
+  if (newsFxTagEl) newsFxTagEl.textContent = news.tag;
+  if (newsFxRoundEl) newsFxRoundEl.textContent = `第 ${Math.max(4, Math.floor(completedHalfTurns / 2))} 回合・全域頭條事件`;
+  if (newsFxTitleEl) newsFxTitleEl.textContent = news.title;
+  if (newsFxDescEl) newsFxDescEl.textContent = detailLine;
+
+  if (playMode === 'online' && onlineConnected && !localControlsModal) {
+    closeNewsFxBtn.disabled = true;
+    closeNewsFxBtn.textContent = '⏳ 等待當前操作玩家確認頭條新聞…';
+  } else {
+    closeNewsFxBtn.disabled = false;
+    closeNewsFxBtn.textContent = '📰 知道了！繼續冒險';
+  }
+
+  if (newsOverlayEl) {
+    newsOverlayEl.classList.add('hidden');
+    void newsOverlayEl.offsetWidth;
+    newsOverlayEl.classList.remove('hidden');
+  }
+  updateGameHUD(`📰 頭條新聞：${news.title}`);
+}
+
+function proceedCloseNewsFx() {
+  audio.playUiClick();
+  if (newsOverlayEl) newsOverlayEl.classList.add('hidden');
+  const cb = pendingAfterNews;
+  pendingAfterNews = null;
+  isAnimatingMove = false;
+  updateGameHUD();
+  if (cb) cb();
+}
+
+if (closeNewsFxBtn) {
+  closeNewsFxBtn.addEventListener('click', () => {
+    if (playMode === 'online' && onlineConnected) {
+      if (currentTurn !== localPlayerIdx) return;
+      mp.send({ type: 'close_news_fx' });
+    }
+    proceedCloseNewsFx();
+  });
+}
+
+function triggerHeadlineNews(onAfter) {
+  if (playMode === 'online' && onlineConnected) {
+    const controllerIdx = currentTurn;
+    if (controllerIdx !== localPlayerIdx) {
+      updateGameHUD('⏳ 等待頭條新聞開獎同步…');
+      pendingAfterNews = onAfter || null;
+      return true;
+    }
+    const spec = pickHeadlineNewsSpec();
+    mp.send({ type: 'headline_news', spec });
+    applyHeadlineNewsSpec(spec, onAfter, { localControlsModal: true });
+    return true;
+  }
+  const spec = pickHeadlineNewsSpec();
+  applyHeadlineNewsSpec(spec, onAfter, { localControlsModal: true });
+  return true;
+}
+
+function tickTurnDurationMap(mapObj) {
+  for (const [id, entry] of Array.from(mapObj.entries())) {
+    if (!entry || entry.appliedOnHalfTurn === completedHalfTurns) continue;
+    entry.turnsLeft -= 1;
+    if (entry.turnsLeft <= 0) {
+      mapObj.delete(id);
+      syncIslandStatusVisual(id);
+    }
+  }
+}
+
+function advanceTurnAfterChecks() {
+  if (isPlayerBankrupt(players[0]) || isPlayerBankrupt(players[1])) {
+    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
     return;
   }
 
@@ -2461,6 +2856,51 @@ function endTurn() {
     updateGameHUD(`⏳ 等待 ${nextP.name} 擲骰子…`);
   }
   saveOnlineSession();
+}
+
+function endTurn() {
+  awaitingRemoteCardFor = null;
+  awaitingRemoteBuy = null;
+  awaitingRemoteAcquire = null;
+  awaitingRemoteTurnAck = false;
+  acquiredThisTurn = false;
+  setCinematicMoving(false);
+
+  tickTurnDurationMap(acquireProtectedIslands);
+  tickTurnDurationMap(starlightBarriers);
+  tickTurnDurationMap(stormBlockedIslands);
+
+  completedHalfTurns += 1;
+  const completedRounds = Math.floor(completedHalfTurns / 2);
+
+  if (completedHalfTurns % 2 === 0 && activeNewsBuff) {
+    activeNewsBuff.remainingRounds -= 1;
+    if (activeNewsBuff.remainingRounds <= 0) {
+      showToast(`📰 頭條新聞「${activeNewsBuff.shortLabel}」效期已結束`);
+      activeNewsBuff = null;
+    }
+    syncNewsStatusPills();
+  }
+
+  if (isPlayerBankrupt(players[0]) || isPlayerBankrupt(players[1])) {
+    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
+    return;
+  }
+
+  if (checkInflationTrigger(() => advanceTurnAfterChecks())) {
+    if (completedHalfTurns % 2 === 0 && completedRounds >= nextNewsTriggerRound) {
+      nextNewsTriggerRound += 4; // 防重疊：與通膨撞期時順延至下一週期
+    }
+    return;
+  }
+
+  if (completedHalfTurns % 2 === 0 && completedRounds >= nextNewsTriggerRound) {
+    nextNewsTriggerRound += 4;
+    triggerHeadlineNews(() => advanceTurnAfterChecks());
+    return;
+  }
+
+  advanceTurnAfterChecks();
 }
 
 let activeHop = null;
@@ -2527,13 +2967,14 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
       world.bounceIsland(toIsl.id);
       world.spawnShockwave(pB, new THREE.Color(player.color).getHex());
       if (toIdx === 0) {
-        player.money += 2000;
+        const goBonus = consumeGoBonus(player);
+        player.money += goBonus.amount;
         const newTimeLabel = advanceWorldHour();
         audio.playPassGo();
-        audio.playCoinBurst(5, 0.35);
+        audio.playCoinBurst(goBonus.doubled ? 8 : 5, 0.35);
         setPlayerHudMood(player.id, 'happy', 2600);
-        updateGameHUD(`${player.name} 通過起點 +$2,000！世界時間 ${newTimeLabel}`);
-        showToast(`🎉 ${player.name} 踩到起點！+$2,000｜⏰ ${newTimeLabel}`);
+        updateGameHUD(`${player.name} 通過起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2！）' : ''}！世界時間 ${newTimeLabel}`);
+        showToast(`🎉 ${player.name} 踩到起點！+$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭翻倍）' : ''}｜⏰ ${newTimeLabel}`);
         world.spawnBurst(pB.clone().add(new THREE.Vector3(0, 1.0, 0)), [0xffe600, 0xfacc15, 0xffffff], 24);
       }
       animateSteps(player, steps - 1, onFinish, stepCounter + 1);
@@ -2761,6 +3202,13 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
     actualDelta = ownedCount > 0 ? -(ownedCount * picked.feePerProp) : (picked.zeroPropBonus || 0);
   }
 
+  let goDoubledNote = '';
+  if (picked.warpGo) {
+    const goBonus = consumeGoBonus(player);
+    actualDelta = goBonus.amount;
+    if (goBonus.doubled) goDoubledNote = '（💎浮島尋寶祭翻倍！）';
+  }
+
   if (actualDelta >= 0) {
     player.money += actualDelta;
   } else {
@@ -2777,7 +3225,7 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
 
   const luckTag = player.charId === 'zimilu' ? '（✨ 紫米露好運 65%）' : '';
   const outcomeBadge = `${isGood ? '🌟 好運事件' : '⚡ 突發考驗'}${luckTag}`;
-  const fullDesc = `${picked.desc}${actualDelta !== 0 ? `（金額變動：${actualDelta >= 0 ? `+$${actualDelta.toLocaleString()}` : `-$${Math.abs(actualDelta).toLocaleString()}`}）` : ''}`;
+  const fullDesc = `${picked.desc}${goDoubledNote}${actualDelta !== 0 ? `（金額變動：${actualDelta >= 0 ? `+$${actualDelta.toLocaleString()}` : `-$${Math.abs(actualDelta).toLocaleString()}`}）` : ''}`;
   const cardMood = isGood ? 'happy' : (picked.skipTurn ? 'angry' : 'sad');
   const cardEmoteKey = isGood ? 'joy' : (picked.skipTurn ? 'angry' : 'sad');
 
@@ -2868,14 +3316,15 @@ function handleLanding(player) {
     updateGameHUD(`🌋 ${player.name} 踩到火山！噴回起點 +$2,000！`);
     showToast(`🌋 BOOM! 火山爆發！${player.name} 噴飛回起點並獲得 +$2,000！`);
     setTimeout(() => {
+      const goBonus = consumeGoBonus(player);
       player.tileIdx = 0;
-      player.money += 2000;
+      player.money += goBonus.amount;
       const newTimeLabel = advanceWorldHour();
       const startIsl = ISLANDS[0];
       player.token.mesh.position.copy(axialToWorld(startIsl.q, startIsl.r, startIsl.elevation + 0.2)).add(player.offset);
       world.bounceIsland(startIsl.id);
       world.spawnBurst(player.token.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0)), [0xffe600, 0xff7b00, 0xffffff], 24);
-      updateGameHUD(`${player.name} 回到起點 +$2,000！世界時間 ${newTimeLabel}`);
+      updateGameHUD(`${player.name} 回到起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2）' : ''}！世界時間 ${newTimeLabel}`);
       focusOnPlayer(player);
       setTimeout(endTurn, 850);
     }, 800);
@@ -3025,6 +3474,52 @@ function handleLanding(player) {
       return;
     } else if (ownerId !== player.id) {
       const owner = players[ownerId];
+
+      // 1. 紫米露「星光逆轉結界」：1回合內無法收租也無法收購；紫米露踩上反獲原過路費 50% 回饋
+      const barrier = starlightBarriers.get(isl.id);
+      if (barrier) {
+        const isCaster = player.id === barrier.casterId || player.charId === 'zimilu';
+        if (isCaster) {
+          const refund = Math.round(getEffectiveToll(isl) * 0.5);
+          player.money += refund;
+          audio.playCoinBurst(5, 0.4);
+          audio.playReceiveRent();
+          setPlayerHudMood(player.id, 'happy', 2800);
+          pushChatBubble(player, 'joy', `🔮 星光逆轉回饋 +$${refund.toLocaleString()}！`);
+          updateGameHUD(`🔮 ${player.name} 踩上星光結界「${isl.name}」，反獲 +$${refund.toLocaleString()} 魔力回饋！`);
+          if (player.isAI || !isPlayerLocal(player)) {
+            showToast(`🔮 ${player.name} 踩上星光結界「${isl.name}」反獲 +$${refund.toLocaleString()}！`);
+            setTimeout(endTurn, 950);
+          } else {
+            showModal({
+              badge: '🔮 星光逆轉結界發動・免租反彈',
+              emoteCharId: player.charId,
+              emoteMood: 'happy',
+              emoteSpeaker: player.name,
+              title: `星光結界逆轉「${isl.name}」！`,
+              desc: `本回合「${isl.name}」處於星光逆轉結界中，不僅免付過路費，還為你返還原過路費 50% 共 +$${refund.toLocaleString()} 魔力金幣！`,
+              buttons: [{ label: '✨ 太神奇啦！', primary: true, onClick: () => endTurn() }]
+            });
+          }
+        } else {
+          updateGameHUD(`🔮 「${isl.name}」處於星光結界中，本回合免租且無法收購！`);
+          showToast(`🔮 「${isl.name}」正處於星光逆轉結界，免收過路費！`);
+          setTimeout(endTurn, 900);
+        }
+        return;
+      }
+
+      // 2. 頭條新聞「季節性暴風雨」：無法收租（仍可評估是否收購）
+      if (stormBlockedIslands.has(isl.id)) {
+        updateGameHUD(`⛈️ 「${isl.name}」遭受暴雨封鎖，本回合免收過路費！`);
+        showToast(`⛈️ 暴風雨封鎖了「${isl.name}」的收租業務！`);
+        setTimeout(() => {
+          maybeOfferAcquisition(player, owner, isl, endTurn);
+        }, 700);
+        return;
+      }
+
+      // 3. 阿福「大亨免租盾」：免付過路費 + 額外向該地主收取地價 20% 回饋金
       if (player.freeRentShields > 0) {
         isAnimatingMove = true;
         const pPos = player.token.mesh.position.clone();
@@ -3032,17 +3527,28 @@ function handleLanding(player) {
         updateGameHUD(`🛡️ ${player.shortName} 大亨防護盾抵擋過路費！`);
         setTimeout(() => {
           player.freeRentShields -= 1;
+          const rebateTarget = Math.round(getEffectiveCost(isl) * 0.2);
+          const rebateOutcome = chargePlayerMoney(owner, rebateTarget, `阿福免租盾回饋金`, { beneficiary: player });
           audio.playFlagVanish();
-          setPlayerHudMood(player.id, 'happy', 2600);
-          setPlayerHudMood(owner.id, 'shock', 2400);
+          if (rebateOutcome.paid > 0) audio.playCoinBurst(5, 0.4);
+          setPlayerHudMood(player.id, 'happy', 2800);
+          setPlayerHudMood(owner.id, 'shock', 2600);
           world.spawnBurst(pPos.clone().add(new THREE.Vector3(0, 0.85, 0)), [0x10b981, 0xfacc15, 0xffffff], 24);
           world.spawnShockwave(pPos, 0x10b981);
           const finishShieldBlock = () => {
-            showToast(`🛡️ 大亨防護盾發動！免付 ${owner.shortName} 過路費（剩 ${player.freeRentShields} 次）`);
-            updateGameHUD(`🛡️ ${player.name} 防護盾抵禦過路費！剩 ${player.freeRentShields} 層`);
+            const rebateNote =
+              rebateOutcome.paid > 0
+                ? `並反收 ${owner.shortName} $${rebateOutcome.paid.toLocaleString()} 大亨回饋金（地價 20%）！`
+                : '！';
+            showToast(`🛡️ 大亨防護盾發動！免付過路費${rebateNote}（剩 ${player.freeRentShields} 次）`);
+            updateGameHUD(`🛡️ ${player.name} 免租並獲得 +$${rebateOutcome.paid.toLocaleString()} 回饋金！`);
             setTimeout(() => {
               isAnimatingMove = false;
-              endTurn();
+              if (isPlayerBankrupt(owner)) {
+                endTurn();
+                return;
+              }
+              maybeOfferAcquisition(player, owner, isl, endTurn);
             }, 620);
           };
           if (player.token.animateBreakOneShield) {
@@ -3087,7 +3593,7 @@ function handleLanding(player) {
         if (isOnlinePassive) {
           if (pendingRemoteTurnAck) {
             pendingRemoteTurnAck = false;
-            endTurn();
+            maybeOfferAcquisition(player, owner, isl, endTurn);
             return;
           }
           awaitingRemoteTurnAck = true;
@@ -3098,6 +3604,7 @@ function handleLanding(player) {
             ? `（已自動抵押 ${tollOutcome.mortgaged.map((m) => m.island.name).join('、')} 抵扣）`
             : '';
 
+        const tollRatePct = Math.round(getCurrentTollRate() * 100);
         showModal({
           badge: isPlayerPaying
             ? `💸 支付過路費通知${inflationActive ? '・📈通膨×2' : ''}`
@@ -3109,7 +3616,7 @@ function handleLanding(player) {
             ? `${isLocal2P() ? player.name + ' ' : ''}踩到 ${owner.name} 的「${isl.name}」！`
             : `${player.name} 踩到你的「${isl.name}」！`,
           desc: isPlayerPaying
-            ? `必須支付 35% 過路費 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 給 ${owner.name}！${mortgageNote}（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
+            ? `必須支付 ${tollRatePct}% 過路費 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 給 ${owner.name}！${mortgageNote}（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
             : `對方支付給你 $${tollOutcome.paid.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 過路費！${mortgageNote}（你目前餘額 $${owner.money.toLocaleString()}）`,
           buttons: [
             {
@@ -3120,7 +3627,11 @@ function handleLanding(player) {
                 if (playMode === 'online' && onlineConnected && isPlayerPaying) {
                   mp.send({ type: 'turn_ack', playerIdx: player.id });
                 }
-                endTurn();
+                if (isPlayerBankrupt(player)) {
+                  endTurn();
+                } else {
+                  maybeOfferAcquisition(player, owner, isl, endTurn);
+                }
               }
             }
           ]
@@ -3131,6 +3642,108 @@ function handleLanding(player) {
   }
 
   setTimeout(endTurn, 750);
+}
+
+function canAcquireOpponentIsland(player, isl) {
+  if (!player || !isl || acquiredThisTurn) return false;
+  if (activeNewsBuff?.id === 'landlord_shield') return false;
+  if (starlightBarriers.has(isl.id) || acquireProtectedIslands.has(isl.id)) return false;
+  if (ownership.get(isl.id) === undefined || ownership.get(isl.id) === player.id) return false;
+  const acqCost = getAcquireCost(isl);
+  // 付完收購金後現金必須嚴格大於 $0，不可透過抵押硬湊
+  return player.money - acqCost > 0;
+}
+
+function executeLandAcquisition(player, owner, isl) {
+  if (!player || !owner || !isl) return false;
+  const cost = getAcquireCost(isl);
+  if (player.money - cost <= 0) return false;
+  player.money -= cost;
+  owner.money += cost;
+  ownership.set(isl.id, player.id);
+  acquiredThisTurn = true;
+  acquireProtectedIslands.set(isl.id, { turnsLeft: 2, appliedOnHalfTurn: completedHalfTurns });
+  applyIslandOwnershipVisual(isl.id, player.id);
+  audio.playBuyProperty();
+  audio.playCoinBurst(6, 0.42);
+  setPlayerHudMood(player.id, 'happy', 2800);
+  setPlayerHudMood(owner.id, 'shock', 2800);
+  const spot = world.landmarkSpots.get(isl.id);
+  if (spot) world.spawnBurst(spot.roofWorld, [0xfacc15, 0x0ea5e9, 0xffffff], 28);
+  const multStr = `${getAcquireMultiplier()}×`;
+  showToast(`🏴 ${player.name} 以 $${cost.toLocaleString()}（${multStr}）收購了「${isl.name}」！獲得 1 回合保護盾！`);
+  pushChatBubble(player, 'joy', `🏴 成功收購「${isl.name}」！`);
+  updateGameHUD(`🏴 ${player.name} 收購了「${isl.name}」！`);
+  return true;
+}
+
+function maybeOfferAcquisition(player, owner, isl, onDone) {
+  if (!canAcquireOpponentIsland(player, isl)) {
+    if (onDone) onDone();
+    return;
+  }
+  const acqCost = getAcquireCost(isl);
+  const multStr = `${getAcquireMultiplier()}×`;
+
+  if (player.isAI) {
+    if (player.money - acqCost >= 1200) {
+      executeLandAcquisition(player, owner, isl);
+      setTimeout(() => {
+        if (onDone) onDone();
+      }, 750);
+    } else if (onDone) {
+      onDone();
+    }
+    return;
+  }
+
+  if (!isPlayerLocal(player)) {
+    if (pendingRemoteAcquire && pendingRemoteAcquire.playerIdx === player.id && pendingRemoteAcquire.islandId === isl.id) {
+      const msg = pendingRemoteAcquire;
+      pendingRemoteAcquire = null;
+      if (msg.acquire) executeLandAcquisition(player, owner, isl);
+      setTimeout(() => {
+        if (onDone) onDone();
+      }, 500);
+    } else {
+      awaitingRemoteAcquire = { playerIdx: player.id, islandId: isl.id, ownerId: owner.id, onDone };
+      updateGameHUD(`⏳ ${player.name} 正在決定是否收購「${isl.name}」…`);
+    }
+    return;
+  }
+
+  showModal({
+    badge: `🏴 收購對手地產・${multStr} 價格 ($${acqCost.toLocaleString()})`,
+    emoteCharId: player.charId,
+    emoteMood: 'normal',
+    emoteSpeaker: player.name,
+    title: `${isLocal2P() ? player.name + ' ' : ''}要收購 ${owner.shortName} 的「${isl.name}」嗎？`,
+    desc: `可以當前地價 ${multStr} 共 $${acqCost.toLocaleString()} 直接買下這座島嶼（資金直接轉入 ${owner.shortName} 帳戶，收購後剩餘現金 $${(player.money - acqCost).toLocaleString()}，並獲得 1 回合保護盾不可被反收購）。`,
+    buttons: [
+      {
+        label: `🏴 立即收購 ($${acqCost.toLocaleString()})`,
+        primary: true,
+        onClick: () => {
+          executeLandAcquisition(player, owner, isl);
+          if (playMode === 'online' && onlineConnected) {
+            mp.send({ type: 'acquire_decision', playerIdx: player.id, islandId: isl.id, acquire: true });
+          }
+          if (onDone) onDone();
+        }
+      },
+      {
+        label: '先保留現金',
+        primary: false,
+        onClick: () => {
+          audio.playUiClick();
+          if (playMode === 'online' && onlineConnected) {
+            mp.send({ type: 'acquire_decision', playerIdx: player.id, islandId: isl.id, acquire: false });
+          }
+          if (onDone) onDone();
+        }
+      }
+    ]
+  });
 }
 
 const diceOverlayEl = document.getElementById('dice-overlay');
@@ -3201,8 +3814,10 @@ function rollDiceAndMove(forcedDice = null) {
   updateGameHUD(`🎲 ${player.name} 擲骰中…`);
 
   playDiceAnimation(player, dice, () => {
+    setCinematicMoving(true);
     updateGameHUD(`🎲 ${player.name} 骰出 ${dice} 點！前進中…`);
     animateSteps(player, dice, () => {
+      setCinematicMoving(false);
       isAnimatingMove = false;
       handleLanding(player);
     });
@@ -3241,7 +3856,11 @@ function pickSkillTargetIslandId(caster, opp) {
   if (!caster || !opp) return null;
   if (caster.charId === 'rocky') {
     const emptyIslands = getEmptyPurchasableIslands();
-    return emptyIslands.length > 0 ? emptyIslands[Math.floor(Math.random() * emptyIslands.length)].id : null;
+    if (emptyIslands.length > 0) {
+      return emptyIslands[Math.floor(Math.random() * emptyIslands.length)].id;
+    }
+    const oppOwned = getOwnedIslands(opp).sort((a, b) => getEffectiveCost(a) - getEffectiveCost(b) || a.id.localeCompare(b.id));
+    return oppOwned.length > 0 ? oppOwned[0].id : null;
   }
   if (caster.charId === 'zimilu') {
     return pickZimiluTargetIsland(opp).island?.id || null;
@@ -3277,16 +3896,30 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
     resultText = `${caster.shortName}強勢徵收${opp.shortName} $${charge.paid.toLocaleString()} 並獲得 +$500 幸運紅包，天降黃金雨大豐收！`;
   } else if (caster.charId === 'rocky') {
     const emptyIslands = getEmptyPurchasableIslands();
-    const pickedEmpty =
-      (forcedTargetIslandId && world.islandById.get(forcedTargetIslandId)) ||
-      (emptyIslands.length > 0 ? emptyIslands[Math.floor(Math.random() * emptyIslands.length)] : null);
-    if (pickedEmpty && ownership.get(pickedEmpty.id) === undefined) {
+    const forcedIsl = forcedTargetIslandId ? world.islandById.get(forcedTargetIslandId) : null;
+    if (emptyIslands.length > 0) {
+      const pickedEmpty =
+        (forcedIsl && ownership.get(forcedIsl.id) === undefined ? forcedIsl : null) ||
+        emptyIslands[Math.floor(Math.random() * emptyIslands.length)];
       pendingSkillAction = { type: 'rocky_claim', island: pickedEmpty, caster };
       resultText = `${caster.shortName}探險發現無主空地「${pickedEmpty.name}」，即將飛奔過去插上專屬旗幟！`;
     } else {
-      caster.money += 1500;
-      pendingSkillAction = { type: 'rocky_cash', caster };
-      resultText = `場上已無無主空地，${caster.shortName}發掘深海秘寶，直接獲得 +$1,500 探險獎金！`;
+      const oppOwned = getOwnedIslands(opp).sort(
+        (a, b) => getEffectiveCost(a) - getEffectiveCost(b) || a.id.localeCompare(b.id)
+      );
+      const cheapest =
+        (forcedIsl && ownership.get(forcedIsl.id) === opp.id ? forcedIsl : null) || oppOwned[0] || null;
+      const halfPrice = cheapest ? Math.round(getEffectiveCost(cheapest) * 0.5) : Infinity;
+      if (cheapest && caster.money >= halfPrice) {
+        caster.money -= halfPrice;
+        opp.money += halfPrice;
+        pendingSkillAction = { type: 'rocky_seize', island: cheapest, caster, opp, halfPrice };
+        resultText = `場上已無空地！${caster.shortName}發動 50% 半價（$${halfPrice.toLocaleString()}）強制徵收對手最便宜地產「${cheapest.name}」！`;
+      } else {
+        caster.money += 1000;
+        pendingSkillAction = { type: 'rocky_cash', caster, amount: 1000 };
+        resultText = `場上已無空地且現金不足半價徵收，${caster.shortName}挖掘寶箱改獲 +$1,000 探險獎金！`;
+      }
     }
   } else if (caster.charId === 'zimilu') {
     const forcedIsl = forcedTargetIslandId ? world.islandById.get(forcedTargetIslandId) : null;
@@ -3309,20 +3942,20 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
     if (targetIsl) {
       zimiluPurifiedHistory.add(targetIsl.id);
     }
-    const drainCharge = chargePlayerMoney(opp, 1200, '紫米露星光吸金', { beneficiary: caster });
+    const drainCharge = chargePlayerMoney(opp, 1000, '紫米露星光吸金', { beneficiary: caster });
     pendingSkillAction = { type: 'zimilu', caster, opp, drain: drainCharge.paid, purifyIsland: targetIsl, resetHistory };
     resultText = targetIsl
-      ? `${resetHistory ? '🔮 所有土地皆曾淨化・魔力重置再輪換！' : ''}施展星光逆轉咒！吸取${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣，並保證鎖定全新目標「${targetIsl.name}」淨化收旗！`
+      ? `${resetHistory ? '🔮 所有土地皆曾施咒・名單已重置！' : ''}施展星光逆轉咒！吸取${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣，並為「${targetIsl.name}」張開 1 回合星光逆轉結界（禁收租與收購，紫米露踩上反獲 50% 回饋）！`
       : `吸取了${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣！（對方目前尚無地產）`;
     if (resetHistory) {
-      showToast('🔮 紫米露：對手所有土地皆已淨化過一輪，已重置非重複鎖定名單！');
+      showToast('🔮 紫米露：對手所有土地皆已施放過一輪，已重置非重複名單！');
     }
   } else {
     const prevCount = caster.freeRentShields;
     caster.money += 1000;
     caster.freeRentShields = Math.min(3, caster.freeRentShields + 3);
     pendingSkillAction = { type: 'afu_shield', caster, prevCount, nextCount: caster.freeRentShields };
-    resultText = `立即獲得 +$1,000 補償金，並環身展開 ${caster.freeRentShields} 層大亨免租防護盾！`;
+    resultText = `立即獲得 +$1,000 補償金，並展開 ${caster.freeRentShields} 層大亨免租盾（每次免租還會向地主收取地價 20% 回饋金）！`;
   }
 
   audio.playSkillActivate();
@@ -3353,12 +3986,14 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
     closeSkillFxBtn.textContent = `⏳ 等待 ${caster.shortName} 繼續技能演出…`;
   } else if (pendingSkillAction?.type === 'rocky_claim') {
     closeSkillFxBtn.textContent = isEnemyCast ? '🏁 觀看對手佔地插旗！' : '🏴 前往空地插上旗幟！';
+  } else if (pendingSkillAction?.type === 'rocky_seize') {
+    closeSkillFxBtn.textContent = isEnemyCast ? '😱 觀看對手半價強制徵收！' : '🏴 半價強徵對手地產！';
   } else if (pendingSkillAction?.type === 'rich_coins') {
     closeSkillFxBtn.textContent = isEnemyCast ? '💸 觀看黃金金幣雨！' : '🪙 召喚頭頂金幣雨！';
   } else if (pendingSkillAction?.type === 'afu_shield') {
     closeSkillFxBtn.textContent = isEnemyCast ? '🛡️ 觀看對手三層護盾！' : '🛡️ 環繞展開三重防護盾！';
   } else if (pendingSkillAction?.type === 'zimilu' && pendingSkillAction.purifyIsland) {
-    closeSkillFxBtn.textContent = isEnemyCast ? '😱 觀看對手星光收旗！' : '🔮 觀看星光收旗！';
+    closeSkillFxBtn.textContent = isEnemyCast ? '😱 觀看星光逆轉結界！' : '🔮 施放星光逆轉結界！';
   } else {
     closeSkillFxBtn.textContent = isEnemyCast ? '⚡ 接招！繼續對決' : '✨ 太帥啦！繼續冒險';
   }
@@ -3431,14 +4066,40 @@ function executeCloseSkillFx() {
         }, 700);
       }, { isMine });
     }, 620);
+  } else if (action.type === 'rocky_seize') {
+    const targetIsl = action.island;
+    const runSeize = () => {
+      const flagPos = world.getFlagWorldPos(targetIsl.id);
+      flyTo(
+        flagPos.clone().add(new THREE.Vector3(3.4, 3.6, 4.8)),
+        flagPos.clone().add(new THREE.Vector3(0, 0.55, 0))
+      );
+      updateGameHUD(`🏴 支付 50% 半價徵收「${targetIsl.name}」…`);
+      setTimeout(() => {
+        ownership.set(targetIsl.id, caster.id);
+        audio.playBuyProperty();
+        const isMine = isLocal2P() ? caster.id === 0 : isPlayerLocal(caster);
+        world.animatePlantIslandOwner(targetIsl.id, caster.color, () => {
+          applyIslandOwnershipVisual(targetIsl.id, caster.id);
+          updateGameHUD(`🏴 「${targetIsl.name}」已改插 ${caster.shortName} 旗幟！`);
+          showToast(`🏴 ${caster.charName} 以半價 $${action.halfPrice.toLocaleString()} 成功徵收「${targetIsl.name}」！`);
+          setTimeout(() => {
+            focusOnPlayer(caster);
+            finishSkillFlow();
+          }, 700);
+        }, { isMine });
+      }, 620);
+    };
+    playCoinTransferSequence(caster, action.opp, runSeize);
   } else if (action.type === 'rocky_cash') {
+    const cashGain = action.amount || 1000;
     const rPos = caster.token.mesh.position.clone();
     flyTo(
       rPos.clone().add(new THREE.Vector3(4.2, 4.4, 6.2)),
       rPos.clone().add(new THREE.Vector3(0, 1.05, 0))
     );
-    updateGameHUD(`🪙 ${caster.shortName} 發現深海秘寶 +$1,500！`);
-    showToast(`🪙 ${caster.charName} 獲得 +$1,500 探險金幣雨！`);
+    updateGameHUD(`🪙 ${caster.shortName} 獲得 +$${cashGain.toLocaleString()} 探險獎金！`);
+    showToast(`🪙 ${caster.charName} 獲得 +$${cashGain.toLocaleString()} 探險金幣雨！`);
     setTimeout(() => {
       audio.playCoinBurst(9, 0.9);
       audio.playPassGo();
@@ -3517,7 +4178,7 @@ function executeCloseSkillFx() {
       }
     };
   } else if (action.type === 'zimilu') {
-    const runPurify = () => {
+    const runBarrier = () => {
       if (!action.purifyIsland) {
         finishSkillFlow();
         return;
@@ -3528,29 +4189,37 @@ function executeCloseSkillFx() {
         flagPos.clone().add(new THREE.Vector3(3.1, 3.4, 4.4)),
         flagPos.clone().add(new THREE.Vector3(0, 0.55, 0))
       );
-      updateGameHUD(`🔮 「${targetIsl.name}」星光收旗中…`);
-      showToast(`🔮 ${caster.charName} 的星光逆轉咒命中！正在收掉「${targetIsl.name}」旗幟…`);
+      updateGameHUD(`🔮 「${targetIsl.name}」施放星光逆轉結界…`);
+      showToast(`🔮 ${caster.charName} 的星光逆轉結界鎖定「${targetIsl.name}」！`);
 
       setTimeout(() => {
         audio.playFlagVanish();
-        world.animateRemoveIslandOwner(targetIsl.id, () => {
-          ownership.delete(targetIsl.id);
-          applyIslandOwnershipVisual(targetIsl.id, null);
-          updateGameHUD(`✨ 「${targetIsl.name}」旗幟已收除！變回空地！`);
-          showToast(`✨ 「${targetIsl.name}」已被 ${caster.charName} 淨化回空地！`);
-          setTimeout(() => {
-            if (caster) focusOnPlayer(caster);
-            finishSkillFlow();
-          }, 750);
+        starlightBarriers.set(targetIsl.id, {
+          casterId: caster.id,
+          ownerId: action.opp.id,
+          turnsLeft: 2,
+          appliedOnHalfTurn: completedHalfTurns
         });
+        syncIslandStatusVisual(targetIsl.id);
+        const spot = world.landmarkSpots.get(targetIsl.id);
+        if (spot) {
+          world.spawnBurst(spot.roofWorld, [0xc084fc, 0xfacc15, 0xffffff], 28);
+          world.spawnShockwave(flagPos, 0xc084fc);
+        }
+        updateGameHUD(`🔮 「${targetIsl.name}」星光逆轉結界生效中（1 回合）！`);
+        showToast(`🔮 「${targetIsl.name}」進入 1 回合星光逆轉結界！`);
+        setTimeout(() => {
+          if (caster) focusOnPlayer(caster);
+          finishSkillFlow();
+        }, 800);
       }, 650);
     };
 
     if (action.drain > 0 && action.opp) {
       updateGameHUD(`💜 從 ${action.opp.shortName} 吸取 $${action.drain.toLocaleString()} 魔力金幣…`);
-      playCoinTransferSequence(action.opp, caster, runPurify);
+      playCoinTransferSequence(action.opp, caster, runBarrier);
     } else {
-      runPurify();
+      runBarrier();
     }
   } else {
     finishSkillFlow();
@@ -3640,10 +4309,43 @@ function handleMultiplayerMessage(msg) {
       }
       if (awaitingRemoteTurnAck) {
         awaitingRemoteTurnAck = false;
-        endTurn();
+        const p = players[msg.playerIdx];
+        const isl = p ? ISLANDS[p.tileIdx] : null;
+        const oid = isl ? ownership.get(isl.id) : undefined;
+        if (p && isl && oid !== undefined && oid !== p.id && !isPlayerBankrupt(p)) {
+          maybeOfferAcquisition(p, players[oid], isl, endTurn);
+        } else {
+          endTurn();
+        }
       } else {
         pendingRemoteTurnAck = true;
       }
+      break;
+    case 'acquire_decision': {
+      const p = players[msg.playerIdx];
+      const isl = world.islandById.get(msg.islandId);
+      if (!p || !isl) return;
+      if (awaitingRemoteAcquire && awaitingRemoteAcquire.playerIdx === msg.playerIdx && awaitingRemoteAcquire.islandId === msg.islandId) {
+        const { ownerId, onDone } = awaitingRemoteAcquire;
+        awaitingRemoteAcquire = null;
+        if (msg.acquire && players[ownerId]) {
+          executeLandAcquisition(p, players[ownerId], isl);
+        }
+        setTimeout(() => {
+          if (onDone) onDone();
+        }, 450);
+      } else {
+        pendingRemoteAcquire = msg;
+      }
+      break;
+    }
+    case 'headline_news':
+      if (msg.spec) {
+        applyHeadlineNewsSpec(msg.spec, pendingAfterNews || (() => advanceTurnAfterChecks()), { localControlsModal: false });
+      }
+      break;
+    case 'close_news_fx':
+      proceedCloseNewsFx();
       break;
     case 'cast_skill':
       castCharacterSkill(msg.casterIdx, () => updateGameHUD(`⏳ 等待 ${players[currentTurn]?.name} 擲骰子…`), msg.targetIslandId || null);
@@ -3996,6 +4698,47 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
       document.body.dataset.debugResult = JSON.stringify(res);
       updateGameHUD(`DiceDistCheck:${JSON.stringify(res)}`);
     }
+    if (e.altKey && e.shiftKey && e.code === 'KeyN') {
+      const spec = pickHeadlineNewsSpec();
+      applyHeadlineNewsSpec(spec, () => advanceTurnAfterChecks(), { localControlsModal: true });
+      document.body.dataset.debugResult = JSON.stringify({
+        newsId: spec.newsId,
+        activeNewsBuff,
+        treasureFestivalActive,
+        overlayVisible: !newsOverlayEl.classList.contains('hidden')
+      });
+    }
+    if (e.altKey && e.shiftKey && e.code === 'KeyK') {
+      if (players[0] && players[1]) {
+        const islIdx = ISLANDS.findIndex((x) => x.id === 'candy_town');
+        const targetIsl = ISLANDS[islIdx];
+        ownership.set('candy_town', 1);
+        acquireProtectedIslands.delete('candy_town');
+        starlightBarriers.delete('candy_town');
+        stormBlockedIslands.delete('candy_town');
+        acquiredThisTurn = false;
+        syncAllIslandOwnershipVisuals();
+        players[0].money = 5000;
+        players[0].freeRentShields = 0;
+        players[0].tileIdx = islIdx;
+        players[0].token.mesh.position.copy(axialToWorld(targetIsl.q, targetIsl.r, targetIsl.elevation + 0.2)).add(players[0].offset);
+        currentTurn = 0;
+        maybeOfferAcquisition(players[0], players[1], targetIsl, () => updateGameHUD('收購測試完成'));
+      }
+    }
+    if (e.altKey && e.shiftKey && e.code === 'KeyV') {
+      window.__debugTestSkillByChar('rocky');
+      ISLANDS.filter((x) => x.cost > 0).forEach((x, idx) => {
+        ownership.set(x.id, idx === 0 ? 1 : 0);
+      });
+      syncAllIslandOwnershipVisuals();
+      players[0].money = 5000;
+    }
+    if (e.altKey && e.shiftKey && e.code === 'KeyJ') {
+      window.__debugTestSkillByChar('zimilu');
+      ownership.set('candy_town', 1);
+      syncAllIslandOwnershipVisuals();
+    }
     if (e.altKey && e.shiftKey && e.code === 'KeyO') {
       if (players[0] && players[1]) {
         ownership.clear();
@@ -4054,9 +4797,10 @@ if (toggleHudBtn && monopolyBarEl) {
   toggleHudBtn.addEventListener('click', () => {
     hudCollapsed = !hudCollapsed;
     monopolyBarEl.classList.toggle('collapsed', hudCollapsed);
+    if (stageEl) stageEl.classList.toggle('hud-collapsed', hudCollapsed);
     toggleHudBtn.setAttribute('aria-expanded', hudCollapsed ? 'false' : 'true');
     if (hudToggleArrowEl) hudToggleArrowEl.textContent = hudCollapsed ? '▴' : '▾';
-    if (hudToggleTextEl) hudToggleTextEl.textContent = hudCollapsed ? '展開狀態欄' : '收起';
+    if (hudToggleTextEl) hudToggleTextEl.textContent = hudCollapsed ? '展開控制列' : '收起';
     if (hudCollapsed && emotePickerEl && emoteToggleBtn) {
       emotePickerEl.classList.add('hidden');
       emoteToggleBtn.setAttribute('aria-expanded', 'false');

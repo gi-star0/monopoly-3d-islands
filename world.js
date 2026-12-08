@@ -284,6 +284,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
   const bounceTimers = new Map();
   const ownerFlags = new Map();
   const ownerHalos = new Map();
+  const islandStatusEffects = new Map();
   const shorelineRings = [];
 
   ISLANDS.forEach((isl) => {
@@ -2028,6 +2029,81 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     ownerFlags.set(islandId, flagGrp);
   }
 
+  function setIslandStatusEffect(islandId, effectType = null) {
+    const grp = islandGroups.get(islandId);
+    const isl = islandById.get(islandId);
+    if (!grp || !isl) return;
+
+    const existing = islandStatusEffects.get(islandId);
+    if (existing) {
+      grp.remove(existing.group);
+      existing.disposables.forEach((d) => d.dispose());
+      islandStatusEffects.delete(islandId);
+    }
+    if (!effectType) return;
+
+    const scale = isl.islandScale || 1.0;
+    const fxGrp = new THREE.Group();
+    fxGrp.position.set(0, isl.elevation + 0.28, 0);
+    const disposables = [];
+
+    const ringColor =
+      effectType === 'starlight'
+        ? 0xc084fc
+        : effectType === 'storm'
+          ? 0x0ea5e9
+          : 0xfacc15;
+    const innerColor =
+      effectType === 'starlight'
+        ? 0xfacc15
+        : effectType === 'storm'
+          ? 0x1e3a8a
+          : 0xffffff;
+
+    const outerGeo = new THREE.RingGeometry(HEX_R * 0.72 * scale, HEX_R * 0.84 * scale, 6);
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: ringColor,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+    outerMesh.rotation.x = -Math.PI / 2;
+    outerMesh.rotation.z = Math.PI / 6;
+    outerMesh.userData.nonInteractive = true;
+    fxGrp.add(outerMesh);
+    disposables.push(outerGeo, outerMat);
+
+    let spinMesh = null;
+    if (effectType === 'starlight' || effectType === 'storm') {
+      const innerGeo = new THREE.TorusGeometry(HEX_R * 0.56 * scale, 0.042, 8, 6);
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: innerColor,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false
+      });
+      spinMesh = new THREE.Mesh(innerGeo, innerMat);
+      spinMesh.rotation.x = Math.PI / 2;
+      spinMesh.position.y = 0.08;
+      spinMesh.userData.nonInteractive = true;
+      fxGrp.add(spinMesh);
+      disposables.push(innerGeo, innerMat);
+    }
+
+    fxGrp.userData.nonInteractive = true;
+    grp.add(fxGrp);
+    islandStatusEffects.set(islandId, {
+      group: fxGrp,
+      mat: outerMat,
+      spinMesh,
+      effectType,
+      phase: (isl.num || 1) * 0.7,
+      disposables
+    });
+  }
+
   function resolveIslandId(obj) {
     let curr = obj;
     while (curr) {
@@ -2303,6 +2379,13 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       const baseOp = halo.isMine ? 0.58 : 0.7;
       halo.mat.opacity = baseOp + Math.sin(elapsed * 3.0 + halo.phase) * 0.12;
     }
+    for (const fx of islandStatusEffects.values()) {
+      fx.mat.opacity = 0.58 + Math.sin(elapsed * 3.8 + fx.phase) * 0.22;
+      if (fx.spinMesh) {
+        fx.spinMesh.rotation.z += dt * (fx.effectType === 'storm' ? -1.8 : 1.3);
+        fx.spinMesh.position.y = 0.08 + Math.sin(elapsed * 3.2 + fx.phase) * 0.04;
+      }
+    }
 
     // Sharks
     for (const s of oceanSharks) {
@@ -2357,6 +2440,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     spawnCoinShower,
     spawnCoinTransfer,
     setIslandOwner,
+    setIslandStatusEffect,
     spawnBurst,
     spawnShockwave,
     update

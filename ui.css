@@ -240,6 +240,7 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
   gap: 10px;
   max-width: calc(100% - 100px);
   pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
 
 .brand-card {
@@ -336,6 +337,7 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
   display: flex;
   align-items: center;
   gap: 7px;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
 
 .audio-menu-wrap {
@@ -878,6 +880,7 @@ body.sidebar-collapsed #sidebar {
   border: 3px solid var(--line);
   box-shadow: var(--comic-shadow);
   max-width: calc(100% - 196px);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
 
 /* 專屬必殺技按鈕 (付滿5次過路費解鎖) */
@@ -956,6 +959,7 @@ body[data-theme="night"] .skill-btn.locked {
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
 
 .dice-dock-base {
@@ -3965,10 +3969,54 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 .monopoly-bar.collapsed {
-  padding: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 3px solid var(--line);
+  background: var(--cream-glass);
+  box-shadow: 4px 4px 0px var(--line);
+  gap: 10px;
+}
+
+.hud-mini-cash {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.monopoly-bar.collapsed .hud-mini-cash {
+  display: inline-flex;
+}
+
+.mini-cash-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.player-dot.mini {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #111111;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.mini-cash-item strong {
+  font-family: var(--font-mono);
+  color: #dc2626;
+}
+
+.mini-cash-sep {
+  opacity: 0.45;
+  font-weight: 900;
 }
 
 .monopoly-bar.collapsed .monopoly-bar-content {
@@ -3978,11 +4026,111 @@ body[data-theme="night"] .skill-btn.locked {
 .monopoly-bar.collapsed .hud-collapse-btn {
   position: static;
   transform: none;
-  padding: 6px 16px;
+  padding: 4px 12px;
   border-radius: 999px;
   border-bottom: 2.5px solid #111111;
-  font-size: 12px;
-  box-shadow: 3px 3px 0px #111111;
+  font-size: 11.5px;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+/* 手動收合主控制面板時同步滑出大型擲骰鈕，釋放 3D 全景空間 */
+#stage.hud-collapsed .dice-dock {
+  transform: translateY(150%) scale(0.8);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 擲骰移動期間自動清空畫面（大富翁4Fun 電影感跟隨視角） */
+.chat-feed {
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+}
+
+#stage.moving-cinematic .hud-top-left,
+#stage.moving-cinematic .hud-top-right {
+  transform: translateY(-145%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#stage.moving-cinematic .monopoly-bar {
+  transform: translateX(-50%) translateY(170%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#stage.moving-cinematic .dice-dock {
+  transform: translate(135%, 45%) scale(0.8);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#stage.moving-cinematic .chat-feed {
+  transform: translateX(-135%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 島嶼保護盾 / 星光結界 / 暴雨封鎖精簡徽章 & 頭條新聞樣式 */
+.island-status-badge {
+  display: none;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1.5px solid #111111;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.island-label[data-status="shield"] .island-status-badge {
+  display: inline-block;
+  background: #fef08a;
+  color: #854d0e;
+}
+
+.island-label[data-status="starlight"] .island-status-badge {
+  display: inline-block;
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.island-label[data-status="storm"] .island-status-badge {
+  display: inline-block;
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.top-news-pill,
+.news-buff-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.top-news-pill.hidden,
+.news-buff-pill.hidden {
+  display: none !important;
+}
+
+.news-overlay {
+  --sf-c1: #1e3a8a;
+  --sf-c2: #0284c7;
+  --sf-accent: #fde047;
+}
+
+.news-badge {
+  background: #fde047;
+  color: #1e3a8a;
+}
+
+.news-emblem .inflation-mult {
+  font-size: clamp(18px, 2.2vw, 26px);
+  letter-spacing: 0.8px;
 }
 
 .emote-control-wrap {
@@ -4444,8 +4592,13 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 5px;
   }
   .monopoly-bar.collapsed {
+    left: 50%;
     right: auto;
-    padding: 0;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+  }
+  #stage.moving-cinematic .monopoly-bar {
+    transform: translateY(170%);
   }
   .player-pill,
   .emote-toggle-btn,
@@ -4529,6 +4682,9 @@ body[data-theme="night"] .skill-btn.locked {
     width: auto;
     justify-content: flex-start;
   }
+  #stage.moving-cinematic .monopoly-bar {
+    transform: translateY(170%);
+  }
   .dice-dock {
     right: 14px;
     bottom: 14px;
@@ -4585,8 +4741,18 @@ body[data-theme="night"] .skill-btn.locked {
     justify-content: flex-start;
   }
   .monopoly-bar.collapsed {
+    left: 50%;
     right: auto;
-    padding: 0;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    gap: 6px;
+  }
+  .hud-mini-cash {
+    font-size: 11px;
+    gap: 5px;
+  }
+  #stage.moving-cinematic .monopoly-bar {
+    transform: translateY(170%);
   }
   .monopoly-bar-content {
     gap: 5px;

@@ -35,6 +35,7 @@
             <span id="world-clock-time">08:00</span>
             <span class="world-clock-phase" id="world-clock-phase">白天</span>
           </div>
+          <div class="top-news-pill hidden" id="top-news-pill" title="目前生效中的浮島頭條新聞">📰 頭條新聞</div>
         </div>
       </header>
 
@@ -107,12 +108,17 @@
         <div class="dice-result-badge" id="dice-result-badge">🎲 擲骰中…</div>
       </div>
 
-      <!-- 大富翁遊戲控制列 (支援收起 / 展開) -->
+      <!-- 大富翁遊戲控制列 (支援手動收合精簡膠囊 / 展開 / 移動時自動清空) -->
       <div class="monopoly-bar" id="monopoly-bar">
-        <button type="button" class="hud-collapse-btn" id="btn-toggle-hud" aria-expanded="true" title="收起或展開下方狀態欄">
+        <button type="button" class="hud-collapse-btn" id="btn-toggle-hud" aria-expanded="true" title="收合或展開操作控制面板">
           <span id="hud-toggle-arrow">▾</span>
           <span id="hud-toggle-text">收起</span>
         </button>
+        <div class="hud-mini-cash" id="hud-mini-cash" aria-live="polite">
+          <span class="mini-cash-item"><span class="player-dot mini" id="mini-p1-dot" style="background:#ef4444"></span><span id="mini-p1-name">你</span> <strong id="mini-p1-money">$5,000</strong></span>
+          <span class="mini-cash-sep">｜</span>
+          <span class="mini-cash-item"><span class="player-dot mini" id="mini-p2-dot" style="background:#0ea5e9"></span><span id="mini-p2-name">電腦</span> <strong id="mini-p2-money">$5,000</strong></span>
+        </div>
         <div class="monopoly-bar-content" id="monopoly-bar-content">
           <div class="player-pill active-turn" id="p1-pill">
             <span class="player-dot" id="p1-dot" style="background:#ff2e4c"></span>
@@ -166,6 +172,7 @@
             <span class="ai-skill-chip" id="p2-skill-chip" title="對手必殺技能充能進度">⚡0/5</span>
           </div>
           <div class="inflation-pill hidden" id="inflation-pill" title="通貨膨脹生效中：所有過路費及購買資產價格上漲 2 倍！">📈 通膨 ×2</div>
+          <div class="news-buff-pill hidden" id="news-buff-pill" title="目前生效中的浮島頭條新聞事件">📰 頭條新聞</div>
           <div class="online-room-pill hidden" id="online-room-pill" title="目前線上對戰房間代碼">🌐 房號 0000</div>
           <div class="game-status-pill" id="game-timer-pill" style="display:none; background:#ffe600; color:#111111;">⏱️ 20:00</div>
           <div class="turn-countdown-pill hidden" id="turn-countdown-pill" title="當前回合思考倒數">⏰ 10s</div>
@@ -228,6 +235,32 @@
               <h3 class="skill-fx-title">📈 通貨膨脹來襲！</h3>
               <p class="skill-fx-desc" id="inflation-fx-desc">雙方現金皆已達到 $20,000 以上，全島引發超級通膨！即日起，所有<strong>「購買資產價格」</strong>與<strong>「過路費」</strong>全面上漲 <strong>2 倍</strong>！</p>
               <button type="button" class="start-game-btn sf-confirm-btn" id="btn-close-inflation-fx">🔥 進入 2 倍通膨時代！</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 浮島頭條新聞全螢幕漫畫點點視窗 (沿用 WORLD ECONOMY EVENT 視覺架構) -->
+      <div class="skill-fx-overlay news-overlay hidden" id="news-fx-overlay" role="dialog" aria-modal="true">
+        <div class="sf-flash" aria-hidden="true"></div>
+        <div class="sf-cutin-band news-band">
+          <div class="sf-halftone-bg" aria-hidden="true"></div>
+          <div class="sf-speedlines" aria-hidden="true"></div>
+          <div class="sf-cutin-inner news-inner">
+            <div class="inflation-emblem-wrap" aria-hidden="true">
+              <div class="sf-art-aura"></div>
+              <div class="inflation-emblem news-emblem">
+                <span class="inflation-emoji" id="news-fx-emoji">📰</span>
+                <span class="inflation-mult" id="news-fx-tag">HEADLINE</span>
+                <span class="inflation-coins">🏝️✨🗞️</span>
+              </div>
+            </div>
+            <div class="sf-cutin-copy">
+              <div class="skill-fx-badge news-badge">📰 BREAKING NEWS !!・浮島頭條新聞</div>
+              <div class="skill-fx-caster" id="news-fx-round">第 4 回合全域隨機事件！</div>
+              <h3 class="skill-fx-title" id="news-fx-title">📰 浮島頭條新聞！</h3>
+              <p class="skill-fx-desc" id="news-fx-desc"></p>
+              <button type="button" class="start-game-btn sf-confirm-btn" id="btn-close-news-fx">📰 知道了！繼續冒險</button>
             </div>
           </div>
         </div>
