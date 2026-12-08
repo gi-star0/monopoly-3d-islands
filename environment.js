@@ -98,7 +98,7 @@ const HOUR_KEYFRAMES = [
 
 export function getTimePhase(hour) {
   const h = ((hour % 24) + 24) % 24;
-  if (h >= 5 && h < 8) return { key: 'dawn', label: '清晨', icon: '🌅' };
+  if (h >= 5 && h < 8) return { key: 'dawn', label: '凌晨', icon: '🌅' };
   if (h >= 8 && h < 17) return { key: 'day', label: '白天', icon: '☀️' };
   if (h >= 17 && h < 19) return { key: 'dusk', label: '黃昏', icon: '🌇' };
   return { key: 'night', label: '夜晚', icon: '🌙' };

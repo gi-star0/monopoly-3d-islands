@@ -131,7 +131,6 @@ const world = createWorld(scene, env, renderer, {
 });
 
 const worldClockIconEl = document.getElementById('world-clock-icon');
-const worldClockTimeEl = document.getElementById('world-clock-time');
 const worldClockPhaseEl = document.getElementById('world-clock-phase');
 
 let worldHour = 8;
@@ -140,14 +139,12 @@ function applyWorldHour(hour, { playSound = false } = {}) {
   worldHour = ((hour % 24) + 24) % 24;
   env.setWorldHour(worldHour);
   const phase = env.getTimePhase(worldHour);
-  const timeStr = `${String(worldHour).padStart(2, '0')}:00`;
   worldClockIconEl.textContent = phase.icon;
-  worldClockTimeEl.textContent = timeStr;
   worldClockPhaseEl.textContent = phase.label;
   document.body.dataset.worldHour = String(worldHour);
   audio.setTimeOfDay(phase.key);
   if (playSound) audio.playTimeShift(phase.key);
-  return `${phase.icon} ${timeStr}（${phase.label}）`;
+  return `${phase.icon} ${phase.label}`;
 }
 
 function advanceWorldHour() {
@@ -528,7 +525,7 @@ let titleDismissed = false;
 
 const LOADING_TIPS = [
   { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：里奇的「黃金大撒幣」可強徵對手現金並降下黃金雨！' },
-  { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：每次經過或踩到「GO 起點」可領 +$2,000 與推進世界時間！' },
+  { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：每次經過或踩到「GO 起點」可領 +$2,000 與切換日夜天色！' },
   { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：洛奇的「探險大佔地」可直接搶下 1 座無主空地插旗收租！' },
   { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：點擊右上角「👁️ 島名」與下方「收起」，可隨時隱藏名牌享受純淨 3D 風景！' },
   { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：點擊狀態欄的「😊 表情」，能發送喜怒哀樂互動氣泡給好友看喔！' },
@@ -1126,7 +1123,6 @@ if (btnReconnectAiEl) {
         opp.isAI = true;
         opp.name = `電腦 (${opp.charName})`;
         opp.shortName = '電腦';
-        p2NameEl.textContent = opp.name;
       }
       updateGameHUD('🤖 已轉為電腦 AI 接手繼續對戰！');
       showToast('🤖 已由電腦接手繼續這場大富翁！');
@@ -1523,17 +1519,12 @@ function renderCharSelect() {
 }
 renderCharSelect();
 
-const p1NameEl = document.getElementById('p1-name');
-const p2NameEl = document.getElementById('p2-name');
-const p1DotEl = document.getElementById('p1-dot');
-const p2DotEl = document.getElementById('p2-dot');
-const p1MoneyEl = document.getElementById('p1-money');
-const p2MoneyEl = document.getElementById('p2-money');
-const p1PillEl = document.getElementById('p1-pill');
-const p2PillEl = document.getElementById('p2-pill');
-const p1ShieldChipEl = document.getElementById('p1-shield-chip');
-const p2ShieldChipEl = document.getElementById('p2-shield-chip');
-const p2SkillChipEl = document.getElementById('p2-skill-chip');
+const activePlayerPillEl = document.getElementById('active-player-pill');
+const activePlayerDotEl = document.getElementById('active-player-dot');
+const activePlayerAvatarEl = document.getElementById('active-player-avatar');
+const activePlayerNameEl = document.getElementById('active-player-name');
+const activePlayerMoneyEl = document.getElementById('active-player-money');
+const activePlayerShieldChipEl = document.getElementById('active-player-shield-chip');
 const inflationPillEl = document.getElementById('inflation-pill');
 const diceDockEl = document.getElementById('dice-dock');
 const rollDiceBtn = document.getElementById('btn-roll-dice');
@@ -1556,7 +1547,6 @@ const newsFxRoundEl = document.getElementById('news-fx-round');
 const newsFxTitleEl = document.getElementById('news-fx-title');
 const newsFxDescEl = document.getElementById('news-fx-desc');
 const closeNewsFxBtn = document.getElementById('btn-close-news-fx');
-const newsBuffPillEl = document.getElementById('news-buff-pill');
 const topNewsPillEl = document.getElementById('top-news-pill');
 const labelsContainerEl = document.getElementById('labels');
 const monopolyBarEl = document.getElementById('monopoly-bar');
@@ -1578,8 +1568,6 @@ const emotePickerEl = document.getElementById('emote-picker');
 const emoteChatInputEl = document.getElementById('emote-chat-input');
 const sendChatBtn = document.getElementById('btn-send-chat');
 const chatFeedEl = document.getElementById('chat-feed');
-const p1AvatarEl = document.getElementById('p1-avatar');
-const p2AvatarEl = document.getElementById('p2-avatar');
 const gameStatusEl = document.getElementById('game-status');
 
 const gameModalEl = document.getElementById('game-modal');
@@ -1594,6 +1582,7 @@ const modalActionsEl = document.getElementById('modal-actions');
 const VALID_EMOTE_CHARS = new Set(['richie', 'rocky', 'zimilu', 'afu']);
 const VALID_EMOTE_MOODS = new Set(['normal', 'happy', 'angry', 'sad', 'shock']);
 const hudAvatarMoodTimers = new Map();
+const playerCurrentMood = ['normal', 'normal'];
 
 function getEmoteUrl(charId, mood = 'normal') {
   const safeChar = VALID_EMOTE_CHARS.has(charId) ? charId : 'richie';
@@ -1601,30 +1590,29 @@ function getEmoteUrl(charId, mood = 'normal') {
   return `./assets/emote_${safeChar}_${safeMood}.png`;
 }
 
-function getHudAvatarElForPlayer(playerIdx) {
-  if (!players.length) return null;
-  const leftId = isLocal2P() ? players[0]?.id : getLocalPlayer()?.id;
-  return playerIdx === leftId ? p1AvatarEl : p2AvatarEl;
-}
-
 function setPlayerHudMood(playerIdx, mood = 'normal', durationMs = 2600) {
   const player = players[playerIdx];
-  const img = getHudAvatarElForPlayer(playerIdx);
-  if (!player || !img) return;
+  if (!player) return;
   const safeMood = VALID_EMOTE_MOODS.has(mood) ? mood : 'normal';
-  const nextUrl = getEmoteUrl(player.charId, safeMood);
-  img.src = nextUrl;
-  img.alt = `${player.charName} ${safeMood}`;
-  img.classList.remove('react-pop');
-  void img.offsetWidth;
-  img.classList.add('react-pop');
+  playerCurrentMood[playerIdx] = safeMood;
+  if (activePlayerAvatarEl && playerIdx === currentTurn) {
+    activePlayerAvatarEl.src = getEmoteUrl(player.charId, safeMood);
+    activePlayerAvatarEl.alt = `${player.charName} ${safeMood}`;
+    activePlayerAvatarEl.classList.remove('react-pop');
+    void activePlayerAvatarEl.offsetWidth;
+    activePlayerAvatarEl.classList.add('react-pop');
+  }
   const prevTimer = hudAvatarMoodTimers.get(playerIdx);
   if (prevTimer) clearTimeout(prevTimer);
   if (durationMs > 0) {
     const timer = setTimeout(() => {
       hudAvatarMoodTimers.delete(playerIdx);
-      if (gameOver || !players[playerIdx]) return;
-      img.src = getEmoteUrl(players[playerIdx].charId, 'normal');
+      playerCurrentMood[playerIdx] = 'normal';
+      if (gameOver || !players[playerIdx] || !activePlayerAvatarEl) return;
+      if (playerIdx === currentTurn) {
+        activePlayerAvatarEl.src = getEmoteUrl(players[playerIdx].charId, 'normal');
+        activePlayerAvatarEl.alt = `${players[playerIdx].charName}頭像`;
+      }
     }, durationMs);
     hudAvatarMoodTimers.set(playerIdx, timer);
   } else {
@@ -1634,19 +1622,17 @@ function setPlayerHudMood(playerIdx, mood = 'normal', durationMs = 2600) {
 
 function updateHudAvatars(resetMood = true) {
   if (!players.length) return;
-  const leftP = isLocal2P() ? players[0] : getLocalPlayer();
-  const rightP = isLocal2P() ? players[1] : getOpponentPlayer();
   if (resetMood) {
     for (const timer of hudAvatarMoodTimers.values()) clearTimeout(timer);
     hudAvatarMoodTimers.clear();
+    playerCurrentMood[0] = 'normal';
+    playerCurrentMood[1] = 'normal';
   }
-  if (p1AvatarEl && leftP) {
-    p1AvatarEl.src = getEmoteUrl(leftP.charId, 'normal');
-    p1AvatarEl.alt = `${leftP.charName}頭像`;
-  }
-  if (p2AvatarEl && rightP) {
-    p2AvatarEl.src = getEmoteUrl(rightP.charId, 'normal');
-    p2AvatarEl.alt = `${rightP.charName}頭像`;
+  const activeP = players[currentTurn] || players[0];
+  if (activePlayerAvatarEl && activeP) {
+    const mood = playerCurrentMood[activeP.id] || 'normal';
+    activePlayerAvatarEl.src = getEmoteUrl(activeP.charId, mood);
+    activePlayerAvatarEl.alt = `${activeP.charName}頭像`;
   }
 }
 
@@ -1823,12 +1809,12 @@ function initPlayersWithSelection(forcedHostCharIdx = null, forcedGuestCharIdx =
     p.token.mesh.position.copy(axialToWorld(startIsl.q, startIsl.r, startIsl.elevation + 0.2)).add(p.offset);
   });
 
-  const me = getLocalPlayer();
-  const opp = getOpponentPlayer();
-  p1NameEl.textContent = me.name;
-  p2NameEl.textContent = opp.name;
-  p1DotEl.style.background = me.color;
-  p2DotEl.style.background = opp.color;
+  const initActive = players[currentTurn] || players[0];
+  if (initActive) {
+    if (activePlayerNameEl) activePlayerNameEl.textContent = initActive.name;
+    if (activePlayerDotEl) activePlayerDotEl.style.background = initActive.color;
+    if (activePlayerMoneyEl) activePlayerMoneyEl.textContent = `$${initActive.money.toLocaleString()}`;
+  }
   updateHudAvatars(true);
   refreshEmotePickerStickers();
 }
@@ -1837,20 +1823,37 @@ function updateGameHUD(statusText) {
   if (!players.length) return;
   const leftP = isLocal2P() ? players[0] : getLocalPlayer();
   const rightP = isLocal2P() ? players[1] : getOpponentPlayer();
-  const ctrlP = getActiveLocalController();
-  p1MoneyEl.textContent = `$${leftP.money.toLocaleString()}`;
-  p2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
-  if (miniP1NameEl) miniP1NameEl.textContent = leftP.shortName;
-  if (miniP1MoneyEl) miniP1MoneyEl.textContent = `$${leftP.money.toLocaleString()}`;
-  if (miniP1DotEl) miniP1DotEl.style.background = leftP.color;
-  if (miniP2NameEl) miniP2NameEl.textContent = rightP.shortName;
-  if (miniP2MoneyEl) miniP2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
-  if (miniP2DotEl) miniP2DotEl.style.background = rightP.color;
-  p1PillEl.classList.toggle('active-turn', currentTurn === leftP.id && !gameOver);
-  p2PillEl.classList.toggle('active-turn', currentTurn === rightP.id && !gameOver);
+  const activeP = players[currentTurn] || players[0];
+  const isMyTurn = isLocalTurn();
+  if (miniP1NameEl && leftP) miniP1NameEl.textContent = leftP.shortName;
+  if (miniP1MoneyEl && leftP) miniP1MoneyEl.textContent = `$${leftP.money.toLocaleString()}`;
+  if (miniP1DotEl && leftP) miniP1DotEl.style.background = leftP.color;
+  if (miniP2NameEl && rightP) miniP2NameEl.textContent = rightP.shortName;
+  if (miniP2MoneyEl && rightP) miniP2MoneyEl.textContent = `$${rightP.money.toLocaleString()}`;
+  if (miniP2DotEl && rightP) miniP2DotEl.style.background = rightP.color;
+  if (activeP) {
+    if (activePlayerDotEl) activePlayerDotEl.style.background = activeP.color;
+    if (activePlayerNameEl) activePlayerNameEl.textContent = activeP.name;
+    if (activePlayerMoneyEl) activePlayerMoneyEl.textContent = `$${activeP.money.toLocaleString()}`;
+    if (activePlayerAvatarEl) {
+      const mood = playerCurrentMood[activeP.id] || 'normal';
+      const targetUrl = getEmoteUrl(activeP.charId, mood);
+      if (activePlayerAvatarEl.getAttribute('src') !== targetUrl) {
+        activePlayerAvatarEl.src = targetUrl;
+      }
+      activePlayerAvatarEl.alt = `${activeP.charName}頭像`;
+    }
+    if (activePlayerPillEl) {
+      activePlayerPillEl.classList.toggle('active-turn', !gameOver);
+      activePlayerPillEl.classList.toggle('is-opponent', !isMyTurn && !gameOver);
+    }
+    if (activePlayerShieldChipEl) {
+      activePlayerShieldChipEl.classList.toggle('hidden', activeP.freeRentShields <= 0);
+      activePlayerShieldChipEl.textContent = `🛡️×${activeP.freeRentShields}`;
+    }
+  }
   if (statusText) gameStatusEl.textContent = statusText;
   const activeSkip = !!players[currentTurn]?.skipTurn || isSkippingTurn;
-  const isMyTurn = isLocalTurn();
   rollDiceBtn.disabled = !isMyTurn;
   rollDiceBtn.setAttribute('aria-disabled', isMyTurn ? 'false' : 'true');
   if (diceDockEl) {
@@ -1864,30 +1867,15 @@ function updateGameHUD(statusText) {
   if (emoteToggleBtn) {
     emoteToggleBtn.disabled = !(gameStarted && !gameOver);
   }
-  if (ctrlP) {
-    const maxTolls = Math.min(5, Math.max(0, ...Object.values(ctrlP.tollPaidByTarget || {})));
-    const readyNow = ctrlP.skillReady;
+  if (activeP) {
+    const maxTolls = Math.min(5, Math.max(0, ...Object.values(activeP.tollPaidByTarget || {})));
+    const readyNow = !!activeP.skillReady;
     useSkillBtn.disabled = !(readyNow && isMyTurn);
-    useSkillBtn.classList.toggle('ready', readyNow);
+    useSkillBtn.classList.toggle('ready', readyNow && isMyTurn);
     useSkillBtn.classList.toggle('locked', !readyNow);
-    skillBtnLabelEl.textContent = readyNow ? ctrlP.skill.name : (isLocal2P() ? `${ctrlP.shortName}技能` : '必殺技能');
+    skillBtnLabelEl.textContent = readyNow ? activeP.skill.name : '必殺技能';
     skillChargePillEl.textContent = readyNow ? 'MAX!' : `${maxTolls}/5`;
-    useSkillBtn.title = `${ctrlP.skill.name}（${ctrlP.skill.condition}）：${ctrlP.skill.desc}`;
-  }
-  if (leftP && p1ShieldChipEl) {
-    p1ShieldChipEl.classList.toggle('hidden', leftP.freeRentShields <= 0);
-    p1ShieldChipEl.textContent = `🛡️×${leftP.freeRentShields}`;
-  }
-  if (rightP) {
-    if (p2ShieldChipEl) {
-      p2ShieldChipEl.classList.toggle('hidden', rightP.freeRentShields <= 0);
-      p2ShieldChipEl.textContent = `🛡️×${rightP.freeRentShields}`;
-    }
-    if (p2SkillChipEl) {
-      const oppTolls = Math.min(5, Math.max(0, ...Object.values(rightP.tollPaidByTarget || {})));
-      p2SkillChipEl.textContent = rightP.skillReady ? '⚡MAX!' : `⚡${oppTolls}/5`;
-      p2SkillChipEl.classList.toggle('ready', !!rightP.skillReady);
-    }
+    useSkillBtn.title = `${activeP.skill.name}（${activeP.skill.condition}）：${activeP.skill.desc}`;
   }
   if (inflationPillEl) {
     inflationPillEl.classList.toggle('hidden', !inflationActive);
@@ -2622,10 +2610,6 @@ function syncNewsStatusPills() {
   }
   const hasActive = parts.length > 0;
   const text = hasActive ? `📰 ${parts.join('｜')}` : '';
-  if (newsBuffPillEl) {
-    newsBuffPillEl.textContent = text;
-    newsBuffPillEl.classList.toggle('hidden', !hasActive);
-  }
   if (topNewsPillEl) {
     topNewsPillEl.textContent = text;
     topNewsPillEl.classList.toggle('hidden', !hasActive);
@@ -2973,8 +2957,8 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
         audio.playPassGo();
         audio.playCoinBurst(goBonus.doubled ? 8 : 5, 0.35);
         setPlayerHudMood(player.id, 'happy', 2600);
-        updateGameHUD(`${player.name} 通過起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2！）' : ''}！世界時間 ${newTimeLabel}`);
-        showToast(`🎉 ${player.name} 踩到起點！+$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭翻倍）' : ''}｜⏰ ${newTimeLabel}`);
+        updateGameHUD(`${player.name} 通過起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2！）' : ''}！天色：${newTimeLabel}`);
+        showToast(`🎉 ${player.name} 踩到起點！+$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭翻倍）' : ''}｜${newTimeLabel}`);
         world.spawnBurst(pB.clone().add(new THREE.Vector3(0, 1.0, 0)), [0xffe600, 0xfacc15, 0xffffff], 24);
       }
       animateSteps(player, steps - 1, onFinish, stepCounter + 1);
@@ -3324,7 +3308,7 @@ function handleLanding(player) {
       player.token.mesh.position.copy(axialToWorld(startIsl.q, startIsl.r, startIsl.elevation + 0.2)).add(player.offset);
       world.bounceIsland(startIsl.id);
       world.spawnBurst(player.token.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0)), [0xffe600, 0xff7b00, 0xffffff], 24);
-      updateGameHUD(`${player.name} 回到起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2）' : ''}！世界時間 ${newTimeLabel}`);
+      updateGameHUD(`${player.name} 回到起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2）' : ''}！天色：${newTimeLabel}`);
       focusOnPlayer(player);
       setTimeout(endTurn, 850);
     }, 800);

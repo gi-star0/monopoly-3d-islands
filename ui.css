@@ -238,7 +238,7 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: calc(100% - 100px);
+  max-width: min(720px, calc(100% - 280px));
   pointer-events: none;
   transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
@@ -282,7 +282,8 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
 .toolbar-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   pointer-events: auto;
 }
 
@@ -454,8 +455,8 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
 .world-clock-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 5px 10px;
   border-radius: 12px;
   background: var(--cream-glass);
   border: 2.5px solid var(--line);
@@ -463,12 +464,6 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
   font-size: 13px;
   font-weight: 900;
   color: var(--ink);
-}
-
-#world-clock-time {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  letter-spacing: 0.4px;
 }
 
 .world-clock-phase {
@@ -479,6 +474,18 @@ body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
   color: #111111;
   font-size: 11px;
   font-weight: 900;
+}
+
+.toolbar-row .top-timer-pill,
+.toolbar-row .turn-countdown-pill,
+.toolbar-row .online-room-pill,
+.toolbar-row .inflation-pill,
+.toolbar-row .top-news-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
 }
 
 /* Left Floating Detail Drawer */
@@ -1513,6 +1520,11 @@ body[data-theme="night"] .skill-btn.locked {
   color: #111111;
   transform: translateY(-2px) scale(1.04);
   box-shadow: 2px 2px 0px #111111;
+}
+
+.player-pill.active-turn.is-opponent {
+  background: #f8fafc;
+  color: #0f172a;
 }
 
 .player-dot {
@@ -4099,8 +4111,7 @@ body[data-theme="night"] .skill-btn.locked {
   color: #075985;
 }
 
-.top-news-pill,
-.news-buff-pill {
+.top-news-pill {
   padding: 4px 11px;
   border-radius: 999px;
   border: 2px solid #111111;
@@ -4112,8 +4123,7 @@ body[data-theme="night"] .skill-btn.locked {
   box-shadow: 2px 2px 0px #111111;
 }
 
-.top-news-pill.hidden,
-.news-buff-pill.hidden {
+.top-news-pill.hidden {
   display: none !important;
 }
 
@@ -4567,9 +4577,28 @@ body[data-theme="night"] .skill-btn.locked {
   .brand-wordmark { font-size: 10px; }
   .brand-title { font-size: 12px; }
   .brand-sub { display: none; }
-  .world-clock-pill {
+  .world-clock-pill,
+  .toolbar-row .top-timer-pill,
+  .toolbar-row .turn-countdown-pill,
+  .toolbar-row .online-room-pill,
+  .toolbar-row .inflation-pill,
+  .toolbar-row .top-news-pill {
     padding: 3px 8px;
     font-size: 11px;
+    min-height: auto;
+  }
+  .hud-top-left .toolbar-row {
+    gap: 4px;
+  }
+  .hud-top-left .world-clock-pill,
+  .hud-top-left .top-timer-pill,
+  .hud-top-left .turn-countdown-pill,
+  .hud-top-left .online-room-pill,
+  .hud-top-left .inflation-pill,
+  .hud-top-left .top-news-pill {
+    padding: 3px 8px;
+    font-size: 11px;
+    min-height: auto;
   }
   .hud-top-right {
     top: 8px;
@@ -4716,6 +4745,19 @@ body[data-theme="night"] .skill-btn.locked {
   .brand-wordmark { font-size: 10.5px; }
   .brand-title { font-size: 13px; }
   .brand-sub { display: none; }
+  .hud-top-left .toolbar-row {
+    gap: 4px;
+  }
+  .hud-top-left .world-clock-pill,
+  .hud-top-left .top-timer-pill,
+  .hud-top-left .turn-countdown-pill,
+  .hud-top-left .online-room-pill,
+  .hud-top-left .inflation-pill,
+  .hud-top-left .top-news-pill {
+    padding: 3px 8px;
+    font-size: 11px;
+    min-height: auto;
+  }
   .hud-top-right {
     top: 8px;
     right: 8px;
