@@ -86,7 +86,6 @@ ISLANDS.forEach((isl) => {
     <span>${isl.name}</span>
     <span class="island-owner-tag"></span>
     <span class="island-status-badge"></span>
-    <span class="island-label-elev">${Math.round(isl.elevation * 100)}m</span>
   `;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -236,7 +235,7 @@ const CHARACTER_ROSTER = [
     id: 'zimilu',
     name: '紫米露',
     enName: 'ZimiLu',
-    role: '紫帽斗篷魔法師・好運抽卡 65%',
+    role: '紫帽斗篷魔法師・星光結界型',
     style: 'zimilu',
     emoji: '🟣',
     colorHex: '#9333ea',
@@ -505,11 +504,11 @@ let titleDismissed = false;
 
 const LOADING_TIPS = [
   { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：里奇的「黃金大撒幣」可強徵對手現金並降下黃金雨！' },
-  { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：每次經過或踩到「GO 起點」可領 +$2,000 與切換日夜天色！' },
+  { charName: '里奇', avatar: './assets/richie_2d.png', tip: '💡 小提示：每次經過或踩到「GO 起點」皆可領取 +$2,000 獎勵！' },
   { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：洛奇的「探險大佔地」可直接搶下 1 座無主空地插旗收租！' },
-  { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：點擊右上角「👁️ 島名」與下方「收起」，可隨時隱藏名牌享受純淨 3D 風景！' },
+  { charName: '洛奇', avatar: './assets/rocky_2d.png', tip: '💡 小提示：點擊右上角「⚙️ 設定」與下方「收起」，可隨時調整顯示享受純淨 3D 風景！' },
   { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：點擊狀態欄的「😊 表情」，能發送喜怒哀樂互動氣泡給好友看喔！' },
-  { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：紫米露擁有 60% 超高好運機率抽到正面「機會 / 命運」事件卡！' },
+  { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：善用各角色專屬必殺技，在逆風時扭轉浮島戰局！' },
   { charName: '紫米露', avatar: './assets/zimilu_2d.png', tip: '💡 小提示：紫米露的「星光逆轉咒」可吸取對手金幣並淨化對方旗幟！' },
   { charName: '阿福', avatar: './assets/afu_2d.png', tip: '💡 小提示：阿福的「大亨免租盾」可展開 3 層防護盾，免付對手過路費！' },
   { charName: '阿福', avatar: './assets/afu_2d.png', tip: '💡 小提示：雙方現金皆達 $20,000 以上時，將爆發「通貨膨脹 ×2」大對決！' }
@@ -1384,8 +1383,37 @@ const charStageEl = document.getElementById('char-stage');
 const charPrevBtn = document.getElementById('btn-char-prev');
 const charNextBtn = document.getElementById('btn-char-next');
 const charCarouselDotsEl = document.getElementById('char-carousel-dots');
+const charNoDupHintEl = document.getElementById('char-no-dup-hint');
 
-function selectCharacterByIndex(clickedIdx, { isManualStep = false } = {}) {
+let charCarouselBuilt = false;
+let prevCarouselActiveIdx = -1;
+let charInfoAnimTimer = null;
+
+function notifyDuplicateCharBlocked(customMsg) {
+  showToast(customMsg || '⚠️ 雙方不可選擇相同角色，請選其他角色！');
+  if (charNoDupHintEl) {
+    charNoDupHintEl.classList.remove('shake');
+    void charNoDupHintEl.offsetWidth;
+    charNoDupHintEl.classList.add('shake');
+  }
+}
+
+function getRelSlot(idx, activeIdx, total) {
+  let rel = (idx - activeIdx + total) % total;
+  if (rel === total - 1) rel = -1;
+  else if (rel > 1) rel = 2;
+  return rel;
+}
+
+function getCharSlideDirection(oldIdx, newIdx, explicitDir, total) {
+  if (explicitDir === 1 || explicitDir === -1) return explicitDir;
+  if (oldIdx < 0 || oldIdx === newIdx) return 0;
+  const forward = (newIdx - oldIdx + total) % total;
+  const backward = (oldIdx - newIdx + total) % total;
+  return forward <= backward ? 1 : -1;
+}
+
+function selectCharacterByIndex(clickedIdx, { isManualStep = false, slideDir = 0 } = {}) {
   const isOnline = playMode === 'online' && onlineConnected;
   const isHotseat = isLocal2P();
   const peerIdx = isOnline ? (onlineRole === 'host' ? guestCharIdx : hostCharIdx) : -1;
@@ -1394,26 +1422,36 @@ function selectCharacterByIndex(clickedIdx, { isManualStep = false } = {}) {
 
   if (isOnline) {
     if (safeIdx === peerIdx) {
-      if (!isManualStep) showToast('⚠️ 好友已選擇此角色，請選另一位角色！');
+      if (!isManualStep) notifyDuplicateCharBlocked('⚠️ 雙方不可選擇相同角色，請選另一位角色！');
       return false;
     }
+    const prevIdx = onlineRole === 'host' ? hostCharIdx : guestCharIdx;
+    const resolvedDir = getCharSlideDirection(prevIdx, safeIdx, slideDir, total);
     if (onlineRole === 'host') hostCharIdx = safeIdx;
     else guestCharIdx = safeIdx;
     selectedCharIdx = safeIdx;
     mp.send({ type: 'char_select', role: onlineRole, charIdx: safeIdx });
+    renderCharSelect(resolvedDir);
+    return true;
   } else if (isHotseat) {
     const otherIdx = localPickingSlot === 0 ? localP2CharIdx : localP1CharIdx;
     if (safeIdx === otherIdx) {
-      if (!isManualStep) showToast('⚠️ 另一位玩家已選擇此角色，請選擇其他夥伴！');
+      if (!isManualStep) notifyDuplicateCharBlocked('⚠️ 雙方不可選擇相同角色，請選擇其他夥伴！');
       return false;
     }
+    const prevIdx = localPickingSlot === 0 ? localP1CharIdx : localP2CharIdx;
+    const resolvedDir = getCharSlideDirection(prevIdx, safeIdx, slideDir, total);
     if (localPickingSlot === 0) localP1CharIdx = safeIdx;
     else localP2CharIdx = safeIdx;
+    renderCharSelect(resolvedDir);
+    return true;
   } else {
+    const prevIdx = selectedCharIdx;
+    const resolvedDir = getCharSlideDirection(prevIdx, safeIdx, slideDir, total);
     selectedCharIdx = safeIdx;
+    renderCharSelect(resolvedDir);
+    return true;
   }
-  renderCharSelect();
-  return true;
 }
 
 function stepCharSelection(delta) {
@@ -1428,7 +1466,7 @@ function stepCharSelection(delta) {
   const dir = delta >= 0 ? 1 : -1;
   for (let step = 1; step <= total; step++) {
     const candidate = (currentIdx + dir * step + total) % total;
-    if (selectCharacterByIndex(candidate, { isManualStep: true })) {
+    if (selectCharacterByIndex(candidate, { isManualStep: true, slideDir: dir })) {
       audio.unlock();
       audio.playUiClick();
       return;
@@ -1461,53 +1499,42 @@ if (charStageEl) {
   });
 }
 
-function renderCharSelect() {
-  const isOnline = playMode === 'online' && onlineConnected;
-  const isHotseat = isLocal2P();
-  const activeIdx = isOnline
-    ? (onlineRole === 'host' ? hostCharIdx : guestCharIdx)
-    : isHotseat
-      ? (localPickingSlot === 0 ? localP1CharIdx : localP2CharIdx)
-      : selectedCharIdx;
-  const peerIdx = isOnline ? (onlineRole === 'host' ? guestCharIdx : hostCharIdx) : -1;
-  const total = CHARACTER_ROSTER.length;
+function ensureCharCarouselDOM() {
+  if (charCarouselBuilt) return;
+  charEntitiesEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => `
+    <button
+      type="button"
+      class="char-entity"
+      data-cidx="${idx}"
+      data-rel="2"
+      aria-label="選擇 ${c.name} ${c.enName}"
+      style="--char-glow:${c.colorHex};"
+    >
+      <span class="char-entity-aura" aria-hidden="true"></span>
+      <img class="char-entity-sprite" src="${c.cardArt}" alt="${c.name}" />
+      <span class="char-entity-nameplate" style="--badge-bg:${c.badgeBg}">
+        <span>${c.name}</span>
+        <small>${c.enName}</small>
+      </span>
+      <span class="char-entity-check" aria-hidden="true">✓</span>
+      <span class="char-entity-p1-badge" hidden>1P</span>
+      <span class="char-entity-peer-badge" hidden>好友已選</span>
+    </button>
+  `).join('');
 
-  charEntitiesEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => {
-    const isSel = idx === activeIdx;
-    const isP1 = isHotseat && idx === localP1CharIdx;
-    const isP2 = isHotseat && idx === localP2CharIdx;
-    const isPeer = isOnline && idx === peerIdx;
-    let rel = (idx - activeIdx + total) % total;
-    if (rel === total - 1) rel = -1;
-    else if (rel > 1) rel = 2;
-    return `
-      <button
-        type="button"
-        class="char-entity ${isSel ? 'active' : ''} ${isPeer || isP2 ? 'peer-picked' : ''}"
-        data-cidx="${idx}"
-        data-rel="${rel}"
-        aria-label="選擇 ${c.name} ${c.enName}"
-        style="--char-glow:${c.colorHex};"
-      >
-        <span class="char-entity-aura" aria-hidden="true"></span>
-        <img class="char-entity-sprite" src="${c.cardArt}" alt="${c.name}" />
-        <span class="char-entity-nameplate" style="--badge-bg:${c.badgeBg}">
-          <span>${c.name}</span>
-          <small>${c.enName}</small>
-        </span>
-        <span class="char-entity-check" aria-hidden="true">✓</span>
-        ${isPeer ? '<span class="char-entity-peer-badge">好友已選</span>' : ''}
-        ${isP1 ? '<span class="char-entity-p1-badge">1P</span>' : ''}
-        ${isP2 ? '<span class="char-entity-peer-badge">2P</span>' : ''}
-      </button>
-    `;
-  }).join('');
+  charEntitiesEl.querySelectorAll('.char-entity').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playUiClick();
+      selectCharacterByIndex(Number(btn.dataset.cidx));
+    });
+  });
 
   if (charCarouselDotsEl) {
     charCarouselDotsEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => `
       <button
         type="button"
-        class="char-carousel-dot ${idx === activeIdx ? 'active' : ''}"
+        class="char-carousel-dot"
         data-dot-cidx="${idx}"
         aria-label="切換至 ${c.name}"
         style="--char-dot-color:${c.colorHex};"
@@ -1520,6 +1547,88 @@ function renderCharSelect() {
         selectCharacterByIndex(Number(dot.dataset.dotCidx));
       });
     });
+  }
+
+  charCarouselBuilt = true;
+}
+
+function renderCharSelect(slideDir = 0) {
+  ensureCharCarouselDOM();
+  const isOnline = playMode === 'online' && onlineConnected;
+  const isHotseat = isLocal2P();
+  const activeIdx = isOnline
+    ? (onlineRole === 'host' ? hostCharIdx : guestCharIdx)
+    : isHotseat
+      ? (localPickingSlot === 0 ? localP1CharIdx : localP2CharIdx)
+      : selectedCharIdx;
+  const peerIdx = isOnline ? (onlineRole === 'host' ? guestCharIdx : hostCharIdx) : -1;
+  const total = CHARACTER_ROSTER.length;
+  const resolvedDir = getCharSlideDirection(prevCarouselActiveIdx, activeIdx, slideDir, total);
+  const entityButtons = Array.from(charEntitiesEl.querySelectorAll('.char-entity'));
+
+  // Position incoming off-screen cards on the matching side before animating so wrap-around slides horizontally
+  const snappedOffscreen = [];
+  if (prevCarouselActiveIdx !== -1 && prevCarouselActiveIdx !== activeIdx && resolvedDir !== 0) {
+    entityButtons.forEach((btn) => {
+      const idx = Number(btn.dataset.cidx);
+      const oldRel = getRelSlot(idx, prevCarouselActiveIdx, total);
+      const newRel = getRelSlot(idx, activeIdx, total);
+      if (resolvedDir > 0 && newRel === 1 && oldRel === 2) {
+        btn.classList.add('no-transition');
+        btn.dataset.rel = '2';
+        snappedOffscreen.push(btn);
+      } else if (resolvedDir < 0 && newRel === -1 && oldRel === 2) {
+        btn.classList.add('no-transition');
+        btn.dataset.rel = '-2';
+        snappedOffscreen.push(btn);
+      }
+    });
+    if (snappedOffscreen.length) void charEntitiesEl.offsetWidth;
+  }
+
+  entityButtons.forEach((btn) => {
+    const idx = Number(btn.dataset.cidx);
+    const isSel = idx === activeIdx;
+    const isP1 = isHotseat && idx === localP1CharIdx;
+    const isP2 = isHotseat && idx === localP2CharIdx;
+    const isPeer = isOnline && idx === peerIdx;
+    let rel = getRelSlot(idx, activeIdx, total);
+
+    // Slide the outgoing card cleanly off the opposite edge instead of teleporting across
+    if (resolvedDir > 0 && rel === 2 && prevCarouselActiveIdx !== -1 && getRelSlot(idx, prevCarouselActiveIdx, total) === -1) {
+      rel = -2;
+    } else if (resolvedDir < 0 && rel === 2 && prevCarouselActiveIdx !== -1 && getRelSlot(idx, prevCarouselActiveIdx, total) === 1) {
+      rel = 2;
+    }
+
+    if (snappedOffscreen.includes(btn)) {
+      btn.classList.remove('no-transition');
+    }
+
+    btn.classList.toggle('active', isSel);
+    btn.classList.toggle('peer-picked', isPeer || isP2);
+    btn.dataset.rel = String(rel);
+
+    const p1Badge = btn.querySelector('.char-entity-p1-badge');
+    const peerBadge = btn.querySelector('.char-entity-peer-badge');
+    if (p1Badge) p1Badge.hidden = !isP1;
+    if (peerBadge) {
+      peerBadge.hidden = !(isPeer || isP2);
+      if (isPeer) peerBadge.textContent = '好友已選';
+      else if (isP2) peerBadge.textContent = '2P';
+    }
+  });
+
+  if (charCarouselDotsEl) {
+    charCarouselDotsEl.querySelectorAll('.char-carousel-dot').forEach((dot) => {
+      dot.classList.toggle('active', Number(dot.dataset.dotCidx) === activeIdx);
+    });
+  }
+
+  if (charNoDupHintEl) {
+    charNoDupHintEl.textContent = isOnline
+      ? '⚠️ 雙方不可選擇相同角色（連線對戰會各自選取不同夥伴）'
+      : '⚠️ 雙方不可選擇相同角色';
   }
 
   if (onlineCharBannerEl) {
@@ -1583,13 +1692,17 @@ function renderCharSelect() {
     </div>
   `;
 
-  charEntitiesEl.querySelectorAll('.char-entity').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      audio.unlock();
-      audio.playUiClick();
-      selectCharacterByIndex(Number(btn.dataset.cidx));
-    });
-  });
+  if (prevCarouselActiveIdx !== -1 && prevCarouselActiveIdx !== activeIdx && resolvedDir !== 0) {
+    charSelectedInfoEl.classList.remove('slide-next', 'slide-prev');
+    void charSelectedInfoEl.offsetWidth;
+    charSelectedInfoEl.classList.add(resolvedDir > 0 ? 'slide-next' : 'slide-prev');
+    if (charInfoAnimTimer) clearTimeout(charInfoAnimTimer);
+    charInfoAnimTimer = setTimeout(() => {
+      charSelectedInfoEl.classList.remove('slide-next', 'slide-prev');
+    }, 420);
+  }
+
+  prevCarouselActiveIdx = activeIdx;
 }
 renderCharSelect();
 
@@ -2288,9 +2401,29 @@ function getOwnedIslands(player) {
   return list;
 }
 
+const ENDURANCE_TARGET_ASSETS = 100000;
+
 function calcTotalAssets(player) {
   const propSum = getOwnedIslands(player).reduce((sum, isl) => sum + getEffectiveCost(isl), 0);
   return player.money + propSum;
+}
+
+function getEnduranceAssetVictoryReason() {
+  if (selectedGameMode !== 'endurance' || !players[0] || !players[1]) return null;
+  const a0 = calcTotalAssets(players[0]);
+  const a1 = calcTotalAssets(players[1]);
+  const hit0 = a0 >= ENDURANCE_TARGET_ASSETS;
+  const hit1 = a1 >= ENDURANCE_TARGET_ASSETS;
+  if (!hit0 && !hit1) return null;
+  if (hit0 && hit1) {
+    if (a0 === a1) {
+      return `👑 經典模式結束！雙方總資產皆已突破 $${ENDURANCE_TARGET_ASSETS.toLocaleString()}，由資產最高者奪冠！`;
+    }
+    const leader = a0 > a1 ? players[0] : players[1];
+    return `👑 經典模式勝利！${leader.name} 現金＋地產總資產率先突破 $${ENDURANCE_TARGET_ASSETS.toLocaleString()}！`;
+  }
+  const winner = hit0 ? players[0] : players[1];
+  return `👑 經典模式勝利！${winner.name} 現金＋地產總資產達到 $${calcTotalAssets(winner).toLocaleString()}（目標 $${ENDURANCE_TARGET_ASSETS.toLocaleString()}）！`;
 }
 
 function formatMMSS(sec) {
@@ -2874,7 +3007,12 @@ function tickTurnDurationMap(mapObj) {
 
 function advanceTurnAfterChecks() {
   if (isPlayerBankrupt(players[0]) || isPlayerBankrupt(players[1])) {
-    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
+    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 經典模式結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
+    return;
+  }
+  const enduranceWinReason = getEnduranceAssetVictoryReason();
+  if (enduranceWinReason) {
+    finishGameWithResult(enduranceWinReason);
     return;
   }
 
@@ -2955,7 +3093,12 @@ function endTurn() {
   }
 
   if (isPlayerBankrupt(players[0]) || isPlayerBankrupt(players[1])) {
-    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 持久賽結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
+    finishGameWithResult(selectedGameMode === 'endurance' ? '💸 經典模式結束！有玩家資產歸零破產啦！' : '💸 有玩家資產歸零破產啦！');
+    return;
+  }
+  const enduranceWinReason = getEnduranceAssetVictoryReason();
+  if (enduranceWinReason) {
+    finishGameWithResult(enduranceWinReason);
     return;
   }
 
@@ -3041,12 +3184,12 @@ function animateSteps(player, steps, onFinish, stepCounter = 0) {
       if (toIdx === 0) {
         const goBonus = consumeGoBonus(player);
         player.money += goBonus.amount;
-        const newTimeLabel = advanceWorldHour();
+        advanceWorldHour();
         audio.playPassGo();
         audio.playCoinBurst(goBonus.doubled ? 8 : 5, 0.35);
         setPlayerHudMood(player.id, 'happy', 2600);
-        updateGameHUD(`${player.name} 通過起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2！）' : ''}！天色：${newTimeLabel}`);
-        showToast(`🎉 ${player.name} 踩到起點！+$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭翻倍）' : ''}｜${newTimeLabel}`);
+        updateGameHUD(`${player.name} 通過起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2！）' : ''}！`);
+        showToast(`🎉 ${player.name} 踩到起點！+$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭翻倍）' : ''}`);
         world.spawnBurst(pB.clone().add(new THREE.Vector3(0, 1.0, 0)), [0xffe600, 0xfacc15, 0xffffff], 24);
       }
       animateSteps(player, steps - 1, onFinish, stepCounter + 1);
@@ -3295,8 +3438,7 @@ function applyChanceCardOutcome(player, isChance, isGood, pickedIdx, isLocalCont
     focusOnPlayer(player);
   }
 
-  const luckTag = player.charId === 'zimilu' ? '（✨ 紫米露好運 65%）' : '';
-  const outcomeBadge = `${isGood ? '🌟 好運事件' : '⚡ 突發考驗'}${luckTag}`;
+  const outcomeBadge = isGood ? '🌟 好運事件' : '⚡ 突發考驗';
   const fullDesc = `${picked.desc}${goDoubledNote}${actualDelta !== 0 ? `（金額變動：${actualDelta >= 0 ? `+$${actualDelta.toLocaleString()}` : `-$${Math.abs(actualDelta).toLocaleString()}`}）` : ''}`;
   const cardMood = isGood ? 'happy' : (picked.skipTurn ? 'angry' : 'sad');
   const cardEmoteKey = isGood ? 'joy' : (picked.skipTurn ? 'angry' : 'sad');
@@ -3391,12 +3533,12 @@ function handleLanding(player) {
       const goBonus = consumeGoBonus(player);
       player.tileIdx = 0;
       player.money += goBonus.amount;
-      const newTimeLabel = advanceWorldHour();
+      advanceWorldHour();
       const startIsl = ISLANDS[0];
       player.token.mesh.position.copy(axialToWorld(startIsl.q, startIsl.r, startIsl.elevation + 0.2)).add(player.offset);
       world.bounceIsland(startIsl.id);
       world.spawnBurst(player.token.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0)), [0xffe600, 0xff7b00, 0xffffff], 24);
-      updateGameHUD(`${player.name} 回到起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2）' : ''}！天色：${newTimeLabel}`);
+      updateGameHUD(`${player.name} 回到起點 +$${goBonus.amount.toLocaleString()}${goBonus.doubled ? '（💎尋寶祭×2）' : ''}！`);
       focusOnPlayer(player);
       setTimeout(endTurn, 850);
     }, 800);
@@ -4775,6 +4917,14 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
     if (e.altKey && e.shiftKey && e.code === 'KeyS') window.__debugFillSkill();
     if (e.altKey && e.shiftKey && e.code === 'KeyW') window.__debugEndGame(0);
     if (e.altKey && e.shiftKey && e.code === 'KeyB') window.__debugLowCashBuy();
+    if (e.altKey && e.shiftKey && e.code === 'KeyC') {
+      if (!players[0] || !players[1] || gameOver) return;
+      selectedGameMode = 'endurance';
+      const needed = Math.max(0, ENDURANCE_TARGET_ASSETS - calcTotalAssets(players[0]));
+      players[0].money += needed;
+      updateGameHUD(`${players[0].name} 測試達成 $${ENDURANCE_TARGET_ASSETS.toLocaleString()} 總資產！`);
+      advanceTurnAfterChecks();
+    }
     if (e.altKey && e.shiftKey && e.code === 'KeyE') window.__debugTriggerAISkill();
     if (e.altKey && e.shiftKey && e.code === 'KeyI') window.__debugTriggerInflation();
     if (e.altKey && e.shiftKey && e.code === 'KeyM') window.__debugTestInflatedBuy();
@@ -5119,23 +5269,23 @@ const MANUAL_STEPS = [
       { icon: '🤖', title: '單人模式 / 雙人同機', desc: '滑動切換即可選擇跟電腦 AI 對決，或在同一個畫面雙人輪流擲骰。' },
       { icon: '🌐', title: '4 位數房號連線', desc: '產生 4 位數字邀請碼分享給好友，斷線重連後也能直接回到原房間。' },
       { icon: '⚡', title: '快速賽（20 分鐘）', desc: '倒數結束時比較「現金 ＋ 持有地產基礎現價」，總資產最高者獲勝。' },
-      { icon: '👑', title: '持久賽（破產為止）', desc: '無時間限制全力囤地擴張，直到對手資金歸零且資產全無破產！' }
+      { icon: '👑', title: '經典模式（持久賽）', desc: '全力囤地擴張！當任一方「總資產（現金＋地產）」達到 $100,000，或對手破產時即刻獲勝！' }
     ],
-    tip: '💡 小秘訣：挑選角色後點擊中央「點數 1 骰子」即可立即進入 3D 奇幻浮島！'
+    tip: '💡 小秘訣：挑選角色後點擊「開始遊戲」即可立即進入 3D 奇幻浮島！'
   },
   {
     tag: 'STEP 2・起點與買地',
     title: '擲骰前進・買下無主浮島',
-    lead: '每人初始現金 $5,000；擲骰後視角會自動清空介面，沿浮島航道逐格跳躍移動。',
+    lead: '每人初始現金 $5,000，輪流擲骰沿浮島航道前進。',
     heroImg: './assets/emote_richie_happy.png',
     heroAlt: '里奇開心插畫',
     cards: [
-      { icon: '🏁', title: 'GO 起點獎勵 ＋$2,000', desc: '每次經過或踩上起點皆可領 +$2,000，並輪轉浮島天色（白天／黃昏／夜晚／凌晨）。' },
-      { icon: '🏝️', title: '購買空地插旗', desc: '踩到無主島嶼可查看「過路費、購買價格、收購價」，決定是否插旗成為地主。' },
+      { icon: '🏁', title: 'GO 起點獎勵 ＋$2,000', desc: '每次經過或踩上起點皆可領 +$2,000 獎勵金。' },
+      { icon: '🏝️', title: '購買空地插旗', desc: '踩到無主島嶼可決定是否購地插旗成為地主。' },
       { icon: '🌋', title: '火山噴發傳送', desc: '踩中火山溫泉將爆飛返回起點並補領起點獎金，順勢快速繞場一圈。' },
-      { icon: '🏰', title: '探監休息 1 回合', desc: '踏入積木要塞將休息 1 回合，休息期間骰子會暫時鎖定等待。' }
+      { icon: '🏰', title: '探監休息 1 回合', desc: '踏入積木要塞將休息 1 回合。' }
     ],
-    tip: '💡 操作小撇步：遊戲中隨時可按「▾ 收起」收合操作列，或按右上「👁️ 島名」開啟純淨風景！'
+    tip: '💡 操作小撇步：遊戲中隨時可按「▾ 收起」收合操作列，或開啟「⚙️ 設定」切換顯示！'
   },
   {
     tag: 'STEP 3・收租與收購',
@@ -5146,7 +5296,7 @@ const MANUAL_STEPS = [
     cards: [
       { icon: '💰', title: '35% 過路費計價', desc: '過路費依島嶼基礎地價計算（觀光熱潮或通膨期間會依倍率提高）。' },
       { icon: '🏴', title: '1.5 倍直接收購', desc: '付完過路費後可用當前地價 × 1.5 倍買下該島，收購金全額轉給原島主。' },
-      { icon: '💵', title: '嚴格現金條件', desc: '支付過路費＋收購金後剩餘現金必須大於 $0，每回合最多收購 1 次。' },
+      { icon: '💵', title: '嚴格現金條件', desc: '每回合最多收購 1 次，且不可透過抵押硬湊收購金。' },
       { icon: '🛡️', title: '1 回合保護盾', desc: '剛被收購的島嶼會顯示 🛡️護 標記，下回合內對手無法立即反收購。' }
     ],
     tip: '💡 小心搶地節奏：把握關鍵高價島嶼，避免被對手趁虛收購翻盤！'
@@ -5163,7 +5313,7 @@ const MANUAL_STEPS = [
       { img: './assets/zimilu_2d.png', title: '紫米露｜星光逆轉咒', desc: '吸取對手 $1,000，並對對手 1 座地產施放 1 回合「🔮結界」（禁收租／收購，自踩反賺 50%）。' },
       { img: './assets/afu_2d.png', title: '阿福｜大亨免租盾', desc: '立即獲得 $1,000 ＋ 3 次免付過路費護盾；每次觸發免租再向地主倒賺地價 20% 回饋！' }
     ],
-    tip: '💡 天賦差異：紫米露擁有 65% 好運機率抽中正面「機會 / 命運」事件卡！'
+    tip: '💡 充能技巧：踩到對手高價地時別氣餒，累計付滿 5 次過路費即可發動專屬必殺技反擊！'
   },
   {
     tag: 'STEP 5・全域事件與新聞',
@@ -5189,7 +5339,7 @@ const MANUAL_STEPS = [
       { icon: '🏦', title: '自動變賣抵押資產', desc: '現金歸零且仍須扣款時，系統會自動變賣最便宜的地產抵扣並跳出橫幅提醒。' },
       { icon: '💥', title: '破產判定條件', desc: '必須同時符合「所有地產資產全無」且「現金 = $0」時，才正式判定破產淘汰。' },
       { icon: '⏰', title: '回合最後 10 秒催促', desc: '當回合進入倒數 10 秒將播放滴答緊張音效與急促配樂，超時將自動結束回合。' },
-      { icon: '🏆', title: '總資產公平結算', desc: '20 分鐘快速賽結束後，所有地產一律依「當前基礎地價」計入總資產，決定浮島首富！' }
+      { icon: '🏆', title: '總資產公平結算', desc: '快速賽結束時比較總資產；經典模式達 $100,000 總資產或對手破產即獲勝，地產一律依「當前基礎地價」計價！' }
     ],
     tip: '✅ 閱讀完畢！請點擊右上角「✕」關閉說明書即可返回原畫面。'
   }
