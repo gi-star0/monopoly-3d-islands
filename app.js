@@ -1882,10 +1882,16 @@ function updateGameHUD(statusText) {
   refreshEmotePickerStickers();
 }
 
-function showModal({ badge, title, desc = '', descBullets = null, themeClass = '', emoteCharId = null, emoteMood = 'normal', emoteSpeaker = '', buttons }) {
+function showModal({ badge = '', title, desc = '', descBullets = null, themeClass = '', emoteCharId = null, emoteMood = 'normal', emoteSpeaker = '', buttons }) {
   gameModalEl.classList.remove('modal-chance', 'modal-fate');
   if (themeClass) gameModalEl.classList.add(themeClass);
-  modalBadgeEl.textContent = badge;
+  if (badge) {
+    modalBadgeEl.textContent = badge;
+    modalBadgeEl.classList.remove('hidden');
+  } else {
+    modalBadgeEl.textContent = '';
+    modalBadgeEl.classList.add('hidden');
+  }
   if (modalEmoteWrapEl && modalEmoteImgEl) {
     if (emoteCharId) {
       const safeMood = VALID_EMOTE_MOODS.has(emoteMood) ? emoteMood : 'normal';
@@ -3407,10 +3413,9 @@ function handleLanding(player) {
         const effectiveToll = getEffectiveToll(isl);
         const acquirePrice = getAcquireCost(isl);
         showModal({
-          badge: `🏝️ 空地・$${effectiveCost.toLocaleString()}${inflationActive ? ' (📈通膨×2)' : ''}`,
-          emoteCharId: player.charId,
-          emoteMood: 'normal',
-          emoteSpeaker: player.name,
+          badge: '',
+          emoteCharId: null,
+          emoteSpeaker: '',
           title: isLocal2P() ? `${player.name} 要買下「${isl.name}」嗎？` : `要買下「${isl.name}」嗎？`,
           descBullets: [
             { label: '過路費', value: `$${effectiveToll.toLocaleString()}` },
@@ -4996,7 +5001,256 @@ document.getElementById('btn-overview').addEventListener('click', () => {
   flyTo(getOverviewPos(), OVERVIEW_TARGET);
 });
 
+const MANUAL_STEPS = [
+  {
+    tag: 'STEP 1・對戰與賽制',
+    title: '選擇遊玩方式與勝利模式',
+    lead: '支援單人挑戰電腦 AI、雙人同機輪流，以及 4 位數字房號的好友即時連線對戰。',
+    heroImg: './assets/brand_logo_title.png',
+    heroAlt: '奇幻浮島標誌',
+    cards: [
+      { icon: '🤖', title: '單人模式 / 雙人同機', desc: '滑動切換即可選擇跟電腦 AI 對決，或在同一個畫面雙人輪流擲骰。' },
+      { icon: '🌐', title: '4 位數房號連線', desc: '產生 4 位數字邀請碼分享給好友，斷線重連後也能直接回到原房間。' },
+      { icon: '⚡', title: '快速賽（20 分鐘）', desc: '倒數結束時比較「現金 ＋ 持有地產基礎現價」，總資產最高者獲勝。' },
+      { icon: '👑', title: '持久賽（破產為止）', desc: '無時間限制全力囤地擴張，直到對手資金歸零且資產全無破產！' }
+    ],
+    tip: '💡 小秘訣：挑選角色後點擊中央「點數 1 骰子」即可立即進入 3D 奇幻浮島！'
+  },
+  {
+    tag: 'STEP 2・起點與買地',
+    title: '擲骰前進・買下無主浮島',
+    lead: '每人初始現金 $5,000；擲骰後視角會自動清空介面，沿浮島航道逐格跳躍移動。',
+    heroImg: './assets/emote_richie_happy.png',
+    heroAlt: '里奇開心插畫',
+    cards: [
+      { icon: '🏁', title: 'GO 起點獎勵 ＋$2,000', desc: '每次經過或踩上起點皆可領 +$2,000，並輪轉浮島天色（白天／黃昏／夜晚／凌晨）。' },
+      { icon: '🏝️', title: '購買空地插旗', desc: '踩到無主島嶼可查看「過路費、購買價格、收購價」，決定是否插旗成為地主。' },
+      { icon: '🌋', title: '火山噴發傳送', desc: '踩中火山溫泉將爆飛返回起點並補領起點獎金，順勢快速繞場一圈。' },
+      { icon: '🏰', title: '探監休息 1 回合', desc: '踏入積木要塞將休息 1 回合，休息期間骰子會暫時鎖定等待。' }
+    ],
+    tip: '💡 操作小撇步：遊戲中隨時可按「▾ 收起」收合操作列，或按右上「👁️ 島名」開啟純淨風景！'
+  },
+  {
+    tag: 'STEP 3・收租與收購',
+    title: '支付過路費・1.5 倍強制收購',
+    lead: '踩到對手已插旗的島嶼需付 35% 過路費，結算後符合條件即可發動土地收購！',
+    heroImg: './assets/emote_rocky_normal.png',
+    heroAlt: '洛奇插畫',
+    cards: [
+      { icon: '💰', title: '35% 過路費計價', desc: '過路費依島嶼基礎地價計算（觀光熱潮或通膨期間會依倍率提高）。' },
+      { icon: '🏴', title: '1.5 倍直接收購', desc: '付完過路費後可用當前地價 × 1.5 倍買下該島，收購金全額轉給原島主。' },
+      { icon: '💵', title: '嚴格現金條件', desc: '支付過路費＋收購金後剩餘現金必須大於 $0，每回合最多收購 1 次。' },
+      { icon: '🛡️', title: '1 回合保護盾', desc: '剛被收購的島嶼會顯示 🛡️護 標記，下回合內對手無法立即反收購。' }
+    ],
+    tip: '💡 小心搶地節奏：把握關鍵高價島嶼，避免被對手趁虛收購翻盤！'
+  },
+  {
+    tag: 'STEP 4・專屬必殺技',
+    title: '付滿 5 次過路費解鎖大招',
+    lead: '向同一位對手累積支付 5 次過路費即可充能至 MAX!，在自己回合發動角色專屬必殺技！',
+    heroImg: './assets/zimilu_skill_cutin.png',
+    heroAlt: '角色必殺技插畫',
+    cards: [
+      { img: './assets/richie_2d.png', title: '里奇｜黃金大撒幣', desc: '強制徵收對手 $1,500 財富回補，並額外獲得 +$500 幸運紅包（共 +$2,000）。' },
+      { img: './assets/rocky_2d.png', title: '洛奇｜探險大佔地', desc: '免費佔領 1 座空地；若無空地改以 50% 半價徵收對手最便宜地產（現金不足改得 +$1,000）。' },
+      { img: './assets/zimilu_2d.png', title: '紫米露｜星光逆轉咒', desc: '吸取對手 $1,000，並對對手 1 座地產施放 1 回合「🔮結界」（禁收租／收購，自踩反賺 50%）。' },
+      { img: './assets/afu_2d.png', title: '阿福｜大亨免租盾', desc: '立即獲得 $1,000 ＋ 3 次免付過路費護盾；每次觸發免租再向地主倒賺地價 20% 回饋！' }
+    ],
+    tip: '💡 天賦差異：紫米露擁有 65% 好運機率抽中正面「機會 / 命運」事件卡！'
+  },
+  {
+    tag: 'STEP 5・全域事件與新聞',
+    title: '機會命運・頭條新聞與通膨 ×2',
+    lead: '除了機會／命運卡片，第 4 回合起每 4 回合還會播報浮島頭條新聞，改變全場規則！',
+    heroImg: './assets/news_anchor.png',
+    heroAlt: '浮島新聞主播插畫',
+    cards: [
+      { icon: '📰', title: '8 大浮島頭條新聞', desc: '包含漲潮退稅、房市寬鬆（1.2× 收購）、暫停收購、觀光熱潮（50% 租）、暴風雨、起點雙倍、資產稅與充能潮汐。' },
+      { icon: '🃏', title: '機會與命運之島', desc: '踩到神殿或機會島將觸發隨機正負收益事件，考驗臨場應變與抗風險能力。' },
+      { icon: '📈', title: '超級通膨 ×2 時代', desc: '當雙方現金皆達 $20,000 以上立即引爆通膨，全島地價與過路費全面翻倍！' },
+      { icon: '💬', title: '表情貼圖氣泡聊天', desc: '點擊底部「😊 表情 / 聊天」發送喜怒哀樂大頭貼與快捷對話，3D 角色頭頂同步彈出氣泡！' }
+    ],
+    tip: '💡 生效中的頭條新聞與倒數時間都會集中顯示在左上角狀態標籤。'
+  },
+  {
+    tag: 'STEP 6・抵押與勝負',
+    title: '自動抵押抵扣與最終結算',
+    lead: '了解資金防護機制，才能精準規劃最後衝刺或避開破產危機！',
+    heroImg: './assets/emote_afu_happy.png',
+    heroAlt: '阿福開心插畫',
+    cards: [
+      { icon: '🏦', title: '自動變賣抵押資產', desc: '現金歸零且仍須扣款時，系統會自動變賣最便宜的地產抵扣並跳出橫幅提醒。' },
+      { icon: '💥', title: '破產判定條件', desc: '必須同時符合「所有地產資產全無」且「現金 = $0」時，才正式判定破產淘汰。' },
+      { icon: '⏰', title: '回合最後 10 秒催促', desc: '當回合進入倒數 10 秒將播放滴答緊張音效與急促配樂，超時將自動結束回合。' },
+      { icon: '🏆', title: '總資產公平結算', desc: '20 分鐘快速賽結束後，所有地產一律依「當前基礎地價」計入總資產，決定浮島首富！' }
+    ],
+    tip: '✅ 已準備好囉！點擊右下「開始冒險 ✓」或右上「✕」即可直接開局！'
+  }
+];
+
+const manualOverlayEl = document.getElementById('manual-overlay');
+const manualTabsEl = document.getElementById('manual-tabs');
+const manualStageEl = document.getElementById('manual-stage');
+const manualCounterEl = document.getElementById('manual-step-counter');
+const manualPrevBtn = document.getElementById('btn-manual-prev');
+const manualNextBtn = document.getElementById('btn-manual-next');
+const closeManualBtn = document.getElementById('btn-close-manual');
+let manualStepIdx = 0;
+
+function renderManualStep(idx) {
+  const safeIdx = Math.max(0, Math.min(MANUAL_STEPS.length - 1, idx));
+  manualStepIdx = safeIdx;
+  const step = MANUAL_STEPS[safeIdx];
+  if (manualTabsEl) {
+    manualTabsEl.querySelectorAll('.manual-tab-btn').forEach((tab) => {
+      const active = Number(tab.dataset.manualStep) === safeIdx;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+  if (manualStageEl && step) {
+    manualStageEl.textContent = '';
+
+    const hero = document.createElement('div');
+    hero.className = 'manual-hero';
+    const artBox = document.createElement('div');
+    artBox.className = 'manual-hero-art-box';
+    const heroImg = document.createElement('img');
+    heroImg.className = 'manual-hero-art';
+    heroImg.src = step.heroImg;
+    heroImg.alt = step.heroAlt;
+    artBox.appendChild(heroImg);
+
+    const copy = document.createElement('div');
+    copy.className = 'manual-hero-copy';
+    const tagEl = document.createElement('span');
+    tagEl.className = 'manual-step-tag';
+    tagEl.textContent = step.tag;
+    const h3 = document.createElement('h3');
+    h3.className = 'manual-step-heading';
+    h3.textContent = step.title;
+    const leadP = document.createElement('p');
+    leadP.className = 'manual-step-lead';
+    leadP.textContent = step.lead;
+    copy.appendChild(tagEl);
+    copy.appendChild(h3);
+    copy.appendChild(leadP);
+    hero.appendChild(artBox);
+    hero.appendChild(copy);
+    manualStageEl.appendChild(hero);
+
+    const grid = document.createElement('div');
+    grid.className = 'manual-cards-grid';
+    step.cards.forEach((card) => {
+      const item = document.createElement('div');
+      item.className = 'manual-card';
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'manual-card-icon';
+      if (card.img) {
+        const img = document.createElement('img');
+        img.src = card.img;
+        img.alt = card.title;
+        iconWrap.appendChild(img);
+      } else {
+        iconWrap.textContent = card.icon || '📘';
+      }
+      const textWrap = document.createElement('div');
+      const cardTitle = document.createElement('h4');
+      cardTitle.className = 'manual-card-title';
+      cardTitle.textContent = card.title;
+      const cardDesc = document.createElement('p');
+      cardDesc.className = 'manual-card-desc';
+      cardDesc.textContent = card.desc;
+      textWrap.appendChild(cardTitle);
+      textWrap.appendChild(cardDesc);
+      item.appendChild(iconWrap);
+      item.appendChild(textWrap);
+      grid.appendChild(item);
+    });
+    manualStageEl.appendChild(grid);
+
+    if (step.tip) {
+      const tipBox = document.createElement('div');
+      tipBox.className = 'manual-tip-banner';
+      tipBox.textContent = step.tip;
+      manualStageEl.appendChild(tipBox);
+    }
+    manualStageEl.scrollTop = 0;
+  }
+  if (manualCounterEl) {
+    manualCounterEl.textContent = `第 ${safeIdx + 1} / ${MANUAL_STEPS.length} 步`;
+  }
+  if (manualPrevBtn) {
+    manualPrevBtn.disabled = safeIdx === 0;
+  }
+  if (manualNextBtn) {
+    manualNextBtn.textContent = safeIdx >= MANUAL_STEPS.length - 1 ? '開始冒險 ✓' : '下一步 →';
+  }
+}
+
+function openManual(startIdx = 0) {
+  if (!manualOverlayEl) return;
+  audio.playUiClick();
+  renderManualStep(startIdx);
+  manualOverlayEl.classList.remove('hidden');
+}
+
+function closeManual() {
+  if (!manualOverlayEl) return;
+  audio.playUiClick();
+  manualOverlayEl.classList.add('hidden');
+}
+
+document.querySelectorAll('[data-open-manual]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openManual(0);
+  });
+});
+if (closeManualBtn) closeManualBtn.addEventListener('click', closeManual);
+if (manualOverlayEl) {
+  manualOverlayEl.addEventListener('click', (e) => {
+    if (e.target === manualOverlayEl) closeManual();
+  });
+}
+if (manualTabsEl) {
+  manualTabsEl.querySelectorAll('.manual-tab-btn').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      audio.playUiClick();
+      renderManualStep(Number(tab.dataset.manualStep) || 0);
+    });
+  });
+}
+if (manualPrevBtn) {
+  manualPrevBtn.addEventListener('click', () => {
+    if (manualStepIdx > 0) {
+      audio.playUiClick();
+      renderManualStep(manualStepIdx - 1);
+    }
+  });
+}
+if (manualNextBtn) {
+  manualNextBtn.addEventListener('click', () => {
+    if (manualStepIdx < MANUAL_STEPS.length - 1) {
+      audio.playUiClick();
+      renderManualStep(manualStepIdx + 1);
+    } else {
+      closeManual();
+    }
+  });
+}
+
 window.addEventListener('keydown', (e) => {
+  if (manualOverlayEl && !manualOverlayEl.classList.contains('hidden')) {
+    if (e.key === 'Escape') {
+      closeManual();
+    } else if (e.key === 'ArrowRight') {
+      renderManualStep(Math.min(MANUAL_STEPS.length - 1, manualStepIdx + 1));
+    } else if (e.key === 'ArrowLeft') {
+      renderManualStep(Math.max(0, manualStepIdx - 1));
+    }
+    return;
+  }
   if (e.key === 'Escape') {
     clearSelectedIsland();
     document.body.classList.add('is-overview');

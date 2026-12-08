@@ -71,6 +71,9 @@
           </svg>
           <span id="labels-toggle-text">島名</span>
         </button>
+        <button type="button" class="quick-btn manual-hud-btn" id="btn-hud-manual" data-open-manual title="開啟遊戲圖文說明書">
+          <span>📖</span><span>說明書</span>
+        </button>
         <button type="button" class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
           <span>↗</span><span>全景</span>
         </button>
@@ -305,12 +308,15 @@
     </div>
     <div class="title-transition-flash" id="title-transition-flash" aria-hidden="true"></div>
 
-    <!-- 獨立頁面 1：選擇遊戲玩法與勝利模式 -->
+    <!-- 獨立頁面 1：選擇遊戲玩法與勝利模式 (無外框全版頁面) -->
     <section class="app-page page-mode hidden" id="intro-overlay" aria-label="選擇遊戲玩法頁面">
-      <div class="char-panel intro-panel page-panel">
+      <div class="page-frameless intro-panel page-panel">
         <div class="page-top-nav">
           <button type="button" class="char-back-btn inline" id="btn-back-title">← 返回首頁</button>
-          <span class="page-step-pill">STEP 1 / 2・選擇玩法</span>
+          <div class="page-top-nav-right">
+            <span class="page-step-pill">STEP 1 / 2・選擇玩法</span>
+            <button type="button" class="manual-trigger-btn" data-open-manual aria-label="開啟圖文玩法說明書"><span>📖</span><span>說明書</span></button>
+          </div>
         </div>
         <div class="intro-sparkles" aria-hidden="true">
           <span class="intro-sp sp1">✦</span>
@@ -320,10 +326,6 @@
         </div>
         <div class="modal-badge intro-top-badge">🎮 ISLAND PARTY MODE・玩法與賽制設定</div>
         <h2 class="char-heading intro-heading">選擇你的大富翁玩法與賽制！</h2>
-        <ul class="rules-list">
-          <li><span class="rule-tag">🎲 擲骰搶地</span> 經過「GO 起點」領 <strong>+$2,000</strong>；踩上對手島付 <strong>35% 過路費</strong>（付滿 5 次解鎖必殺技）！</li>
-          <li><span class="rule-tag">🏦 自動抵押</span> 現金不足扣款時將自動抵押最便宜資產補貼；直到現金為 0 且資產全無才判定破產！</li>
-        </ul>
         <div class="resume-room-card hidden" id="resume-room-card">
           <div class="resume-room-info">
             <span class="resume-room-badge">🔄 未結束房間</span>
@@ -438,12 +440,15 @@
       </div>
     </section>
 
-    <!-- 獨立頁面 2：選擇遊戲角色 -->
+    <!-- 獨立頁面 2：選擇遊戲角色 (無外框全版頁面) -->
     <section class="app-page page-character hidden" id="char-select-overlay" aria-label="選擇遊戲角色頁面">
-      <div class="char-panel char-panel-wide page-panel">
+      <div class="page-frameless char-panel-wide page-panel">
         <div class="page-top-nav">
           <button type="button" class="char-back-btn inline" id="btn-back-intro">← 返回玩法</button>
-          <span class="page-step-pill">STEP 2 / 2・選擇出戰角色</span>
+          <div class="page-top-nav-right">
+            <span class="page-step-pill">STEP 2 / 2・選擇出戰角色</span>
+            <button type="button" class="manual-trigger-btn" data-open-manual aria-label="開啟圖文玩法說明書"><span>📖</span><span>說明書</span></button>
+          </div>
         </div>
         <div class="modal-badge">🎭 CHARACTER SELECT・挑選夥伴，點擊中間骰子進入浮島地圖！</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
@@ -501,6 +506,33 @@
           <button type="button" class="start-game-btn" id="btn-reconnect-now">🔄 重新連線房間</button>
           <button type="button" class="modal-btn secondary" id="btn-reconnect-ai">🤖 改由電腦接手繼續</button>
           <button type="button" class="modal-btn secondary" id="btn-reconnect-lobby">🚪 返回大廳</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 圖文並茂・分步玩法說明書 -->
+    <div class="manual-overlay hidden" id="manual-overlay" role="dialog" aria-modal="true" aria-labelledby="manual-title">
+      <div class="manual-book" id="manual-book">
+        <div class="manual-header">
+          <div class="manual-header-left">
+            <span class="manual-header-badge">OFFICIAL GUIDEBOOK</span>
+            <h2 class="manual-title" id="manual-title">📖 奇幻浮島・玩法說明書</h2>
+          </div>
+          <button type="button" class="manual-close-btn" id="btn-close-manual" aria-label="關閉說明書">✕</button>
+        </div>
+        <div class="manual-tabs" id="manual-tabs" role="tablist" aria-label="玩法說明步驟目錄">
+          <button type="button" class="manual-tab-btn active" data-manual-step="0" role="tab" aria-selected="true">1. 模式</button>
+          <button type="button" class="manual-tab-btn" data-manual-step="1" role="tab" aria-selected="false">2. 擲骰購地</button>
+          <button type="button" class="manual-tab-btn" data-manual-step="2" role="tab" aria-selected="false">3. 過路收購</button>
+          <button type="button" class="manual-tab-btn" data-manual-step="3" role="tab" aria-selected="false">4. 必殺技</button>
+          <button type="button" class="manual-tab-btn" data-manual-step="4" role="tab" aria-selected="false">5. 新聞通膨</button>
+          <button type="button" class="manual-tab-btn" data-manual-step="5" role="tab" aria-selected="false">6. 抵押勝負</button>
+        </div>
+        <div class="manual-stage" id="manual-stage" aria-live="polite"></div>
+        <div class="manual-footer">
+          <button type="button" class="manual-nav-btn" id="btn-manual-prev">← 上一步</button>
+          <span class="manual-step-counter" id="manual-step-counter">第 1 / 6 步</span>
+          <button type="button" class="manual-nav-btn primary" id="btn-manual-next">下一步 →</button>
         </div>
       </div>
     </div>
