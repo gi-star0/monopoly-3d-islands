@@ -40,10 +40,10 @@
 
       <div class="hud-top-right">
         <div class="audio-menu-wrap" id="audio-menu-wrap">
-          <button type="button" class="quick-btn audio-menu-btn" id="btn-audio-menu" aria-expanded="false" aria-haspopup="true" title="聲音設定">
-            <span>⚙️</span><span>聲音</span>
+          <button type="button" class="quick-btn audio-menu-btn" id="btn-audio-menu" aria-expanded="false" aria-haspopup="true" title="遊戲設定（聲音、島名、說明書）">
+            <span>⚙️</span><span>設定</span>
           </button>
-          <div class="audio-popover hidden" id="audio-popover" role="region" aria-label="音樂與音量設定">
+          <div class="audio-popover hidden" id="audio-popover" role="region" aria-label="遊戲設定與聲音控制">
             <div class="audio-popover-row">
               <button type="button" class="quick-btn audio-btn active" id="btn-toggle-bgm" title="開啟/關閉背景音樂">
                 <span>🎵</span><span id="bgm-toggle-text">音樂</span>
@@ -56,24 +56,27 @@
               <span>🎚️</span>
               <input id="audio-volume" type="range" min="0" max="100" value="70" aria-label="整體音量" />
             </label>
+            <div class="settings-popover-divider" aria-hidden="true"></div>
+            <div class="settings-popover-row">
+              <button type="button" class="quick-btn audio-btn active" id="btn-toggle-labels" aria-pressed="true" title="顯示／隱藏所有島嶼名稱">
+                <svg class="eye-svg" id="eye-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="eye-svg hidden" id="eye-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.9 4.2A9.8 9.8 0 0 1 12 4c6.2 0 10 8 10 8a17.5 17.5 0 0 1-3.1 4.2"/>
+                  <path d="M6.6 6.6A17.7 17.7 0 0 0 2 12s3.8 8 10 8a9.8 9.8 0 0 0 4.4-1"/>
+                  <path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/>
+                  <line x1="2" y1="2" x2="22" y2="22"/>
+                </svg>
+                <span id="labels-toggle-text">島名</span>
+              </button>
+              <button type="button" class="quick-btn manual-hud-btn" id="btn-hud-manual" data-open-manual title="開啟遊戲圖文說明書">
+                <span>📖</span><span>說明書</span>
+              </button>
+            </div>
           </div>
         </div>
-        <button type="button" class="quick-btn audio-btn active" id="btn-toggle-labels" aria-pressed="true" title="顯示／隱藏所有島嶼名稱">
-          <svg class="eye-svg" id="eye-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-          <svg class="eye-svg hidden" id="eye-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9.9 4.2A9.8 9.8 0 0 1 12 4c6.2 0 10 8 10 8a17.5 17.5 0 0 1-3.1 4.2"/>
-            <path d="M6.6 6.6A17.7 17.7 0 0 0 2 12s3.8 8 10 8a9.8 9.8 0 0 0 4.4-1"/>
-            <path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/>
-            <line x1="2" y1="2" x2="22" y2="22"/>
-          </svg>
-          <span id="labels-toggle-text">島名</span>
-        </button>
-        <button type="button" class="quick-btn manual-hud-btn" id="btn-hud-manual" data-open-manual title="開啟遊戲圖文說明書">
-          <span>📖</span><span>說明書</span>
-        </button>
         <button type="button" class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
           <span>↗</span><span>全景</span>
         </button>
@@ -450,7 +453,7 @@
             <button type="button" class="manual-trigger-btn" data-open-manual aria-label="開啟圖文玩法說明書"><span>📖</span><span>說明書</span></button>
           </div>
         </div>
-        <div class="modal-badge">🎭 CHARACTER SELECT・挑選夥伴，點擊中間骰子進入浮島地圖！</div>
+        <div class="modal-badge">🎭 CHARACTER SELECT・左右滑動／方向鍵切換夥伴，點擊開始遊戲進入浮島！</div>
         <h2 class="char-heading">選擇你的大富翁角色！</h2>
         <div class="online-char-banner hidden" id="online-char-banner">
           <span class="online-room-chip" id="char-room-badge">🌐 房號 ----</span>
@@ -460,9 +463,17 @@
           <button type="button" class="local2p-slot-btn active" id="btn-pick-p1" data-slot="0">🔴 正在選「玩家 1」：里奇</button>
           <button type="button" class="local2p-slot-btn" id="btn-pick-p2" data-slot="1">🔵 點此選「玩家 2」：洛奇</button>
         </div>
-        <div class="char-stage" id="char-stage">
-          <img class="char-stage-scenery" src="./assets/char_select_scenery.jpg" alt="角色選擇背景" />
-          <div class="char-entities" id="char-entities"></div>
+        <div class="char-carousel-shell">
+          <button type="button" class="char-arrow-btn prev" id="btn-char-prev" aria-label="上一位角色" title="上一位角色 (←)">◀</button>
+          <div class="char-stage" id="char-stage">
+            <img class="char-stage-scenery" src="./assets/char_select_scenery.jpg" alt="角色選擇背景" />
+            <div class="char-entities" id="char-entities"></div>
+          </div>
+          <button type="button" class="char-arrow-btn next" id="btn-char-next" aria-label="下一位角色" title="下一位角色 (→)">▶</button>
+        </div>
+        <div class="char-carousel-dots" id="char-carousel-dots" aria-label="角色切換指示點"></div>
+        <div class="char-bottom-deck">
+          <div class="char-selected-info" id="char-selected-info"></div>
           <button type="button" class="char-dice-start-btn" id="btn-start-game" aria-label="點擊點數 1 骰子開始遊戲" title="點擊點數 1 骰子開始大富翁冒險！">
             <span class="char-start-dice-cube" aria-hidden="true">
               <span class="char-start-pip-one"></span>
@@ -470,16 +481,15 @@
             <span class="char-start-dice-tag">開始遊戲</span>
           </button>
         </div>
-        <div class="char-selected-info" id="char-selected-info"></div>
       </div>
     </section>
 
-    <!-- 獨立頁面 4：遊戲結束結算頁面 (專屬背景音樂 + 進場動畫 + 勝負插畫 + 資產總表) -->
+    <!-- 獨立頁面 4：遊戲結束結算頁面 (無外框全版頁面 + 贏家代表色背景 + 勝負插畫) -->
     <section class="app-page page-settlement hidden" id="settlement-overlay" aria-label="遊戲結算頁面">
       <div class="settlement-confetti" aria-hidden="true">
         <span>✦</span><span>★</span><span>🏆</span><span>🎉</span><span>✦</span><span>★</span><span>💎</span><span>✨</span>
       </div>
-      <div class="char-panel settlement-panel page-panel">
+      <div class="page-frameless settlement-panel page-panel">
         <div class="modal-badge" id="settlement-badge">🏆 FINAL SETTLEMENT・遊戲結算報告</div>
         <h2 class="char-heading" id="settlement-title">恭喜獲勝！</h2>
         <p class="char-sub" id="settlement-reason"></p>

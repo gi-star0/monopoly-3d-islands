@@ -101,27 +101,7 @@ ISLANDS.forEach((isl) => {
   labelObjects.set(isl.id, { btn, obj: labelObj });
 });
 
-// 美式漫畫狀聲詞 & 幽默對話氣泡
-const comicBubbleSpecs = [
-  { id: 'volcano_spa', text: 'BOOM! 溫泉大爆發! 💥', sfx: true, offsetY: 2.5 },
-  { id: 'gold_bank', text: 'KA-CHING! 💸', sfx: true, offsetY: 2.6 },
-  { id: 'jail_fort', text: 'BONK! 免費喝茶中 ☕', sfx: false, offsetY: 2.0 },
-  { id: 'chance_isle', text: 'OMG?! 🎲', sfx: true, offsetY: 2.2 },
-  { id: 'ferris_park', text: 'WEEE!! 🎡', sfx: true, offsetY: 2.7 }
-];
-
-comicBubbleSpecs.forEach((spec) => {
-  const isl = ISLANDS.find((x) => x.id === spec.id);
-  if (!isl) return;
-  const wrapper = document.createElement('div');
-  const inner = document.createElement('div');
-  inner.className = `comic-bubble ${spec.sfx ? 'sfx' : ''}`;
-  inner.textContent = spec.text;
-  wrapper.appendChild(inner);
-  const obj = new CSS2DObject(wrapper);
-  obj.position.copy(axialToWorld(isl.q, isl.r, isl.elevation + spec.offsetY));
-  scene.add(obj);
-});
+// 場上島嶼保持簡潔，不顯示浮動文字狀態泡泡
 
 const env = createEnvironment(scene, renderer);
 const world = createWorld(scene, env, renderer, {
@@ -1389,6 +1369,98 @@ if (btnPickP2El) {
   });
 }
 
+const VALID_EMOTE_CHARS = new Set(['richie', 'rocky', 'zimilu', 'afu']);
+const VALID_EMOTE_MOODS = new Set(['normal', 'happy', 'angry', 'sad', 'shock']);
+const hudAvatarMoodTimers = new Map();
+const playerCurrentMood = ['normal', 'normal'];
+
+function getEmoteUrl(charId, mood = 'normal') {
+  const safeChar = VALID_EMOTE_CHARS.has(charId) ? charId : 'richie';
+  const safeMood = VALID_EMOTE_MOODS.has(mood) ? mood : 'normal';
+  return `./assets/emote_${safeChar}_${safeMood}.png`;
+}
+
+const charStageEl = document.getElementById('char-stage');
+const charPrevBtn = document.getElementById('btn-char-prev');
+const charNextBtn = document.getElementById('btn-char-next');
+const charCarouselDotsEl = document.getElementById('char-carousel-dots');
+
+function selectCharacterByIndex(clickedIdx, { isManualStep = false } = {}) {
+  const isOnline = playMode === 'online' && onlineConnected;
+  const isHotseat = isLocal2P();
+  const peerIdx = isOnline ? (onlineRole === 'host' ? guestCharIdx : hostCharIdx) : -1;
+  const total = CHARACTER_ROSTER.length;
+  const safeIdx = ((clickedIdx % total) + total) % total;
+
+  if (isOnline) {
+    if (safeIdx === peerIdx) {
+      if (!isManualStep) showToast('⚠️ 好友已選擇此角色，請選另一位角色！');
+      return false;
+    }
+    if (onlineRole === 'host') hostCharIdx = safeIdx;
+    else guestCharIdx = safeIdx;
+    selectedCharIdx = safeIdx;
+    mp.send({ type: 'char_select', role: onlineRole, charIdx: safeIdx });
+  } else if (isHotseat) {
+    const otherIdx = localPickingSlot === 0 ? localP2CharIdx : localP1CharIdx;
+    if (safeIdx === otherIdx) {
+      if (!isManualStep) showToast('⚠️ 另一位玩家已選擇此角色，請選擇其他夥伴！');
+      return false;
+    }
+    if (localPickingSlot === 0) localP1CharIdx = safeIdx;
+    else localP2CharIdx = safeIdx;
+  } else {
+    selectedCharIdx = safeIdx;
+  }
+  renderCharSelect();
+  return true;
+}
+
+function stepCharSelection(delta) {
+  const isOnline = playMode === 'online' && onlineConnected;
+  const isHotseat = isLocal2P();
+  const currentIdx = isOnline
+    ? (onlineRole === 'host' ? hostCharIdx : guestCharIdx)
+    : isHotseat
+      ? (localPickingSlot === 0 ? localP1CharIdx : localP2CharIdx)
+      : selectedCharIdx;
+  const total = CHARACTER_ROSTER.length;
+  const dir = delta >= 0 ? 1 : -1;
+  for (let step = 1; step <= total; step++) {
+    const candidate = (currentIdx + dir * step + total) % total;
+    if (selectCharacterByIndex(candidate, { isManualStep: true })) {
+      audio.unlock();
+      audio.playUiClick();
+      return;
+    }
+  }
+}
+
+if (charPrevBtn) {
+  charPrevBtn.addEventListener('click', () => stepCharSelection(-1));
+}
+if (charNextBtn) {
+  charNextBtn.addEventListener('click', () => stepCharSelection(1));
+}
+if (charStageEl) {
+  let touchStartX = null;
+  charStageEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    touchStartX = e.clientX;
+  });
+  charStageEl.addEventListener('pointerup', (e) => {
+    if (touchStartX === null) return;
+    const dx = e.clientX - touchStartX;
+    touchStartX = null;
+    if (Math.abs(dx) >= 40) {
+      stepCharSelection(dx < 0 ? 1 : -1);
+    }
+  });
+  charStageEl.addEventListener('pointercancel', () => {
+    touchStartX = null;
+  });
+}
+
 function renderCharSelect() {
   const isOnline = playMode === 'online' && onlineConnected;
   const isHotseat = isLocal2P();
@@ -1398,20 +1470,24 @@ function renderCharSelect() {
       ? (localPickingSlot === 0 ? localP1CharIdx : localP2CharIdx)
       : selectedCharIdx;
   const peerIdx = isOnline ? (onlineRole === 'host' ? guestCharIdx : hostCharIdx) : -1;
+  const total = CHARACTER_ROSTER.length;
 
   charEntitiesEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => {
-    const pos = c.slotPos;
-    const isSel = isHotseat ? idx === activeIdx : idx === activeIdx;
+    const isSel = idx === activeIdx;
     const isP1 = isHotseat && idx === localP1CharIdx;
     const isP2 = isHotseat && idx === localP2CharIdx;
     const isPeer = isOnline && idx === peerIdx;
+    let rel = (idx - activeIdx + total) % total;
+    if (rel === total - 1) rel = -1;
+    else if (rel > 1) rel = 2;
     return `
       <button
         type="button"
         class="char-entity ${isSel ? 'active' : ''} ${isPeer || isP2 ? 'peer-picked' : ''}"
         data-cidx="${idx}"
+        data-rel="${rel}"
         aria-label="選擇 ${c.name} ${c.enName}"
-        style="left:${pos.left}%; top:${pos.top}%; width:${pos.width}%; height:${pos.height}%; --char-glow:${c.colorHex};"
+        style="--char-glow:${c.colorHex};"
       >
         <span class="char-entity-aura" aria-hidden="true"></span>
         <img class="char-entity-sprite" src="${c.cardArt}" alt="${c.name}" />
@@ -1427,6 +1503,25 @@ function renderCharSelect() {
     `;
   }).join('');
 
+  if (charCarouselDotsEl) {
+    charCarouselDotsEl.innerHTML = CHARACTER_ROSTER.map((c, idx) => `
+      <button
+        type="button"
+        class="char-carousel-dot ${idx === activeIdx ? 'active' : ''}"
+        data-dot-cidx="${idx}"
+        aria-label="切換至 ${c.name}"
+        style="--char-dot-color:${c.colorHex};"
+      ></button>
+    `).join('');
+    charCarouselDotsEl.querySelectorAll('.char-carousel-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        audio.unlock();
+        audio.playUiClick();
+        selectCharacterByIndex(Number(dot.dataset.dotCidx));
+      });
+    });
+  }
+
   if (onlineCharBannerEl) {
     onlineCharBannerEl.classList.toggle('hidden', !isOnline);
     if (isOnline) {
@@ -1436,8 +1531,8 @@ function renderCharSelect() {
       if (onlineCharStatusTextEl) {
         onlineCharStatusTextEl.textContent =
           onlineRole === 'host'
-            ? `你：${myChar.name}｜好友：${peerChar.name}・確認後點擊中間骰子開始！`
-            : `你：${myChar.name}｜房主：${peerChar.name}・等待房主點擊中間骰子開始！`;
+            ? `你：${myChar.name}｜好友：${peerChar.name}・確認後點擊開始遊戲！`
+            : `你：${myChar.name}｜房主：${peerChar.name}・等待房主點擊開始遊戲！`;
       }
     }
   }
@@ -1470,7 +1565,7 @@ function renderCharSelect() {
   const sel = CHARACTER_ROSTER[activeIdx];
   charSelectedInfoEl.innerHTML = `
     <div class="char-info-avatar" style="background:${sel.bgTint}">
-      <img class="char-preview-img" src="${sel.portrait2d}" alt="${sel.name} 頭像" />
+      <img class="char-preview-img" src="${getEmoteUrl(sel.id, 'happy')}" alt="${sel.name} 表情大頭貼" />
     </div>
     <div style="flex:1; min-width:0;">
       <div class="char-name-row">
@@ -1492,28 +1587,7 @@ function renderCharSelect() {
     btn.addEventListener('click', () => {
       audio.unlock();
       audio.playUiClick();
-      const clickedIdx = Number(btn.dataset.cidx);
-      if (isOnline) {
-        if (clickedIdx === peerIdx) {
-          showToast('⚠️ 好友已選擇此角色，請選另一位角色！');
-          return;
-        }
-        if (onlineRole === 'host') hostCharIdx = clickedIdx;
-        else guestCharIdx = clickedIdx;
-        selectedCharIdx = clickedIdx;
-        mp.send({ type: 'char_select', role: onlineRole, charIdx: clickedIdx });
-      } else if (isHotseat) {
-        const otherIdx = localPickingSlot === 0 ? localP2CharIdx : localP1CharIdx;
-        if (clickedIdx === otherIdx) {
-          showToast('⚠️ 另一位玩家已選擇此角色，請選擇其他夥伴！');
-          return;
-        }
-        if (localPickingSlot === 0) localP1CharIdx = clickedIdx;
-        else localP2CharIdx = clickedIdx;
-      } else {
-        selectedCharIdx = clickedIdx;
-      }
-      renderCharSelect();
+      selectCharacterByIndex(Number(btn.dataset.cidx));
     });
   });
 }
@@ -1575,17 +1649,6 @@ const modalEmoteSpeakerEl = document.getElementById('modal-emote-speaker');
 const modalTitleEl = document.getElementById('modal-title');
 const modalDescEl = document.getElementById('modal-desc');
 const modalActionsEl = document.getElementById('modal-actions');
-
-const VALID_EMOTE_CHARS = new Set(['richie', 'rocky', 'zimilu', 'afu']);
-const VALID_EMOTE_MOODS = new Set(['normal', 'happy', 'angry', 'sad', 'shock']);
-const hudAvatarMoodTimers = new Map();
-const playerCurrentMood = ['normal', 'normal'];
-
-function getEmoteUrl(charId, mood = 'normal') {
-  const safeChar = VALID_EMOTE_CHARS.has(charId) ? charId : 'richie';
-  const safeMood = VALID_EMOTE_MOODS.has(mood) ? mood : 'normal';
-  return `./assets/emote_${safeChar}_${safeMood}.png`;
-}
 
 function setPlayerHudMood(playerIdx, mood = 'normal', durationMs = 2600) {
   const player = players[playerIdx];
@@ -2360,6 +2423,9 @@ function finishGameWithResult(reasonText) {
     })
     .join('');
 
+  if (settlementOverlayEl) {
+    settlementOverlayEl.dataset.winnerChar = winnerId !== -1 && players[winnerId] ? players[winnerId].charId : 'draw';
+  }
   setActivePage('settlement', { settlementOutcome: soundOutcome });
 }
 
@@ -3466,7 +3532,7 @@ function handleLanding(player) {
           emoteMood: 'sad',
           emoteSpeaker: player.name,
           title: `${isLocal2P() ? player.name + ' ' : ''}資產不夠，無法購買「${isl.name}」！`,
-          desc: `地產價格 $${effectiveCost.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''}，目前僅有 $${player.money.toLocaleString()}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
+          desc: `地產價格 $${effectiveCost.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''}，還差 $${shortage.toLocaleString()} 才能購買這座島嶼。`,
           buttons: [
             {
               label: '😅 知道了，下次再買',
@@ -3627,8 +3693,8 @@ function handleLanding(player) {
             ? `${isLocal2P() ? player.name + ' ' : ''}踩到 ${owner.name} 的「${isl.name}」！`
             : `${player.name} 踩到你的「${isl.name}」！`,
           desc: isPlayerPaying
-            ? `必須支付 ${tollRatePct}% 過路費 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 給 ${owner.name}！${mortgageNote}（目前餘額 $${player.money.toLocaleString()}｜累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
-            : `對方支付給你 $${tollOutcome.paid.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 過路費！${mortgageNote}（你目前餘額 $${owner.money.toLocaleString()}）`,
+            ? `必須支付 ${tollRatePct}% 過路費 $${toll.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 給 ${owner.name}！${mortgageNote}（累計繳納 ${paidCount}/5 次${unlockedNow ? '，⚡ 必殺技已就緒！' : ''}）`
+            : `對方支付給你 $${tollOutcome.paid.toLocaleString()}${inflationActive ? '（通膨 2 倍）' : ''} 過路費！${mortgageNote}`,
           buttons: [
             {
               label: isPlayerPaying ? '💸 忍痛付款' : '😎 太爽啦！收下現金',
@@ -3665,26 +3731,59 @@ function canAcquireOpponentIsland(player, isl) {
   return player.money - acqCost > 0;
 }
 
-function executeLandAcquisition(player, owner, isl) {
-  if (!player || !owner || !isl) return false;
+function executeLandAcquisition(player, owner, isl, onComplete = null) {
+  if (!player || !owner || !isl) {
+    if (onComplete) onComplete();
+    return false;
+  }
   const cost = getAcquireCost(isl);
-  if (player.money - cost <= 0) return false;
+  if (player.money - cost <= 0) {
+    if (onComplete) onComplete();
+    return false;
+  }
+  stopAllCountdowns();
   player.money -= cost;
   owner.money += cost;
   ownership.set(isl.id, player.id);
   acquiredThisTurn = true;
   acquireProtectedIslands.set(isl.id, { turnsLeft: 2, appliedOnHalfTurn: completedHalfTurns });
-  applyIslandOwnershipVisual(isl.id, player.id);
-  audio.playBuyProperty();
   audio.playCoinBurst(6, 0.42);
   setPlayerHudMood(player.id, 'happy', 2800);
   setPlayerHudMood(owner.id, 'shock', 2800);
-  const spot = world.landmarkSpots.get(isl.id);
-  if (spot) world.spawnBurst(spot.roofWorld, [0xfacc15, 0x0ea5e9, 0xffffff], 28);
   const multStr = `${getAcquireMultiplier()}×`;
-  showToast(`🏴 ${player.name} 以 $${cost.toLocaleString()}（${multStr}）收購了「${isl.name}」！獲得 1 回合保護盾！`);
-  pushChatBubble(player, 'joy', `🏴 成功收購「${isl.name}」！`);
-  updateGameHUD(`🏴 ${player.name} 收購了「${isl.name}」！`);
+  updateGameHUD(`🏴 ${player.name} 正在接管並更換「${isl.name}」旗幟…`);
+
+  isUserDragging = false;
+  const flagPos = world.getFlagWorldPos ? world.getFlagWorldPos(isl.id) : null;
+  if (flagPos) {
+    flyTo(
+      flagPos.clone().add(new THREE.Vector3(3.1, 3.2, 4.4)),
+      flagPos.clone().add(new THREE.Vector3(0, 0.5, 0))
+    );
+  }
+
+  setTimeout(() => {
+    const isMine = isLocal2P() ? player.id === 0 : isPlayerLocal(player);
+    audio.playBuyProperty();
+    const finishSwap = () => {
+      applyIslandOwnershipVisual(isl.id, player.id);
+      world.bounceIsland(isl.id);
+      const spot = world.landmarkSpots.get(isl.id);
+      if (spot) world.spawnBurst(spot.roofWorld, [0xfacc15, 0x0ea5e9, 0xffffff], 28);
+      showToast(`🏴 ${player.name} 以 $${cost.toLocaleString()}（${multStr}）收購了「${isl.name}」！獲得 1 回合保護盾！`);
+      pushChatBubble(player, 'joy', `🏴 成功收購「${isl.name}」！`);
+      updateGameHUD(`🏴 ${player.name} 收購了「${isl.name}」！`);
+      setTimeout(() => {
+        focusOnPlayer(player);
+        if (onComplete) onComplete();
+      }, 850);
+    };
+    if (world.animatePlantIslandOwner) {
+      world.animatePlantIslandOwner(isl.id, player.color, finishSwap, { isMine });
+    } else {
+      finishSwap();
+    }
+  }, 520);
   return true;
 }
 
@@ -3698,10 +3797,9 @@ function maybeOfferAcquisition(player, owner, isl, onDone) {
 
   if (player.isAI) {
     if (player.money - acqCost >= 1200) {
-      executeLandAcquisition(player, owner, isl);
-      setTimeout(() => {
+      executeLandAcquisition(player, owner, isl, () => {
         if (onDone) onDone();
-      }, 750);
+      });
     } else if (onDone) {
       onDone();
     }
@@ -3712,10 +3810,15 @@ function maybeOfferAcquisition(player, owner, isl, onDone) {
     if (pendingRemoteAcquire && pendingRemoteAcquire.playerIdx === player.id && pendingRemoteAcquire.islandId === isl.id) {
       const msg = pendingRemoteAcquire;
       pendingRemoteAcquire = null;
-      if (msg.acquire) executeLandAcquisition(player, owner, isl);
-      setTimeout(() => {
-        if (onDone) onDone();
-      }, 500);
+      if (msg.acquire) {
+        executeLandAcquisition(player, owner, isl, () => {
+          if (onDone) onDone();
+        });
+      } else {
+        setTimeout(() => {
+          if (onDone) onDone();
+        }, 500);
+      }
     } else {
       awaitingRemoteAcquire = { playerIdx: player.id, islandId: isl.id, ownerId: owner.id, onDone };
       updateGameHUD(`⏳ ${player.name} 正在決定是否收購「${isl.name}」…`);
@@ -3729,17 +3832,18 @@ function maybeOfferAcquisition(player, owner, isl, onDone) {
     emoteMood: 'normal',
     emoteSpeaker: player.name,
     title: `${isLocal2P() ? player.name + ' ' : ''}要收購 ${owner.shortName} 的「${isl.name}」嗎？`,
-    desc: `可以當前地價 ${multStr} 共 $${acqCost.toLocaleString()} 直接買下這座島嶼（資金直接轉入 ${owner.shortName} 帳戶，收購後剩餘現金 $${(player.money - acqCost).toLocaleString()}，並獲得 1 回合保護盾不可被反收購）。`,
+    desc: `可以當前地價 ${multStr} 共 $${acqCost.toLocaleString()} 直接買下這座島嶼（資金直接轉入 ${owner.shortName} 帳戶，並獲得 1 回合保護盾不可被反收購）。`,
     buttons: [
       {
         label: `🏴 立即收購 ($${acqCost.toLocaleString()})`,
         primary: true,
         onClick: () => {
-          executeLandAcquisition(player, owner, isl);
           if (playMode === 'online' && onlineConnected) {
             mp.send({ type: 'acquire_decision', playerIdx: player.id, islandId: isl.id, acquire: true });
           }
-          if (onDone) onDone();
+          executeLandAcquisition(player, owner, isl, () => {
+            if (onDone) onDone();
+          });
         }
       },
       {
@@ -4340,11 +4444,14 @@ function handleMultiplayerMessage(msg) {
         const { ownerId, onDone } = awaitingRemoteAcquire;
         awaitingRemoteAcquire = null;
         if (msg.acquire && players[ownerId]) {
-          executeLandAcquisition(p, players[ownerId], isl);
+          executeLandAcquisition(p, players[ownerId], isl, () => {
+            if (onDone) onDone();
+          });
+        } else {
+          setTimeout(() => {
+            if (onDone) onDone();
+          }, 450);
         }
-        setTimeout(() => {
-          if (onDone) onDone();
-        }, 450);
       } else {
         pendingRemoteAcquire = msg;
       }
@@ -5084,7 +5191,7 @@ const MANUAL_STEPS = [
       { icon: '⏰', title: '回合最後 10 秒催促', desc: '當回合進入倒數 10 秒將播放滴答緊張音效與急促配樂，超時將自動結束回合。' },
       { icon: '🏆', title: '總資產公平結算', desc: '20 分鐘快速賽結束後，所有地產一律依「當前基礎地價」計入總資產，決定浮島首富！' }
     ],
-    tip: '✅ 已準備好囉！點擊右下「開始冒險 ✓」或右上「✕」即可直接開局！'
+    tip: '✅ 閱讀完畢！請點擊右上角「✕」關閉說明書即可返回原畫面。'
   }
 ];
 
@@ -5184,13 +5291,18 @@ function renderManualStep(idx) {
     manualPrevBtn.disabled = safeIdx === 0;
   }
   if (manualNextBtn) {
-    manualNextBtn.textContent = safeIdx >= MANUAL_STEPS.length - 1 ? '開始冒險 ✓' : '下一步 →';
+    manualNextBtn.textContent = '下一步 →';
+    manualNextBtn.disabled = safeIdx >= MANUAL_STEPS.length - 1;
   }
 }
 
 function openManual(startIdx = 0) {
   if (!manualOverlayEl) return;
   audio.playUiClick();
+  if (audioPopoverEl && audioMenuBtn) {
+    audioPopoverEl.classList.add('hidden');
+    audioMenuBtn.setAttribute('aria-expanded', 'false');
+  }
   renderManualStep(startIdx);
   manualOverlayEl.classList.remove('hidden');
 }
@@ -5234,8 +5346,6 @@ if (manualNextBtn) {
     if (manualStepIdx < MANUAL_STEPS.length - 1) {
       audio.playUiClick();
       renderManualStep(manualStepIdx + 1);
-    } else {
-      closeManual();
     }
   });
 }
@@ -5250,6 +5360,17 @@ window.addEventListener('keydown', (e) => {
       renderManualStep(Math.max(0, manualStepIdx - 1));
     }
     return;
+  }
+  if (currentPage === 'character') {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepCharSelection(1);
+      return;
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepCharSelection(-1);
+      return;
+    }
   }
   if (e.key === 'Escape') {
     clearSelectedIsland();
