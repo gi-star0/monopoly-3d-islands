@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { ISLANDS, ASTRAL_ISLANDS, ASTRAL_DISTRICTS, MAPS_CONFIG } from './data.js';
-import { createEnvironment } from './environment.js';
-import { axialToWorld, getIslandWorldPos, createWorld } from './world.js';
-import { createChibiWalker } from './characters.js';
-import { createAudioEngine } from './audio.js';
-import { createMultiplayerClient } from './multiplayer.js';
+import { ISLANDS, ASTRAL_ISLANDS, ASTRAL_DISTRICTS, MAPS_CONFIG } from './data.js?v=20261210v36';
+import { createEnvironment } from './environment.js?v=20261210v36';
+import { axialToWorld, getIslandWorldPos, createWorld } from './world.js?v=20261210v36';
+import { createChibiWalker } from './characters.js?v=20261210v36';
+import { createAudioEngine } from './audio.js?v=20261210v36';
+import { createMultiplayerClient } from './multiplayer.js?v=20261210v36';
 
 const audio = createAudioEngine();
 window.__monopolyAudio = audio;
@@ -390,7 +390,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #1e3a8a, #2563eb)',
     portrait2d: './assets/emote_noah_normal.png',
     model3dImage: './assets/char_3d_noah.png',
-    cardArt: './assets/char_card_noah.png',
+    cardArt: './assets/char_card_noah.png?v=20261210v36',
     skillArt: './assets/noah_skill_cutin.png',
     sfTheme: { c1: '#0f172a', c2: '#1e3a8a', accent: '#60a5fa' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
@@ -416,7 +416,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #1f2937, #4b5563)',
     portrait2d: './assets/emote_luna_normal.png',
     model3dImage: './assets/char_3d_luna.png',
-    cardArt: './assets/char_card_luna.png',
+    cardArt: './assets/char_card_luna.png?v=20261210v36',
     skillArt: './assets/luna_skill_cutin.png',
     sfTheme: { c1: '#111827', c2: '#4b5563', accent: '#cbd5e1' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
@@ -442,7 +442,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #7c2d12, #c26a2b)',
     portrait2d: './assets/emote_momo_normal.png',
     model3dImage: './assets/char_3d_momo.png',
-    cardArt: './assets/char_card_momo.png',
+    cardArt: './assets/char_card_momo.png?v=20261210v36',
     skillArt: './assets/momo_skill_cutin.png',
     sfTheme: { c1: '#431407', c2: '#9a4e1c', accent: '#fcd34d' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
@@ -468,7 +468,7 @@ const CHARACTER_ROSTER = [
     badgeBg: 'linear-gradient(135deg, #b45309, #eab308)',
     portrait2d: './assets/emote_vivian_normal.png',
     model3dImage: './assets/char_3d_vivian.png',
-    cardArt: './assets/char_card_vivian.png',
+    cardArt: './assets/char_card_vivian.png?v=20261210v36',
     skillArt: './assets/vivian_skill_cutin.png',
     sfTheme: { c1: '#713f12', c2: '#ca8a04', accent: '#fef08a' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },

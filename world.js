@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ISLANDS, MAPS_CONFIG } from './data.js';
+import { ISLANDS, MAPS_CONFIG } from './data.js?v=20261210v36';
 
 export const HEX_R = 2.02;
 export const HEX_SPACING = 2.58;
