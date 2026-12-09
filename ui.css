@@ -2097,6 +2097,46 @@ body[data-theme="night"] .skill-btn.locked {
   background-size: 18px 18px, 100% 100%, 100% 100%, 100% 100%;
 }
 
+.app-page.page-settlement[data-winner-char="noah"] {
+  background-color: #dbeafe;
+  background-image:
+    radial-gradient(rgba(17, 17, 17, 0.06) 1.5px, transparent 1.7px),
+    radial-gradient(circle at 50% 15%, rgba(30, 58, 138, 0.42), transparent 52%),
+    radial-gradient(circle at 82% 82%, rgba(96, 165, 250, 0.36), transparent 46%),
+    linear-gradient(155deg, #bfdbfe 0%, #dbeafe 52%, #e0e7ff 100%);
+  background-size: 18px 18px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+.app-page.page-settlement[data-winner-char="vivian"] {
+  background-color: #fef9c3;
+  background-image:
+    radial-gradient(rgba(17, 17, 17, 0.06) 1.5px, transparent 1.7px),
+    radial-gradient(circle at 50% 15%, rgba(212, 155, 18, 0.46), transparent 52%),
+    radial-gradient(circle at 82% 82%, rgba(253, 224, 71, 0.42), transparent 46%),
+    linear-gradient(155deg, #fde68a 0%, #fef9c3 52%, #fffbeb 100%);
+  background-size: 18px 18px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+.app-page.page-settlement[data-winner-char="luna"] {
+  background-color: #e5e7eb;
+  background-image:
+    radial-gradient(rgba(17, 17, 17, 0.06) 1.5px, transparent 1.7px),
+    radial-gradient(circle at 50% 15%, rgba(75, 85, 99, 0.44), transparent 52%),
+    radial-gradient(circle at 82% 82%, rgba(148, 163, 184, 0.38), transparent 46%),
+    linear-gradient(155deg, #cbd5e1 0%, #e5e7eb 52%, #f1f5f9 100%);
+  background-size: 18px 18px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+.app-page.page-settlement[data-winner-char="momo"] {
+  background-color: #ffedd5;
+  background-image:
+    radial-gradient(rgba(17, 17, 17, 0.06) 1.5px, transparent 1.7px),
+    radial-gradient(circle at 50% 15%, rgba(154, 78, 28, 0.42), transparent 52%),
+    radial-gradient(circle at 82% 82%, rgba(251, 146, 60, 0.38), transparent 46%),
+    linear-gradient(155deg, #fed7aa 0%, #ffedd5 52%, #fef3c7 100%);
+  background-size: 18px 18px, 100% 100%, 100% 100%, 100% 100%;
+}
+
 .app-page.hidden {
   display: none !important;
   opacity: 0;

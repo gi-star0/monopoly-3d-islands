@@ -385,14 +385,14 @@ const CHARACTER_ROSTER = [
     role: '深藍星辰披風少年・時軌操控型',
     style: 'noah',
     emoji: '⏳',
-    colorHex: '#2563eb',
+    colorHex: '#1e3a8a',
     bgTint: '#dbeafe',
-    badgeBg: 'linear-gradient(135deg, #1d4ed8, #38bdf8)',
-    portrait2d: './assets/noah_2d.png',
-    model3dImage: './assets/noah_2d.png',
+    badgeBg: 'linear-gradient(135deg, #1e3a8a, #2563eb)',
+    portrait2d: './assets/emote_noah_normal.png',
+    model3dImage: './assets/char_3d_noah.png',
     cardArt: './assets/char_card_noah.png',
     skillArt: './assets/noah_skill_cutin.png',
-    sfTheme: { c1: '#0f172a', c2: '#1d4ed8', accent: '#60a5fa' },
+    sfTheme: { c1: '#0f172a', c2: '#1e3a8a', accent: '#60a5fa' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
     cardSkill: true,
     skill: {
@@ -400,8 +400,8 @@ const CHARACTER_ROSTER = [
       condition: '付給同一位對手 5 次過路費後即可使用',
       desc: '發動時立即獲得 +$500 時空旅費，並可自由指定本次移動步數（1～6 步）取代隨機擲骰！'
     },
-    shirtColor: 0x2563eb,
-    pantsColor: 0x1e293b,
+    shirtColor: 0x1e3a8a,
+    pantsColor: 0x0f172a,
     hatColor: 0x1d4ed8
   },
   {
@@ -411,14 +411,14 @@ const CHARACTER_ROSTER = [
     role: '銀髮雙馬尾幻術少女・星位置換型',
     style: 'luna',
     emoji: '🃏',
-    colorHex: '#7c3aed',
-    bgTint: '#ede9fe',
-    badgeBg: 'linear-gradient(135deg, #6d28d9, #ec4899)',
-    portrait2d: './assets/luna_2d.png',
-    model3dImage: './assets/luna_2d.png',
+    colorHex: '#4b5563',
+    bgTint: '#e5e7eb',
+    badgeBg: 'linear-gradient(135deg, #1f2937, #4b5563)',
+    portrait2d: './assets/emote_luna_normal.png',
+    model3dImage: './assets/char_3d_luna.png',
     cardArt: './assets/char_card_luna.png',
     skillArt: './assets/luna_skill_cutin.png',
-    sfTheme: { c1: '#2e1065', c2: '#6d28d9', accent: '#f472b6' },
+    sfTheme: { c1: '#111827', c2: '#4b5563', accent: '#cbd5e1' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
     cardSkill: true,
     skill: {
@@ -426,25 +426,25 @@ const CHARACTER_ROSTER = [
       condition: '付給同一位對手 5 次過路費後即可使用',
       desc: '與指定對手強制互換在地圖上的所在格子，並抽取 $600 占卜費（交換後雙方不觸發停留格事件）！'
     },
-    shirtColor: 0x7c3aed,
-    pantsColor: 0x312e81,
-    hatColor: 0xa855f7
+    shirtColor: 0x4b5563,
+    pantsColor: 0x1f2937,
+    hatColor: 0x374151
   },
   {
     id: 'momo',
     name: '莫莫',
     enName: 'Momo',
-    role: '星空巫師帽白貓・星塵路障型',
+    role: '焦糖巫師帽星靈白貓・星塵路障型',
     style: 'momo',
     emoji: '🐾',
-    colorHex: '#ec4899',
-    bgTint: '#fce7f3',
-    badgeBg: 'linear-gradient(135deg, #db2777, #f59e0b)',
-    portrait2d: './assets/momo_2d.png',
-    model3dImage: './assets/momo_2d.png',
+    colorHex: '#9a4e1c',
+    bgTint: '#ffedd5',
+    badgeBg: 'linear-gradient(135deg, #7c2d12, #c26a2b)',
+    portrait2d: './assets/emote_momo_normal.png',
+    model3dImage: './assets/char_3d_momo.png',
     cardArt: './assets/char_card_momo.png',
     skillArt: './assets/momo_skill_cutin.png',
-    sfTheme: { c1: '#4c0519', c2: '#db2777', accent: '#fde047' },
+    sfTheme: { c1: '#431407', c2: '#9a4e1c', accent: '#fcd34d' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
     cardSkill: true,
     skill: {
@@ -452,25 +452,25 @@ const CHARACTER_ROSTER = [
       condition: '付給同一位對手 5 次過路費後即可使用',
       desc: '隨機向 1 位對手抽取 +$800 零用錢，並指定前方 1～8 格放置「🐾 星塵肉球路障」（任何人經過即強制停在該格）！'
     },
-    shirtColor: 0xf472b6,
-    pantsColor: 0x1e293b,
-    hatColor: 0x4338ca
+    shirtColor: 0x9a4e1c,
+    pantsColor: 0x5c2c0e,
+    hatColor: 0x854d0e
   },
   {
     id: 'vivian',
     name: '薇薇安',
     enName: 'Vivian',
-    role: '銀白星盾女騎士・結界反制型',
+    role: '金髮銀金鎧甲女騎士・結界反制型',
     style: 'vivian',
     emoji: '🛡️',
-    colorHex: '#0ea5e9',
-    bgTint: '#e0f2fe',
-    badgeBg: 'linear-gradient(135deg, #0284c7, #38bdf8)',
-    portrait2d: './assets/vivian_2d.png',
-    model3dImage: './assets/vivian_2d.png',
+    colorHex: '#d49b12',
+    bgTint: '#fef9c3',
+    badgeBg: 'linear-gradient(135deg, #b45309, #eab308)',
+    portrait2d: './assets/emote_vivian_normal.png',
+    model3dImage: './assets/char_3d_vivian.png',
     cardArt: './assets/char_card_vivian.png',
     skillArt: './assets/vivian_skill_cutin.png',
-    sfTheme: { c1: '#082f49', c2: '#0284c7', accent: '#bae6fd' },
+    sfTheme: { c1: '#713f12', c2: '#ca8a04', accent: '#fef08a' },
     slotPos: { left: 50, top: 50, width: 40, height: 47 },
     cardSkill: true,
     skill: {
@@ -478,9 +478,9 @@ const CHARACTER_ROSTER = [
       condition: '付給同一位對手 5 次過路費後即可使用',
       desc: '立刻解除所有負面狀態（含沉睡），獲 2 回合「星盾守護」：免疫對手必殺技負面影響，踩對手連棟(55%)地產降回 35% 並反彈 $500 給地主！'
     },
-    shirtColor: 0x0ea5e9,
-    pantsColor: 0x334155,
-    hatColor: 0xe0f2fe
+    shirtColor: 0xeab308,
+    pantsColor: 0x475569,
+    hatColor: 0xfde047
   }
 ];
 
@@ -2014,16 +2014,12 @@ if (btnPickP2El) {
 }
 
 const VALID_EMOTE_CHARS = new Set(['richie', 'rocky', 'zimilu', 'afu', 'noah', 'luna', 'momo', 'vivian']);
-const STARLIGHT_CHARS = new Set(['noah', 'luna', 'momo', 'vivian']);
 const VALID_EMOTE_MOODS = new Set(['normal', 'happy', 'angry', 'sad', 'shock']);
 const hudAvatarMoodTimers = new Map();
 const playerCurrentMood = ['normal', 'normal', 'normal', 'normal'];
 
 function getEmoteUrl(charId, mood = 'normal') {
   const safeChar = VALID_EMOTE_CHARS.has(charId) ? charId : 'richie';
-  if (STARLIGHT_CHARS.has(safeChar)) {
-    return `./assets/${safeChar}_2d.png`;
-  }
   const safeMood = VALID_EMOTE_MOODS.has(mood) ? mood : 'normal';
   return `./assets/emote_${safeChar}_${safeMood}.png`;
 }

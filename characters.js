@@ -11,10 +11,10 @@ const MODEL_3D_BY_STYLE = {
   wizard: './assets/char_3d_zimilu.png',
   afu: './assets/char_3d_afu.png',
   magnate: './assets/char_3d_afu.png',
-  noah: './assets/char_card_noah.png',
-  luna: './assets/char_card_luna.png',
-  momo: './assets/char_card_momo.png',
-  vivian: './assets/char_card_vivian.png'
+  noah: './assets/char_3d_noah.png',
+  luna: './assets/char_3d_luna.png',
+  momo: './assets/char_3d_momo.png',
+  vivian: './assets/char_3d_vivian.png'
 };
 
 function loadFigurineTexture(url, onReady) {
