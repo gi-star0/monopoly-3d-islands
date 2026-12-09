@@ -38,18 +38,24 @@ body[data-theme="night"] {
 html, body {
   margin: 0;
   padding: 0;
+  width: 100%;
   height: 100%;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   overflow: hidden;
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
 
 #app {
-  position: relative;
-  width: 100vw;
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100dvh);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
 }
 
 #stage {
@@ -1126,8 +1132,7 @@ body[data-theme="night"] .skill-btn.locked {
   position: fixed;
   inset: 0;
   z-index: 42;
-  background: rgba(9, 11, 28, 0.82);
-  backdrop-filter: blur(5px);
+  background: rgba(9, 11, 28, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1136,6 +1141,7 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 .skill-fx-overlay.hidden {
+  display: none !important;
   opacity: 0;
   pointer-events: none;
 }
@@ -2092,6 +2098,7 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 .app-page.hidden {
+  display: none !important;
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
@@ -2319,8 +2326,7 @@ body[data-theme="night"] .skill-btn.locked {
   position: fixed;
   inset: 0;
   z-index: 48;
-  background: rgba(17, 17, 17, 0.72);
-  backdrop-filter: blur(8px);
+  background: rgba(17, 17, 17, 0.8);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2329,6 +2335,7 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 .char-select-overlay.hidden {
+  display: none !important;
   opacity: 0;
   pointer-events: none;
 }
@@ -2515,6 +2522,7 @@ body[data-theme="night"] .skill-btn.locked {
 
 .dice-overlay.hidden {
   opacity: 0;
+  visibility: hidden;
   transform: translate(-50%, -50%) scale(0.6);
 }
 
@@ -4928,184 +4936,14 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 /* =========================================================
-   手機橫向 & 手機直向響應式排版修復
+   跨裝置響應式排版 (平板 / 手機直式 / 小螢幕 / 手機橫式)
+   順序：平板 -> 手機直式 -> 超窄手機 -> 手機橫式 (避免平板規則覆蓋橫式手機)
    ========================================================= */
-@media (max-width: 960px) and (max-height: 520px) {
-  .hud-top-left {
-    top: 8px;
-    left: 8px;
-    gap: 4px;
-    max-width: calc(100% - 210px);
-  }
-  .brand-card {
-    padding: 4px 9px;
-    gap: 7px;
-    box-shadow: 3px 3px 0px #111111;
-  }
-  .brand-wordmark { font-size: 10px; }
-  .brand-title { font-size: 12px; }
-  .brand-sub { display: none; }
-  .brand-logo-img { height: 42px; max-width: 160px; }
-  .player-hud-avatar { width: 56px; height: 56px; margin: -4px 2px -6px -2px; }
-  .world-clock-pill,
-  .toolbar-row .top-timer-pill,
-  .toolbar-row .turn-countdown-pill,
-  .toolbar-row .online-room-pill,
-  .toolbar-row .inflation-pill,
-  .toolbar-row .top-news-pill {
-    padding: 3px 8px;
-    font-size: 11px;
-    min-height: auto;
-  }
-  .hud-top-left .toolbar-row {
-    gap: 4px;
-  }
-  .hud-top-left .world-clock-pill,
-  .hud-top-left .top-timer-pill,
-  .hud-top-left .turn-countdown-pill,
-  .hud-top-left .online-room-pill,
-  .hud-top-left .inflation-pill,
-  .hud-top-left .top-news-pill {
-    padding: 3px 8px;
-    font-size: 11px;
-    min-height: auto;
-  }
-  .hud-top-right {
-    top: 8px;
-    right: 8px;
-    gap: 5px;
-  }
-  .quick-btn {
-    padding: 6px 10px;
-    min-height: 36px;
-    font-size: 11px;
-  }
-  .monopoly-bar {
-    bottom: 8px;
-    left: 8px;
-    right: 96px;
-    transform: none;
-    max-width: none;
-    width: auto;
-    padding: 5px 9px;
-    gap: 5px;
-  }
-  .monopoly-bar.collapsed {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    padding: 5px 10px;
-  }
-  #stage.moving-cinematic .monopoly-bar {
-    transform: translateY(170%);
-  }
-  .player-pill,
-  .emote-toggle-btn,
-  .skill-btn,
-  .game-status-pill,
-  .online-room-pill,
-  .inflation-pill,
-  .turn-countdown-pill {
-    padding: 4px 8px;
-    font-size: 11px;
-  }
-  .dice-dock {
-    right: 8px;
-    bottom: 8px;
-    width: 80px;
-    height: 80px;
-  }
-  .dice-dock-btn {
-    width: 72px;
-    height: 72px;
-  }
-  .dice-dock-cube {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-  }
-  .dock-pip.p3 { width: 14px; height: 14px; }
-  .dice-dock-label { font-size: 10px; padding: 1px 6px; }
-  .island-label {
-    font-size: 10px;
-    padding: 2px 6px 2px 4px;
-    gap: 4px;
-  }
-  .island-label-elev { display: none; }
-  .move-step-banner {
-    top: 8px;
-    padding: 4px 10px 4px 5px;
-    gap: 5px;
-    border-width: 2.5px;
-    font-size: 11px;
-    box-shadow: 3px 3px 0px #111111;
-    max-width: calc(100vw - 20px);
-  }
-  .moving-bubble-avatar {
-    width: 20px;
-    height: 20px;
-  }
-  .move-step-text {
-    padding: 2px 7px;
-    font-size: 10.5px;
-  }
-  .comic-toast,
-  .mortgage-banner {
-    top: 92px;
-    display: block;
-    padding: 4px 10px;
-    min-height: 0;
-    border-radius: 999px;
-    border-width: 2.5px;
-    font-size: 11px;
-    line-height: 1.25;
-    box-shadow: 3px 3px 0px #111111;
-    max-width: calc(100vw - 24px);
-    width: max-content;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
-  }
-  .app-page {
-    justify-content: flex-start;
-    padding: 8px 10px 14px;
-  }
-  .intro-panel,
-  .char-panel-wide,
-  .settlement-panel {
-    padding: 12px 14px;
-  }
-  .rules-list { display: none; }
-  .char-stage {
-    height: 210px;
-  }
-  .char-start-dice-cube {
-    width: 64px;
-    height: 64px;
-    border-radius: 16px;
-  }
-  .char-start-pip-one { width: 18px; height: 18px; }
-  .game-modal {
-    max-width: min(440px, calc(100% - 24px));
-    max-height: calc(100dvh - 24px);
-    overflow-y: auto;
-    padding: 14px 16px;
-  }
-  .loading-hud {
-    margin-bottom: 12px;
-    gap: 6px;
-  }
-  .loading-tip-card {
-    padding: 4px 12px 4px 6px;
-  }
-  .loading-tip-text { font-size: 11px; }
-}
-
-@media (max-width: 1024px) and (min-width: 601px) {
+@media (max-width: 1024px) and (min-width: 601px) and (min-height: 521px) {
   .monopoly-bar {
     left: 12px;
     right: 132px;
+    bottom: max(12px, env(safe-area-inset-bottom));
     transform: none;
     max-width: none;
     width: auto;
@@ -5116,7 +4954,7 @@ body[data-theme="night"] .skill-btn.locked {
   }
   .dice-dock {
     right: 14px;
-    bottom: 14px;
+    bottom: max(14px, env(safe-area-inset-bottom));
     width: 112px;
     height: 112px;
   }
@@ -5132,8 +4970,8 @@ body[data-theme="night"] .skill-btn.locked {
 
 @media (max-width: 600px) {
   .hud-top-left {
-    top: 50px;
-    left: 8px;
+    top: calc(48px + env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
     gap: 4px;
     max-width: calc(100% - 16px);
   }
@@ -5145,8 +4983,8 @@ body[data-theme="night"] .skill-btn.locked {
   .brand-wordmark { font-size: 10.5px; }
   .brand-title { font-size: 13px; }
   .brand-sub { display: none; }
-  .brand-logo-img { height: 48px; max-width: 185px; }
-  .player-hud-avatar { width: 56px; height: 56px; margin: -4px 2px -6px -2px; }
+  .brand-logo-img { height: 46px; max-width: 180px; }
+  .player-hud-avatar { width: 42px; height: 42px; margin: -2px 2px -2px 0; }
   .hud-top-left .toolbar-row {
     gap: 4px;
   }
@@ -5161,9 +4999,9 @@ body[data-theme="night"] .skill-btn.locked {
     min-height: auto;
   }
   .hud-top-right {
-    top: 8px;
-    right: 8px;
-    left: 8px;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    left: max(8px, env(safe-area-inset-left));
     justify-content: flex-end;
     gap: 4px;
   }
@@ -5174,14 +5012,14 @@ body[data-theme="night"] .skill-btn.locked {
     gap: 3px;
   }
   .monopoly-bar {
-    bottom: 8px;
-    left: 8px;
-    right: 92px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(88px + env(safe-area-inset-right));
     transform: none;
     max-width: none;
     width: auto;
     padding: 6px 8px;
-    gap: 5px;
+    gap: 4px;
     justify-content: flex-start;
   }
   .monopoly-bar.collapsed {
@@ -5190,6 +5028,7 @@ body[data-theme="night"] .skill-btn.locked {
     transform: translateX(-50%);
     padding: 5px 10px;
     gap: 6px;
+    max-width: calc(100vw - 16px);
   }
   .hud-mini-cash {
     font-size: 11px;
@@ -5199,7 +5038,7 @@ body[data-theme="night"] .skill-btn.locked {
     transform: translateY(170%);
   }
   .monopoly-bar-content {
-    gap: 5px;
+    gap: 4px;
   }
   .player-pill,
   .emote-toggle-btn,
@@ -5208,28 +5047,28 @@ body[data-theme="night"] .skill-btn.locked {
   .online-room-pill,
   .inflation-pill,
   .turn-countdown-pill {
-    padding: 5px 8px;
-    min-height: 34px;
+    padding: 4px 7px;
+    min-height: 30px;
     font-size: 11px;
   }
   .chat-feed {
-    left: 8px;
-    bottom: 132px;
-    max-width: calc(100% - 106px);
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(158px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 98px);
   }
   .dice-dock {
-    right: 8px;
-    bottom: 10px;
-    width: 78px;
-    height: 78px;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 74px;
+    height: 74px;
   }
   .dice-dock-btn {
-    width: 72px;
-    height: 72px;
+    width: 68px;
+    height: 68px;
   }
   .dice-dock-cube {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 10px;
   }
   .dock-pip.p3 { width: 14px; height: 14px; }
@@ -5241,13 +5080,13 @@ body[data-theme="night"] .skill-btn.locked {
   }
   .island-label-elev { display: none; }
   .move-step-banner {
-    top: 12px;
+    top: max(10px, env(safe-area-inset-top));
     padding: 5px 12px 5px 6px;
     gap: 6px;
     border-width: 2.5px;
     font-size: 12px;
     box-shadow: 3px 3px 0px #111111;
-    max-width: calc(100vw - 24px);
+    max-width: calc(100% - 24px);
   }
   .moving-bubble-avatar {
     width: 22px;
@@ -5259,7 +5098,7 @@ body[data-theme="night"] .skill-btn.locked {
   }
   .comic-toast,
   .mortgage-banner {
-    top: 142px;
+    top: calc(140px + env(safe-area-inset-top));
     display: block;
     padding: 5px 12px;
     min-height: 0;
@@ -5268,13 +5107,14 @@ body[data-theme="night"] .skill-btn.locked {
     font-size: 12px;
     line-height: 1.25;
     box-shadow: 3px 3px 0px #111111;
-    max-width: calc(100vw - 24px);
+    max-width: calc(100% - 24px);
     width: max-content;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     text-align: center;
   }
+  .app-page {
     justify-content: flex-start;
     padding: max(10px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
   }
@@ -5345,7 +5185,7 @@ body[data-theme="night"] .skill-btn.locked {
   }
   .game-modal {
     max-width: calc(100% - 20px);
-    max-height: calc(100dvh - 28px);
+    max-height: calc(var(--app-h, 100dvh) - 28px);
     overflow-y: auto;
   }
   .loading-tip-card {
@@ -5355,31 +5195,289 @@ body[data-theme="night"] .skill-btn.locked {
   .loading-tip-text { font-size: 11.5px; }
 }
 
+@media (max-width: 375px) {
+  .brand-logo-img { height: 40px; max-width: 150px; }
+  .player-hud-avatar { width: 36px; height: 36px; }
+  .monopoly-bar { right: calc(78px + env(safe-area-inset-right)); }
+  .dice-dock { width: 66px; height: 66px; }
+  .dice-dock-btn { width: 60px; height: 60px; }
+  .dice-dock-cube { width: 34px; height: 34px; }
+}
+
+@media (max-width: 1024px) and (max-height: 520px) {
+  .hud-top-left {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    gap: 3px;
+    max-width: calc(100% - 190px);
+  }
+  .brand-card {
+    padding: 4px 9px;
+    gap: 7px;
+    box-shadow: 3px 3px 0px #111111;
+  }
+  .brand-wordmark { font-size: 10px; }
+  .brand-title { font-size: 12px; }
+  .brand-sub { display: none; }
+  .brand-logo-img { height: 38px; max-width: 148px; }
+  .player-hud-avatar { width: 34px; height: 34px; margin: 0 2px 0 0; }
+  .hud-top-left .toolbar-row {
+    gap: 4px;
+  }
+  .world-clock-pill,
+  .toolbar-row .top-timer-pill,
+  .toolbar-row .turn-countdown-pill,
+  .toolbar-row .online-room-pill,
+  .toolbar-row .inflation-pill,
+  .toolbar-row .top-news-pill,
+  .hud-top-left .world-clock-pill,
+  .hud-top-left .top-timer-pill,
+  .hud-top-left .turn-countdown-pill,
+  .hud-top-left .online-room-pill,
+  .hud-top-left .inflation-pill,
+  .hud-top-left .top-news-pill {
+    padding: 2px 7px;
+    font-size: 10.5px;
+    min-height: auto;
+  }
+  .hud-top-right {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    left: auto;
+    gap: 5px;
+  }
+  .quick-btn {
+    padding: 5px 9px;
+    min-height: 34px;
+    font-size: 11px;
+  }
+  .monopoly-bar {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(84px + env(safe-area-inset-right));
+    transform: none;
+    max-width: none;
+    width: auto;
+    padding: 4px 8px;
+    gap: 5px;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .monopoly-bar.collapsed {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    padding: 4px 10px;
+    max-width: calc(100% - 16px);
+  }
+  .monopoly-bar-content {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 5px;
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+  .monopoly-bar-content::-webkit-scrollbar {
+    display: none;
+  }
+  #stage.moving-cinematic .monopoly-bar {
+    transform: translateY(170%);
+  }
+  .player-pill,
+  .emote-toggle-btn,
+  .skill-btn,
+  .game-status-pill,
+  .online-room-pill,
+  .inflation-pill,
+  .turn-countdown-pill {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    min-height: 30px;
+    font-size: 11px;
+  }
+  .chat-feed {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: min(280px, calc(100% - 104px));
+  }
+  .dice-dock {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: 68px;
+    height: 68px;
+  }
+  .dice-dock-btn {
+    width: 62px;
+    height: 62px;
+  }
+  .dice-dock-cube {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .dock-pip.p3 { width: 12px; height: 12px; }
+  .dice-dock-label { font-size: 9.5px; padding: 1px 6px; }
+  .island-label {
+    font-size: 10px;
+    padding: 2px 6px 2px 4px;
+    gap: 4px;
+  }
+  .island-label-elev { display: none; }
+  .move-step-banner {
+    top: max(6px, env(safe-area-inset-top));
+    padding: 4px 10px 4px 5px;
+    gap: 5px;
+    border-width: 2.5px;
+    font-size: 11px;
+    box-shadow: 3px 3px 0px #111111;
+    max-width: calc(100% - 20px);
+  }
+  .moving-bubble-avatar {
+    width: 20px;
+    height: 20px;
+  }
+  .move-step-text {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+  .comic-toast,
+  .mortgage-banner {
+    top: calc(82px + env(safe-area-inset-top));
+    display: block;
+    padding: 4px 10px;
+    min-height: 0;
+    border-radius: 999px;
+    border-width: 2.5px;
+    font-size: 11px;
+    line-height: 1.25;
+    box-shadow: 3px 3px 0px #111111;
+    max-width: calc(100% - 24px);
+    width: max-content;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+  .app-page {
+    justify-content: flex-start;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+  }
+  .intro-panel,
+  .char-panel-wide,
+  .settlement-panel {
+    padding: 12px 14px;
+  }
+  .rules-list { display: none; }
+  .char-stage {
+    height: 200px;
+  }
+  .char-start-dice-cube {
+    width: 60px;
+    height: 60px;
+    border-radius: 15px;
+  }
+  .char-start-pip-one { width: 16px; height: 16px; }
+  .game-modal {
+    max-width: min(440px, calc(100% - 24px));
+    max-height: calc(var(--app-h, 100dvh) - 20px);
+    overflow-y: auto;
+    padding: 12px 14px;
+  }
+  .loading-hud {
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+  .loading-tip-card {
+    padding: 4px 12px 4px 6px;
+  }
+  .loading-tip-text { font-size: 11px; }
+  .manual-overlay {
+    padding: 6px;
+  }
+  .manual-book {
+    width: min(720px, calc(100% - 8px));
+    max-height: calc(var(--app-h, 100dvh) - 12px);
+    border-radius: 16px;
+    border-width: 3px;
+    box-shadow: 5px 5px 0px #111111;
+  }
+  .manual-header {
+    padding: 8px 12px 6px;
+  }
+  .manual-header-badge {
+    display: none;
+  }
+  .manual-title {
+    font-size: 15px;
+  }
+  .manual-close-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .manual-tabs {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .manual-tab-btn {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  .manual-stage {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .manual-hero {
+    flex-direction: row;
+    text-align: left;
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  .manual-hero-copy {
+    text-align: left;
+  }
+  .manual-hero-art-box {
+    width: 72px;
+    height: 60px;
+    padding: 4px;
+  }
+  .manual-step-heading {
+    font-size: 15px;
+  }
+  .manual-step-lead {
+    font-size: 12px;
+  }
+  .manual-footer {
+    padding: 7px 12px;
+  }
+  .manual-nav-btn {
+    padding: 6px 12px;
+    font-size: 11.5px;
+  }
+}
+
 /* =========================================================
    圖文並茂・分步玩法說明書彈窗 (Manual Overlay)
    ========================================================= */
 .manual-overlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 90;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(6px);
-  transition: opacity 0.24s ease, visibility 0.24s ease;
+  background: rgba(15, 23, 42, 0.84);
 }
 
 .manual-overlay.hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  display: none !important;
 }
 
 .manual-book {
-  width: min(760px, calc(100vw - 24px));
-  max-height: calc(100dvh - 28px);
+  width: min(760px, calc(100% - 20px));
+  max-height: calc(var(--app-h, 100dvh) - 24px);
   display: flex;
   flex-direction: column;
   border-radius: 22px;
@@ -5473,7 +5571,6 @@ body[data-theme="night"] .skill-btn.locked {
   background: #0ea5e9;
   color: #ffffff;
   box-shadow: 2px 2px 0px #111111;
-  transform: translateY(-1px);
 }
 
 .manual-stage {
@@ -5513,7 +5610,6 @@ body[data-theme="night"] .skill-btn.locked {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.2));
 }
 
 .manual-hero-copy {

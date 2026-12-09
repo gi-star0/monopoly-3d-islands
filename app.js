@@ -49,7 +49,10 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.2, 320);
 const OVERVIEW_TARGET = new THREE.Vector3(1.5, 0.7, 0.3);
 const OVERVIEW_DIR = new THREE.Vector3(0.18, 0.62, 0.76).normalize();
 function getOverviewPos() {
-  const dist = Math.min(54, Math.max(28, 34.5 / Math.max(0.55, camera.aspect)));
+  const aspect = Math.max(0.42, camera.aspect || 1);
+  const dist = aspect < 1
+    ? Math.min(62, Math.max(38, 30 / aspect))
+    : Math.min(48, Math.max(27, 36 / Math.min(aspect, 1.55)));
   return OVERVIEW_TARGET.clone().addScaledVector(OVERVIEW_DIR, dist);
 }
 
@@ -58,7 +61,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.46;
 controls.minDistance = 4.5;
-controls.maxDistance = 68;
+controls.maxDistance = 76;
 controls.target.copy(OVERVIEW_TARGET);
 
 function resize() {
@@ -70,9 +73,34 @@ function resize() {
   renderer.setSize(w, h, false);
   labelRenderer.setSize(w, h);
 }
-window.addEventListener('resize', resize);
+
+function syncViewportLayout() {
+  const vv = window.visualViewport;
+  const vw = Math.max(300, Math.round(vv ? vv.width : window.innerWidth));
+  const vh = Math.max(300, Math.round(vv ? vv.height : window.innerHeight));
+  document.documentElement.style.setProperty('--app-w', `${vw}px`);
+  document.documentElement.style.setProperty('--app-h', `${vh}px`);
+  let layout = 'desktop';
+  if (vh <= 520 && vw > vh) layout = 'mobile-landscape';
+  else if (vw <= 600) layout = 'mobile-portrait';
+  else if (vw <= 1024) layout = 'tablet';
+  document.body.dataset.layout = layout;
+  resize();
+}
+
+window.addEventListener('resize', syncViewportLayout);
+window.addEventListener('orientationchange', () => {
+  syncViewportLayout();
+  setTimeout(syncViewportLayout, 140);
+});
+window.addEventListener('pageshow', syncViewportLayout);
+window.addEventListener('load', syncViewportLayout);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncViewportLayout);
+  window.visualViewport.addEventListener('scroll', syncViewportLayout);
+}
 new ResizeObserver(resize).observe(stageEl);
-resize();
+syncViewportLayout();
 camera.position.copy(getOverviewPos()).add(new THREE.Vector3(0, 8, 10));
 
 // CSS2D 島嶼名牌：置於島嶼下方前緣，不遮擋 3D 地標
@@ -250,7 +278,7 @@ const CHARACTER_ROSTER = [
     skill: {
       name: '星光逆轉咒',
       condition: '付給同一位對手 5 次過路費後即可使用',
-      desc: '從對手吸取 $1,000 魔力金幣，並對對手隨機 1 座地產施放 1 回合「星光逆轉結界」（無法收租或收購；紫米露踩上反獲原過路費 50% 回饋）！'
+      desc: '從對手吸取 $1,000 魔力金幣，並對前方 6 步（含）內對手隨機 1 座地產施放 1 回合「星光逆轉結界」（無法收租或收購；紫米露踩上反獲原過路費 50% 回饋）！'
     },
     shirtColor: 0x7d4ca8,
     pantsColor: 0x4e4c59,
@@ -655,6 +683,7 @@ function setActivePage(pageName, { settlementOutcome = 'win' } = {}) {
   } else if (pageName === 'settlement') {
     audio.setBgmTrack(settlementOutcome === 'lose' ? 'settlement_lose' : 'settlement_win');
   }
+  requestAnimationFrame(syncViewportLayout);
 }
 
 setActivePage('title');
@@ -1071,6 +1100,7 @@ function applyGameSnapshot(state) {
   startOnlineSyncWatchdog();
   saveOnlineSession();
   flushPendingRemoteActions();
+  requestAnimationFrame(syncViewportLayout);
 }
 
 function reconcileOnlineSnapshot(state, { silent = true } = {}) {
@@ -2873,6 +2903,7 @@ function startNewGame(forcedHostCharIdx = null, forcedGuestCharIdx = null) {
   startOnlineSyncWatchdog();
   saveOnlineSession();
   flushPendingRemoteActions();
+  requestAnimationFrame(syncViewportLayout);
 }
 
 let isStartingSpin = false;
@@ -2992,8 +3023,10 @@ function shouldAICastSkill(ai, human) {
     return ai.money < 1500;
   }
   if (ai.charId === 'zimilu') {
-    const humanOwned = getOwnedIslands(human);
-    return (humanOwned.length >= 1 && human.money >= 800) || humanOwned.length >= 2 || ai.money < 1500;
+    const inRangeOwned = getOwnedIslands(human).filter((isl) =>
+      isIslandWithinForwardSteps(ai.tileIdx, isl.id, ZIMILU_BARRIER_MAX_STEPS)
+    );
+    return (inRangeOwned.length >= 1 && human.money >= 600) || (getOwnedIslands(human).length >= 1 && ai.money < 1500);
   }
   return getOwnedIslands(human).length >= 2 || hasOpponentPropertyAhead(ai, human, 6) || ai.money < 1800;
 }
@@ -4384,18 +4417,36 @@ let pendingSkillAction = null;
 let pendingAfterSkillComplete = null;
 let pendingSkillCasterIdx = 0;
 
-function pickZimiluTargetIsland(opp) {
+const ZIMILU_BARRIER_MAX_STEPS = 6;
+
+function getIslandBoardIndex(islandId) {
+  return ISLANDS.findIndex((x) => x.id === islandId);
+}
+
+function isIslandWithinForwardSteps(fromTileIdx, islandId, maxSteps = ZIMILU_BARRIER_MAX_STEPS) {
+  const n = ISLANDS.length;
+  const targetIdx = getIslandBoardIndex(islandId);
+  if (targetIdx < 0 || n <= 0) return false;
+  const forwardDist = (targetIdx - fromTileIdx + n) % n;
+  return forwardDist >= 1 && forwardDist <= maxSteps;
+}
+
+function pickZimiluTargetIsland(caster, opp) {
+  const fromIdx = typeof caster === 'number' ? caster : (caster?.tileIdx ?? 0);
   const oppOwned = getOwnedIslands(opp);
-  if (oppOwned.length === 0) return { island: null, resetHistory: false };
-  let candidates = oppOwned.filter((isl) => !zimiluPurifiedHistory.has(isl.id));
+  const inRangeOwned = oppOwned.filter((isl) => isIslandWithinForwardSteps(fromIdx, isl.id, ZIMILU_BARRIER_MAX_STEPS));
+  if (inRangeOwned.length === 0) {
+    return { island: null, resetHistory: false, noTargetInRange: oppOwned.length > 0 };
+  }
+  let candidates = inRangeOwned.filter((isl) => !zimiluPurifiedHistory.has(isl.id));
   let resetHistory = false;
   if (candidates.length === 0) {
-    zimiluPurifiedHistory.clear();
-    candidates = oppOwned;
+    inRangeOwned.forEach((isl) => zimiluPurifiedHistory.delete(isl.id));
+    candidates = inRangeOwned;
     resetHistory = true;
   }
   const picked = candidates[Math.floor(Math.random() * candidates.length)];
-  return { island: picked, resetHistory };
+  return { island: picked, resetHistory, noTargetInRange: false };
 }
 
 function pickSkillTargetIslandId(caster, opp) {
@@ -4409,7 +4460,7 @@ function pickSkillTargetIslandId(caster, opp) {
     return oppOwned.length > 0 ? oppOwned[0].id : null;
   }
   if (caster.charId === 'zimilu') {
-    return pickZimiluTargetIsland(opp).island?.id || null;
+    return pickZimiluTargetIsland(caster, opp).island?.id || null;
   }
   return null;
 }
@@ -4469,19 +4520,18 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
     }
   } else if (caster.charId === 'zimilu') {
     const forcedIsl = forcedTargetIslandId ? world.islandById.get(forcedTargetIslandId) : null;
+    const oppOwned = getOwnedIslands(opp);
     let targetIsl = null;
     let resetHistory = false;
-    if (forcedIsl && ownership.get(forcedIsl.id) === opp.id) {
+    if (forcedIsl && ownership.get(forcedIsl.id) === opp.id && isIslandWithinForwardSteps(caster.tileIdx, forcedIsl.id, ZIMILU_BARRIER_MAX_STEPS)) {
       targetIsl = forcedIsl;
-      if (zimiluPurifiedHistory.has(forcedIsl.id)) {
-        const oppOwned = getOwnedIslands(opp);
-        if (oppOwned.every((x) => zimiluPurifiedHistory.has(x.id))) {
-          zimiluPurifiedHistory.clear();
-          resetHistory = true;
-        }
+      const inRangeOwned = oppOwned.filter((x) => isIslandWithinForwardSteps(caster.tileIdx, x.id, ZIMILU_BARRIER_MAX_STEPS));
+      if (zimiluPurifiedHistory.has(forcedIsl.id) && inRangeOwned.every((x) => zimiluPurifiedHistory.has(x.id))) {
+        inRangeOwned.forEach((x) => zimiluPurifiedHistory.delete(x.id));
+        resetHistory = true;
       }
     } else {
-      const res = pickZimiluTargetIsland(opp);
+      const res = pickZimiluTargetIsland(caster, opp);
       targetIsl = res.island;
       resetHistory = res.resetHistory;
     }
@@ -4491,10 +4541,12 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
     const drainCharge = chargePlayerMoney(opp, 1000, '紫米露星光吸金', { beneficiary: caster });
     pendingSkillAction = { type: 'zimilu', caster, opp, drain: drainCharge.paid, purifyIsland: targetIsl, resetHistory };
     resultText = targetIsl
-      ? `${resetHistory ? '🔮 所有土地皆曾施咒・名單已重置！' : ''}施展星光逆轉咒！吸取${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣，並為「${targetIsl.name}」張開 1 回合星光逆轉結界（禁收租與收購，紫米露踩上反獲 50% 回饋）！`
-      : `吸取了${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣！（對方目前尚無地產）`;
+      ? `${resetHistory ? '🔮 前方 6 步內土地皆曾施咒・名單已重置！' : ''}施展星光逆轉咒！吸取${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣，並為前方 6 步內的「${targetIsl.name}」張開 1 回合星光逆轉結界（禁收租與收購，紫米露踩上反獲 50% 回饋）！`
+      : oppOwned.length === 0
+        ? `吸取了${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣！（對方目前尚無地產）`
+        : `吸取了${opp.shortName} $${drainCharge.paid.toLocaleString()} 魔力金幣！（前方 6 步（含）內無對手地產可設立星光結界）`;
     if (resetHistory) {
-      showToast('🔮 紫米露：對手所有土地皆已施放過一輪，已重置非重複名單！');
+      showToast('🔮 紫米露：前方 6 步內對手地產皆已施放過一輪，已重置名單！');
     }
   } else {
     const prevCount = caster.freeRentShields;
@@ -5229,20 +5281,34 @@ window.__debugTestChanceCard = () => {
 window.__debugTestZimiluNoRepeat = () => {
   if (!players[0] || !players[1]) return { ok: false, reason: 'no_players' };
   zimiluPurifiedHistory.clear();
+  players[0].tileIdx = 0;
   ownership.clear();
-  ownership.set('candy_town', 1);
-  ownership.set('harbor_lighthouse', 1);
+  ownership.set('candy_town', 1); // idx 1 (1 step ahead)
+  ownership.set('harbor_lighthouse', 1); // idx 3 (3 steps ahead)
+  ownership.set('crystal_villa', 1); // idx 9 (9 steps ahead - OUT of 6-step range!)
   syncAllIslandOwnershipVisuals();
-  const r1 = pickZimiluTargetIsland(players[1]);
+  const r1 = pickZimiluTargetIsland(players[0], players[1]);
   if (r1.island) zimiluPurifiedHistory.add(r1.island.id);
-  const r2 = pickZimiluTargetIsland(players[1]);
+  const r2 = pickZimiluTargetIsland(players[0], players[1]);
   if (r2.island) zimiluPurifiedHistory.add(r2.island.id);
-  const r3 = pickZimiluTargetIsland(players[1]);
+  const r3 = pickZimiluTargetIsland(players[0], players[1]);
+  const inRangeIds = new Set(['candy_town', 'harbor_lighthouse']);
+  const allWithin6 = !!(
+    r1.island && inRangeIds.has(r1.island.id) &&
+    r2.island && inRangeIds.has(r2.island.id) &&
+    r3.island && inRangeIds.has(r3.island.id)
+  );
+  // Check out-of-range-only returns null
+  ownership.clear();
+  ownership.set('crystal_villa', 1); // 9 steps ahead
+  const rOut = pickZimiluTargetIsland(players[0], players[1]);
   return {
     first: r1.island?.id || null,
     second: r2.island?.id || null,
     distinct: !!(r1.island && r2.island && r1.island.id !== r2.island.id),
-    thirdReset: !!r3.resetHistory
+    allWithin6,
+    thirdReset: !!r3.resetHistory,
+    outOfRangeIgnored: rOut.island === null && !!rOut.noTargetInRange
   };
 };
 
@@ -5709,7 +5775,7 @@ const MANUAL_STEPS = [
     cards: [
       { img: './assets/richie_2d.png', title: '里奇｜黃金大撒幣', desc: '強制徵收對手 $1,500 財富回補，並額外獲得 +$500 幸運紅包（共 +$2,000）。' },
       { img: './assets/rocky_2d.png', title: '洛奇｜探險大佔地', desc: '免費佔領 1 座空地；若無空地改以 50% 半價徵收對手最便宜地產（現金不足改得 +$1,000）。' },
-      { img: './assets/zimilu_2d.png', title: '紫米露｜星光逆轉咒', desc: '吸取對手 $1,000，並對對手 1 座地產施放 1 回合「🔮結界」（禁收租／收購，自踩反賺 50%）。' },
+      { img: './assets/zimilu_2d.png', title: '紫米露｜星光逆轉咒', desc: '吸取對手 $1,000，並對前方 6 步（含）內對手 1 座地產施放 1 回合「🔮結界」（禁收租／收購，自踩反賺 50%）。' },
       { img: './assets/afu_2d.png', title: '阿福｜大亨免租盾', desc: '立即獲得 $1,000 ＋ 3 次免付過路費護盾；每次觸發免租再向地主倒賺地價 20% 回饋！' }
     ],
     tip: '💡 充能技巧：踩到對手高價地時別氣餒，累計付滿 5 次過路費即可發動專屬必殺技反擊！'
@@ -5852,14 +5918,20 @@ function openManual(startIdx = 0) {
     audioPopoverEl.classList.add('hidden');
     audioMenuBtn.setAttribute('aria-expanded', 'false');
   }
+  if (typeof emotePickerEl !== 'undefined' && emotePickerEl && typeof toggleEmoteBtn !== 'undefined' && toggleEmoteBtn) {
+    emotePickerEl.classList.add('hidden');
+    toggleEmoteBtn.setAttribute('aria-expanded', 'false');
+  }
   renderManualStep(startIdx);
   manualOverlayEl.classList.remove('hidden');
+  manualOverlayEl.scrollTop = 0;
 }
 
 function closeManual() {
   if (!manualOverlayEl) return;
   audio.playUiClick();
   manualOverlayEl.classList.add('hidden');
+  if (manualStageEl) manualStageEl.textContent = '';
 }
 
 document.querySelectorAll('[data-open-manual]').forEach((btn) => {
