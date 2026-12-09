@@ -472,31 +472,33 @@ export const ASTRAL_DISTRICTS = [
 ];
 
 function makeAstralCoord(idx, elev) {
-  const step = 4.65;
-  let gx = 0;
-  let gz = 0;
-  if (idx < 8) {
-    // 0..7: Bottom-Left -> Top-Left (West edge)
-    gx = -4;
-    gz = 4 - idx;
-  } else if (idx < 16) {
-    // 8..15: Top-Left -> Top-Right (North edge)
-    gx = -4 + (idx - 8);
-    gz = -4;
-  } else if (idx < 24) {
-    // 16..23: Top-Right -> Bottom-Right (East edge)
-    gx = 4;
-    gz = -4 + (idx - 16);
+  // Asymmetric red-line polygon: GO(0) bottom-center-left -> top-left(8) -> top-right(18) -> bottom-right(25) -> GO
+  const cA = { x: -8.0, z: 14.6 };
+  const cB = { x: -23.2, z: -14.6 };
+  const cC = { x: 21.8, z: -14.6 };
+  const cD = { x: 21.8, z: 14.6 };
+  let x = 0;
+  let z = 0;
+  if (idx <= 8) {
+    const t = idx / 8;
+    x = cA.x + (cB.x - cA.x) * t;
+    z = cA.z + (cB.z - cA.z) * t;
+  } else if (idx <= 18) {
+    const t = (idx - 8) / 10;
+    x = cB.x + (cC.x - cB.x) * t;
+    z = cB.z + (cC.z - cB.z) * t;
+  } else if (idx <= 25) {
+    const t = (idx - 18) / 7;
+    x = cC.x + (cD.x - cC.x) * t;
+    z = cC.z + (cD.z - cC.z) * t;
   } else {
-    // 24..31: Bottom-Right -> Bottom-Left (South edge)
-    gx = 4 - (idx - 24);
-    gz = 4;
+    const t = (idx - 25) / 7;
+    x = cD.x + (cA.x - cD.x) * t;
+    z = cD.z + (cA.z - cD.z) * t;
   }
-  const isCorner = idx % 8 === 0;
-  const mul = isCorner ? 0.91 : 1.0;
   return {
-    worldX: Number((gx * step * mul).toFixed(2)),
-    worldZ: Number((gz * step * mul).toFixed(2)),
+    worldX: Number(x.toFixed(2)),
+    worldZ: Number(z.toFixed(2)),
     elevation: elev
   };
 }
@@ -556,7 +558,7 @@ export const MAPS_CONFIG = {
     islands: ASTRAL_ISLANDS,
     districts: ASTRAL_DISTRICTS,
     theme: 'astral',
-    overviewTarget: { x: 0, y: 0.9, z: 3.2 },
-    overviewDistScale: 2.25
+    overviewTarget: { x: 0.5, y: 0.9, z: 2.2 },
+    overviewDistScale: 2.02
   }
 };

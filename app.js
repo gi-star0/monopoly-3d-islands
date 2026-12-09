@@ -450,7 +450,7 @@ const CHARACTER_ROSTER = [
     skill: {
       name: '星塵肉球路障卡',
       condition: '付給同一位對手 5 次過路費後即可使用',
-      desc: '隨機向 1 位對手抽取 +$800 零用錢，並指定前方 1～8 格放置「🐾 星塵肉球路障」（任何人經過即強制停在該格）！'
+      desc: '隨機向 1 位對手抽取 +$800 零用錢，並選擇前方 1～6 格島嶼移動肉球路障並確認放置（任何人經過即強制停在該格）！'
     },
     shirtColor: 0x9a4e1c,
     pantsColor: 0x5c2c0e,
@@ -542,8 +542,13 @@ const acquireProtectedIslands = new Map();
 const starlightBarriers = new Map();
 const stormBlockedIslands = new Map();
 const astralHighlightTiles = new Set();
-let awaitingMomoRoadblockFor = null; // { casterIdx, onComplete }
+const builtLandmarks = new Set();
+let awaitingMomoRoadblockFor = null; // { casterIdx, onComplete, candidates, selectedId }
 let noahPendingMove = null; // { playerId, onDone }
+const momoRoadblockBarEl = document.getElementById('momo-roadblock-bar');
+const momoRoadblockChipsEl = document.getElementById('momo-roadblock-chips');
+const momoRoadblockSelectedEl = document.getElementById('momo-roadblock-selected');
+const btnMomoConfirmEl = document.getElementById('btn-momo-confirm');
 
 let pendingRemoteCard = null;
 let awaitingRemoteCardFor = null;
@@ -1038,6 +1043,7 @@ function buildGameSnapshot() {
     starlightBarriers: Array.from(starlightBarriers.entries()),
     stormBlockedIslands: Array.from(stormBlockedIslands.entries()),
     roadblocks: Array.from(roadblocks.entries()),
+    builtLandmarks: Array.from(builtLandmarks),
     lastRoundOpponentDice,
     lastDicePlayerId,
     zimiluPurifiedHistory: Array.from(zimiluPurifiedHistory),
@@ -1332,6 +1338,10 @@ function applyGameSnapshot(state) {
   if (Array.isArray(state.roadblocks)) {
     state.roadblocks.forEach(([k, v]) => roadblocks.set(k, v));
   }
+  builtLandmarks.clear();
+  if (Array.isArray(state.builtLandmarks)) {
+    state.builtLandmarks.forEach((id) => builtLandmarks.add(id));
+  }
   currentTurn = Number(state.currentTurn) || 0;
   remainingSeconds = typeof state.remainingSeconds === 'number' ? state.remainingSeconds : 20 * 60;
   lastRoundOpponentDice = typeof state.lastRoundOpponentDice === 'number' ? state.lastRoundOpponentDice : null;
@@ -1356,6 +1366,9 @@ function applyGameSnapshot(state) {
     }
   }
   syncAllIslandOwnershipVisuals();
+  getActiveIslands().forEach((isl) => {
+    world.setPropertyLandmarkBuilt?.(isl.id, builtLandmarks.has(isl.id));
+  });
   syncNewsStatusPills();
 
   const boardIslands = getActiveIslands();
@@ -1467,6 +1480,10 @@ function reconcileOnlineSnapshot(state, { silent = true } = {}) {
   if (Array.isArray(state.roadblocks)) {
     state.roadblocks.forEach(([k, v]) => roadblocks.set(k, v));
   }
+  builtLandmarks.clear();
+  if (Array.isArray(state.builtLandmarks)) {
+    state.builtLandmarks.forEach((id) => builtLandmarks.add(id));
+  }
 
   currentTurn = Number(state.currentTurn) || 0;
   remainingSeconds = typeof state.remainingSeconds === 'number' ? state.remainingSeconds : remainingSeconds;
@@ -1486,6 +1503,9 @@ function reconcileOnlineSnapshot(state, { silent = true } = {}) {
     }
   }
   syncAllIslandOwnershipVisuals();
+  getActiveIslands().forEach((isl) => {
+    world.setPropertyLandmarkBuilt?.(isl.id, builtLandmarks.has(isl.id));
+  });
   syncNewsStatusPills();
 
   const boardIslands = getActiveIslands();
@@ -3032,6 +3052,8 @@ function chargePlayerMoney(player, amount, reasonLabel = '扣款', { beneficiary
       if (owed <= 0) break;
       const mortgageValue = Math.max(100, Math.round(getEffectiveCost(isl) * 0.7));
       ownership.delete(isl.id);
+      builtLandmarks.delete(isl.id);
+      world.setPropertyLandmarkBuilt?.(isl.id, false);
       applyIslandOwnershipVisual(isl.id, null);
       mortgaged.push({ island: isl, value: mortgageValue });
 
@@ -3221,6 +3243,7 @@ function finishGameWithResult(reasonText) {
   hideReconnectModal();
   clearSavedOnlineSession();
   if (world.setHighlightTiles) world.setHighlightTiles([]);
+  hideMomoRoadblockBar();
   awaitingMomoRoadblockFor = null;
   noahPendingMove = null;
   rollDiceBtn.disabled = true;
@@ -3362,9 +3385,12 @@ function startNewGame(forcedCharArg = null, legacyGuestCharIdx = null) {
   starlightBarriers.clear();
   stormBlockedIslands.clear();
   roadblocks.clear();
+  builtLandmarks.clear();
   astralHighlightTiles.clear();
   awaitingMomoRoadblockFor = null;
   noahPendingMove = null;
+  if (momoRoadblockBarEl) momoRoadblockBarEl.classList.add('hidden');
+  if (world.setPreviewRoadblock) world.setPreviewRoadblock(null);
   if (world.setHighlightTiles) world.setHighlightTiles([]);
   lastRoundOpponentDice = null;
   lastDicePlayerId = null;
@@ -3393,6 +3419,9 @@ function startNewGame(forcedCharArg = null, legacyGuestCharIdx = null) {
   ownership.clear();
   initPlayersWithSelection(forcedCharArg, legacyGuestCharIdx);
   syncAllIslandOwnershipVisuals();
+  getActiveIslands().forEach((isl) => {
+    world.setPropertyLandmarkBuilt?.(isl.id, builtLandmarks.has(isl.id));
+  });
   syncNewsStatusPills();
   applyWorldHour(8);
   syncPlayModeUI();
@@ -4649,6 +4678,45 @@ function handleAstralSpecialTile(player, isl) {
   return false;
 }
 
+let landmarkBuildTimer = null;
+function buildAstralPropertyLandmarkSequence(player, isl, onComplete, { broadcast = false } = {}) {
+  if (!isl || builtLandmarks.has(isl.id)) {
+    if (onComplete) onComplete();
+    return;
+  }
+  builtLandmarks.add(isl.id);
+  if (broadcast && playMode === 'online' && onlineConnected) {
+    mp.send({ type: 'landmark_built', playerIdx: player.id, islandId: isl.id });
+  }
+  isAnimatingMove = true;
+  isUserDragging = false;
+  const focusPos = getTileWorldPos(isl, isl.elevation + 0.55);
+  flyTo(focusPos.clone().add(new THREE.Vector3(3.4, 3.6, 4.9)), focusPos.clone().add(new THREE.Vector3(0, 0.45, 0)));
+  updateGameHUD(`🏛️ ${player.shortName} 重返「${isl.name}」・地標建築升起中…`);
+  audio.playSkillReady();
+  clearTimeout(landmarkBuildTimer);
+  landmarkBuildTimer = setTimeout(() => {
+    landmarkBuildTimer = null;
+    if (world.animateBuildPropertyLandmark) {
+      world.animateBuildPropertyLandmark(isl.id, () => {
+        audio.playBuyProperty();
+        setPlayerHudMood(player.id, 'happy', 2600);
+        showToast(`🏛️ 「${isl.name}」星夜地標落成升起！`);
+        pushChatBubble(player, 'joy', `🏛️ 「${isl.name}」地標建造完成！`);
+        updateGameHUD(`🏛️ 「${isl.name}」地標已升起！`);
+        setTimeout(() => {
+          isAnimatingMove = false;
+          focusOnPlayer(player);
+          if (onComplete) onComplete();
+        }, 520);
+      });
+    } else {
+      isAnimatingMove = false;
+      if (onComplete) onComplete();
+    }
+  }, 420);
+}
+
 function handleLanding(player) {
   const board = getActiveIslands();
   const isl = board[player.tileIdx] || board[0];
@@ -5045,6 +5113,11 @@ function handleLanding(player) {
         });
       });
       return;
+    } else if (ownerId === player.id) {
+      if (activeMapId === 'astral' && !builtLandmarks.has(isl.id)) {
+        buildAstralPropertyLandmarkSequence(player, isl, () => endTurn(), { broadcast: isPlayerLocal(player) });
+        return;
+      }
     }
   }
 
@@ -5343,7 +5416,7 @@ function getMomoRoadblockCandidates(caster) {
   const board = getActiveIslands();
   const n = board.length;
   const out = [];
-  for (let step = 1; step <= 8 && step < n; step++) {
+  for (let step = 1; step <= 6 && step < n; step++) {
     const isl = board[(caster.tileIdx + step) % n];
     if (isl && !roadblocks.has(isl.id)) out.push(isl.id);
   }
@@ -5411,10 +5484,66 @@ function pickNoahBestStep(player) {
   return bestStep;
 }
 
+function hideMomoRoadblockBar() {
+  if (momoRoadblockBarEl) momoRoadblockBarEl.classList.add('hidden');
+  if (world.setPreviewRoadblock) world.setPreviewRoadblock(null);
+}
+
+function selectMomoPreviewTile(islandId, { panCamera = true } = {}) {
+  if (!awaitingMomoRoadblockFor || !astralHighlightTiles.has(islandId)) return;
+  const caster = players[awaitingMomoRoadblockFor.casterIdx];
+  const isl = world.islandById.get(islandId);
+  if (!isl) return;
+  awaitingMomoRoadblockFor.selectedId = islandId;
+  if (world.setPreviewRoadblock) {
+    world.setPreviewRoadblock(islandId, caster?.color || '#ec4899');
+  }
+  if (momoRoadblockSelectedEl) {
+    momoRoadblockSelectedEl.textContent = `已選：${isl.num || ''} ${isl.name}`;
+  }
+  if (momoRoadblockChipsEl) {
+    momoRoadblockChipsEl.querySelectorAll('.momo-rb-chip').forEach((chip) => {
+      chip.classList.toggle('active', chip.dataset.islId === islandId);
+    });
+  }
+  if (panCamera) {
+    const pos = getTileWorldPos(isl, isl.elevation + 0.7);
+    flyTo(pos.clone().add(new THREE.Vector3(4.6, 5.2, 6.8)), pos);
+  }
+}
+
+function confirmMomoRoadblockSelection() {
+  if (!awaitingMomoRoadblockFor) return;
+  const { casterIdx, onComplete, selectedId, candidates } = awaitingMomoRoadblockFor;
+  const chosenId = selectedId || candidates?.[0];
+  const caster = players[casterIdx];
+  hideMomoRoadblockBar();
+  if (!chosenId || !caster) {
+    astralHighlightTiles.clear();
+    if (world.setHighlightTiles) world.setHighlightTiles([]);
+    awaitingMomoRoadblockFor = null;
+    if (onComplete) onComplete();
+    return;
+  }
+  if (playMode === 'online' && onlineConnected) {
+    mp.send({ type: 'momo_place_roadblock', casterIdx, islandId: chosenId });
+  }
+  placeMomoRoadblock(caster, chosenId, onComplete);
+}
+
+if (btnMomoConfirmEl) {
+  btnMomoConfirmEl.addEventListener('click', () => {
+    audio.unlock();
+    confirmMomoRoadblockSelection();
+  });
+}
+
 function placeMomoRoadblock(caster, islandId, onDone) {
   const isl = world.islandById.get(islandId);
+  hideMomoRoadblockBar();
   astralHighlightTiles.clear();
   if (world.setHighlightTiles) world.setHighlightTiles([]);
+  hideMomoRoadblockBar();
   awaitingMomoRoadblockFor = null;
   if (!isl) {
     if (onDone) onDone();
@@ -5572,7 +5701,7 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
       candidates,
       forcedRoadblockId: extraOpts.roadblockIslandId || null
     };
-    resultText = `${victim ? `向${victim.shortName}抽取了 +$${stealRes.paid.toLocaleString()} 零用錢，` : '（對手均在星盾守護下，本次未能抽錢）'}並準備在前方 1～8 格放置「🐾 星塵肉球路障」！`;
+    resultText = `${victim ? `向${victim.shortName}抽取了 +$${stealRes.paid.toLocaleString()} 零用錢，` : '（對手均在星盾守護下，本次未能抽錢）'}並準備在前方 1～6 格移動並放置「🐾 星塵肉球路障」！`;
   } else if (caster.charId === 'vivian') {
     caster.skipTurns = 0;
     caster.skipTurn = false;
@@ -5636,7 +5765,7 @@ function castCharacterSkill(casterIdx = 0, onAfterSkillComplete = null, forcedTa
   } else if (pendingSkillAction?.type === 'luna_swap') {
     closeSkillFxBtn.textContent = pendingSkillAction.blocked ? '🛡️ 星盾抵擋了換位！' : '🃏 執行星位置換！';
   } else if (pendingSkillAction?.type === 'momo_roadblock') {
-    closeSkillFxBtn.textContent = isEnemyCast ? '🐾 觀看莫莫放置路障！' : '🐾 挑選前方 1～8 格放路障！';
+    closeSkillFxBtn.textContent = isEnemyCast ? '🐾 觀看莫莫放置路障！' : '🐾 挑選前方 1～6 格移動路障！';
   } else if (pendingSkillAction?.type === 'vivian_guard') {
     closeSkillFxBtn.textContent = '🛡️ 展開星界守護結界！';
   } else {
@@ -6001,30 +6130,30 @@ function executeCloseSkillFx() {
     astralHighlightTiles.clear();
     cands.forEach((id) => astralHighlightTiles.add(id));
     if (world.setHighlightTiles) world.setHighlightTiles(cands);
-    awaitingMomoRoadblockFor = { casterIdx: caster.id, onComplete: finishSkillFlow };
-    updateGameHUD(`🐾 請選擇前方 1～8 格放置「星塵肉球路障」！`);
+    const defaultId = cands[0];
+    awaitingMomoRoadblockFor = {
+      casterIdx: caster.id,
+      onComplete: finishSkillFlow,
+      candidates: cands,
+      selectedId: defaultId
+    };
+    updateGameHUD(`🐾 點選前方 1～6 格移動肉球路障，再按「確認放置路障」！`);
     const board = getActiveIslands();
-    showModal({
-      badge: '🐾 星塵肉球路障卡・放置路障',
-      emoteCharId: caster.charId,
-      emoteMood: 'happy',
-      emoteSpeaker: caster.name,
-      title: '請選擇前方 1～8 格放置路障（或直接點擊 3D 高亮島嶼）！',
-      desc: '任何人經過或踩到路障格皆會強制停下並觸發該格事件，之後路障消失。',
-      buttons: cands.map((id, idx) => {
+    if (momoRoadblockChipsEl && momoRoadblockBarEl) {
+      momoRoadblockChipsEl.innerHTML = cands.map((id, idx) => {
         const isl = board.find((x) => x.id === id);
-        return {
-          label: `+${idx + 1} 格・${isl?.name || id}`,
-          primary: idx === 0,
-          onClick: () => {
-            if (playMode === 'online' && onlineConnected) {
-              mp.send({ type: 'momo_place_roadblock', casterIdx: caster.id, islandId: id });
-            }
-            placeMomoRoadblock(caster, id, finishSkillFlow);
-          }
-        };
-      })
-    });
+        return `<button type="button" class="momo-rb-chip" data-isl-id="${id}">+${idx + 1}步・${isl?.name || id}</button>`;
+      }).join('');
+      momoRoadblockChipsEl.querySelectorAll('.momo-rb-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          audio.unlock();
+          audio.playUiClick();
+          selectMomoPreviewTile(chip.dataset.islId);
+        });
+      });
+      momoRoadblockBarEl.classList.remove('hidden');
+      selectMomoPreviewTile(defaultId);
+    }
     return;
   } else if (action.type === 'vivian_guard') {
     const pPos = caster.token.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0));
@@ -6155,6 +6284,14 @@ function handleMultiplayerMessage(msg) {
         ? awaitingMomoRoadblockFor.onComplete
         : finishSkillFlow;
       if (caster) placeMomoRoadblock(caster, msg.islandId, cb);
+      break;
+    }
+    case 'landmark_built': {
+      const p = players[msg.playerIdx];
+      const isl = world.islandById.get(msg.islandId);
+      if (p && isl && !builtLandmarks.has(isl.id)) {
+        buildAstralPropertyLandmarkSequence(p, isl, null, { broadcast: false });
+      }
       break;
     }
     case 'buy_decision': {
@@ -6446,6 +6583,8 @@ window.__debugEndGame = (winnerIdx = 0) => {
     players[0].money = 0;
     getOwnedIslands(players[0]).forEach((isl) => {
       ownership.delete(isl.id);
+      builtLandmarks.delete(isl.id);
+      world.setPropertyLandmarkBuilt?.(isl.id, false);
       applyIslandOwnershipVisual(isl.id, null);
     });
     players[1].money = 6400;
@@ -6832,16 +6971,42 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
     const inflation4POk = checkInflationTrigger(() => {});
     if (!inflationFXHiddenEnsure()) proceedCloseInflationFx();
 
-    // 6. Test Momo roadblock placement + Noah step move sync
+    // 6. Test Momo 6-step roadblock bar preview move & confirm + 2nd-visit property landmark rise + 32-tile spacing
     const noah = players[0];
     noah.tileIdx = 0;
-    const rbTile = board[2].id;
-    placeMomoRoadblock(momo, rbTile, () => {});
-    const rbPlacedOk = roadblocks.has(rbTile);
+    const momoCands = getMomoRoadblockCandidates(momo);
+    const momoCandidatesMax6Ok = momoCands.length === 6;
+    momo.skillReady = true;
+    castCharacterSkill(2);
+    executeCloseSkillFx();
+    const initialSel = awaitingMomoRoadblockFor?.selectedId;
+    if (momoCands[3]) selectMomoPreviewTile(momoCands[3], { panCamera: false });
+    const momoPreviewMoveOk = !!(awaitingMomoRoadblockFor && awaitingMomoRoadblockFor.selectedId === momoCands[3] && initialSel !== momoCands[3]);
+    confirmMomoRoadblockSelection();
+    const rbPlacedOk = roadblocks.has(momoCands[3]) && momoRoadblockBarEl?.classList.contains('hidden');
+
+    ownership.set(board[1].id, 0);
+    builtLandmarks.delete(board[1].id);
+    buildAstralPropertyLandmarkSequence(noah, board[1], () => {}, { broadcast: false });
+    const propertyLandmarkBuildOk = builtLandmarks.has(board[1].id);
+
+    let minPairDist = 999;
+    for (let i = 0; i < board.length; i++) {
+      const a = board[i];
+      const b = board[(i + 1) % board.length];
+      const d = Math.hypot((a.worldX || 0) - (b.worldX || 0), (a.worldZ || 0) - (b.worldZ || 0));
+      if (d < minPairDist) minPairDist = d;
+    }
+    const all32CoordsNonOverlappingOk = minPairDist >= 3.9;
 
     // Cleanup back to playable Astral 4P state at GO
+    clearTimeout(landmarkBuildTimer);
+    landmarkBuildTimer = null;
     ownership.clear();
     roadblocks.clear();
+    builtLandmarks.clear();
+    hideMomoRoadblockBar();
+    getActiveIslands().forEach((isl) => world.setPropertyLandmarkBuilt?.(isl.id, false));
     players.forEach((p) => {
       p.money = 5000;
       p.tileIdx = 0;
@@ -6853,11 +7018,12 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
       p.token.setSleepState?.(false);
     });
     inflationActive = false;
+    isAnimatingMove = false;
     syncAllIslandOwnershipVisuals();
     updateGameHUD('🌌 星夜魔法群島 4 人自動測試通過！');
 
     return {
-      ok: boardCountOk && set55Ok && sleepCashBlocked && vivianWokeAndGuarded && clampTo35Ok && lunaBlockedByGuard && lunaSwapOk && academyCashOk && multiOppSkillOk && inflation4POk && rbPlacedOk,
+      ok: boardCountOk && set55Ok && sleepCashBlocked && vivianWokeAndGuarded && clampTo35Ok && lunaBlockedByGuard && lunaSwapOk && academyCashOk && multiOppSkillOk && inflation4POk && momoCandidatesMax6Ok && momoPreviewMoveOk && rbPlacedOk && propertyLandmarkBuildOk && all32CoordsNonOverlappingOk,
       boardCountOk,
       set55Ok,
       sleepCashBlocked,
@@ -6868,7 +7034,11 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
       academyCashOk,
       multiOppSkillOk,
       inflation4POk,
-      rbPlacedOk
+      momoCandidatesMax6Ok,
+      momoPreviewMoveOk,
+      rbPlacedOk,
+      propertyLandmarkBuildOk,
+      all32CoordsNonOverlappingOk
     };
   };
 }
@@ -6886,13 +7056,9 @@ function selectIsland(islandId) {
   if (!isl) return;
   audio.unlock();
   if (awaitingMomoRoadblockFor && astralHighlightTiles.has(islandId)) {
-    gameModalEl.classList.add('hidden');
-    const { casterIdx, onComplete } = awaitingMomoRoadblockFor;
-    const caster = players[casterIdx];
-    if (playMode === 'online' && onlineConnected) {
-      mp.send({ type: 'momo_place_roadblock', casterIdx, islandId });
-    }
-    if (caster) placeMomoRoadblock(caster, islandId, onComplete);
+    audio.playIslandClick(isl.elevation);
+    world.bounceIsland(islandId);
+    selectMomoPreviewTile(islandId, { panCamera: true });
     return;
   }
   audio.playIslandClick(isl.elevation);
@@ -7173,7 +7339,7 @@ const MANUAL_STEPS = [
     cards: [
       { img: './assets/richie_2d.png', title: '經典四俠｜里奇・洛奇・紫米露・阿福', desc: '強徵現金/空地強佔／星光逆轉結界／3 層免租盾＋20% 反制回饋金。' },
       { img: './assets/noah_2d.png', title: '諾亞｜命運時鐘卡（卡牌技）', desc: '+$500 旅費並自由選擇 1～6 步精準躍遷，取代隨機擲骰！' },
-      { img: './assets/luna_2d.png', title: '露娜 & 莫莫｜星位置換 & 肉球路障', desc: '露娜強制與對手互換格子＋抽 $600；莫莫抽 $800 並在前方 1～8 格放路障攔截！' },
+      { img: './assets/luna_2d.png', title: '露娜 & 莫莫｜星位置換 & 肉球路障', desc: '露娜強制與對手互換格子＋抽 $600；莫莫抽 $800 並移動肉球路障至前方 1～6 格確認放置！' },
       { img: './assets/vivian_2d.png', title: '薇薇安｜星界守護結界卡（卡牌技）', desc: '解除負面狀態並獲 2 回合星盾：免疫負面技能，踩連棟(55%)降回 35% 並反彈 $500！' }
     ],
     tip: '💡 充能技巧：踩中星夜地圖的「⚡ 魔力星核泉」也能直接幫必殺技 +1 充能喔！'

@@ -302,6 +302,10 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
   const districtResonanceGroups = new Map();
   const tileRoadblockMeshes = new Map();
   const highlightBeacons = new Map();
+  const propertyLandmarks = new Map();
+  const districtEmblemTextures = new Map();
+  const activeLandmarkBuilds = [];
+  let previewRoadblockEntry = null;
   const shorelineRings = [];
 
   mapDistricts.forEach((d) => districtById.set(d.id, d));
@@ -1722,6 +1726,63 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     const astralDeckBase = stuccoMat(0x4c1d95);
     const astralBridgeStone = stoneMat(0x6366f1);
 
+    function getDistrictFloorEmblemTex(district) {
+      if (!district) return null;
+      if (districtEmblemTextures.has(district.id)) {
+        return districtEmblemTextures.get(district.id);
+      }
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+
+      const glyphs = {
+        aries_fire: { sym: '♈', icon: '🔥', ring: '#fb923c', fill: 'rgba(249, 115, 22, 0.24)' },
+        taurus_jade: { sym: '♉', icon: '🌿', ring: '#34d399', fill: 'rgba(16, 185, 129, 0.24)' },
+        scorpio_tide: { sym: '♏', icon: '💧', ring: '#38bdf8', fill: 'rgba(56, 189, 248, 0.24)' },
+        aurora_crown: { sym: '✦', icon: '✨', ring: '#c084fc', fill: 'rgba(168, 85, 247, 0.24)' }
+      };
+      const cfg = glyphs[district.id] || { sym: '★', icon: '✨', ring: district.colorHex || '#facc15', fill: 'rgba(168, 85, 247, 0.22)' };
+
+      // Translucent astral medallion disc
+      ctx.beginPath();
+      ctx.arc(128, 128, 108, 0, Math.PI * 2);
+      ctx.fillStyle = cfg.fill;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = cfg.ring;
+      ctx.stroke();
+
+      // Inner rune dotted orbit
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(128, 128, 84, 0, Math.PI * 2);
+      ctx.setLineDash([12, 10]);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.stroke();
+      ctx.restore();
+
+      // Bold zodiac/element symbol
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 74px "Segoe UI Symbol", "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = cfg.ring;
+      ctx.shadowBlur = 14;
+      ctx.fillText(cfg.sym, 128, 114);
+      ctx.shadowBlur = 0;
+      ctx.font = 'bold 34px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+      ctx.fillText(cfg.icon, 128, 178);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      districtEmblemTextures.set(district.id, tex);
+      return tex;
+    }
+
     function buildAstralLandmark(isl, district) {
       const g = new THREE.Group();
       const dCol = district ? district.glowHex : new THREE.Color(isl.accentColor || '#c084fc').getHex();
@@ -1816,17 +1877,56 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
         animatedProps.push({ type: 'spin_y', mesh: swirl, speed: -2.4 });
         g.add(outer, swirl);
       } else {
-        // District magical property shrines (varying heights & silhouettes)
-        const baseTower = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.54, 0.76, 2, 0.08), astralDarkStone);
-        baseTower.position.y = 0.27;
-        baseTower.castShadow = true;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.58, 6), glowMat);
-        roof.position.y = 0.83;
-        roof.castShadow = true;
-        const spireCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pbrMat(0xffffff, { emissive: dCol, emissiveIntensity: 0.9 }));
-        spireCrystal.position.y = 1.32;
-        animatedProps.push({ type: 'spin_y', mesh: spireCrystal, speed: 1.4 });
-        g.add(baseTower, roof, spireCrystal);
+        // District-themed magical landmarks (hidden on empty land, rise on 2nd owner visit)
+        const variant = (isl.num ? Number(isl.num) : 0) % 2;
+        if (district?.id === 'aries_fire') {
+          const forge = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.56, 6), astralDarkStone);
+          forge.position.y = 0.28;
+          forge.castShadow = true;
+          const flameRoof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.76, 6), glowMat);
+          flameRoof.position.y = 0.94;
+          flameRoof.castShadow = true;
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), pbrMat(0xfde047, { emissive: 0xf97316, emissiveIntensity: 0.95 }));
+          orb.position.y = 1.52;
+          animatedProps.push({ type: 'spin_bob', mesh: orb, baseY: 1.52 });
+          g.add(forge, flameRoof, orb);
+        } else if (district?.id === 'taurus_jade') {
+          const hall = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.54, 0.92, 2, 0.08), stuccoMat(0xecfdf5));
+          hall.position.y = 0.27;
+          hall.castShadow = true;
+          const emerald = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), glowMat);
+          emerald.scale.set(1.0, 1.35, 1.0);
+          emerald.position.y = 1.02;
+          animatedProps.push({ type: 'spin_y', mesh: emerald, speed: 1.1 });
+          if (variant === 0) {
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 20), goldMat());
+            halo.rotation.x = Math.PI / 2;
+            halo.position.y = 0.68;
+            g.add(halo);
+          }
+          g.add(hall, emerald);
+        } else if (district?.id === 'scorpio_tide') {
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.95, 10), stuccoMat(0xe0f2fe));
+          tower.position.y = 0.475;
+          tower.castShadow = true;
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.48, 10), glowMat);
+          cap.position.y = 1.18;
+          const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), pbrMat(0x67e8f9, { emissive: 0x06b6d4, emissiveIntensity: 0.9 }));
+          pearl.position.y = 1.56;
+          animatedProps.push({ type: 'bob', mesh: pearl, baseY: 1.56 });
+          g.add(tower, cap, pearl);
+        } else {
+          const base = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.52, 0.9, 2, 0.08), astralDarkStone);
+          base.position.y = 0.26;
+          base.castShadow = true;
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), glowMat);
+          dome.position.y = 0.52;
+          const crown = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 16), goldMat());
+          crown.rotation.x = Math.PI / 2;
+          crown.position.y = 1.18;
+          animatedProps.push({ type: 'spin_y', mesh: crown, speed: 1.4 });
+          g.add(base, dome, crown);
+        }
       }
       return g;
     }
@@ -1869,6 +1969,26 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
 
       group.add(bodyMesh, deckMesh, frameMesh);
 
+      if (!isl.isSpecial && district) {
+        const emblemTex = getDistrictFloorEmblemTex(district);
+        if (emblemTex) {
+          const emGeo = new THREE.CircleGeometry(HEX_R * 0.54 * scale, 24);
+          const emMat = new THREE.MeshBasicMaterial({
+            map: emblemTex,
+            transparent: true,
+            opacity: 0.96,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -1
+          });
+          const emMesh = new THREE.Mesh(emGeo, emMat);
+          emMesh.rotation.x = -Math.PI / 2;
+          emMesh.position.y = isl.elevation + 0.22;
+          emMesh.userData.nonInteractive = true;
+          group.add(emMesh);
+        }
+      }
+
       // Decorative tiny glowing corner rune crystals
       for (let k = 0; k < 2; k++) {
         const ang = idx * 1.3 + k * Math.PI;
@@ -1882,8 +2002,18 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       }
 
       const lm = buildAstralLandmark(isl, district);
-      lm.position.z = -0.34 * scale;
-      lm.scale.setScalar(0.82 * (isl.isSpecial ? 1.06 : 1.0));
+      const lmScale = isl.isSpecial ? 1.12 * scale : 0.96 * scale;
+      lm.position.set(0, isl.elevation + 0.2, -0.26 * scale);
+      lm.scale.setScalar(lmScale);
+      if (!isl.isSpecial && isl.tileType === 'property') {
+        lm.visible = false;
+        propertyLandmarks.set(isl.id, {
+          mesh: lm,
+          baseY: isl.elevation + 0.2,
+          targetScale: lmScale,
+          built: false
+        });
+      }
       group.add(lm);
 
       tagIslandGroup(group, isl.id);
@@ -2426,6 +2556,52 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     districtResonanceGroups.set(districtId, { group: grp, ringMat, beamMat, ringMeshes, disposables });
   }
 
+  function createPawRoadblockGroup(colorHex = 0xf472b6, { isPreview = false } = {}) {
+    const g = new THREE.Group();
+    const disposables = [];
+    const padGeo = new THREE.CylinderGeometry(isPreview ? 0.56 : 0.46, isPreview ? 0.62 : 0.52, 0.16, 18);
+    const padMat = new THREE.MeshStandardMaterial({
+      color: isPreview ? 0xfef08a : 0xfce7f3,
+      emissive: colorHex,
+      emissiveIntensity: isPreview ? 0.82 : 0.55,
+      roughness: 0.26,
+      transparent: isPreview,
+      opacity: isPreview ? 0.92 : 1.0
+    });
+    const pad = new THREE.Mesh(padGeo, padMat);
+    pad.position.y = 0.08;
+
+    const beanMat = new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      emissive: 0xec4899,
+      emissiveIntensity: isPreview ? 0.95 : 0.74,
+      roughness: 0.22
+    });
+    const palmGeo = new THREE.SphereGeometry(0.28, 12, 10);
+    const palm = new THREE.Mesh(palmGeo, beanMat);
+    palm.scale.set(1.18, 0.62, 0.96);
+    palm.position.set(0, 0.28, 0.06);
+    g.add(pad, palm);
+    disposables.push(padGeo, padMat, palmGeo, beanMat);
+
+    // 4 cat toe beans in crescent arc
+    const toeCoords = [
+      [-0.25, -0.14],
+      [-0.09, -0.26],
+      [0.09, -0.26],
+      [0.25, -0.14]
+    ];
+    toeCoords.forEach(([tx, tz]) => {
+      const toeGeo = new THREE.SphereGeometry(0.105, 8, 8);
+      const toe = new THREE.Mesh(toeGeo, beanMat);
+      toe.scale.set(1.0, 0.72, 1.12);
+      toe.position.set(tx, 0.32, tz);
+      g.add(toe);
+      disposables.push(toeGeo);
+    });
+    return { group: g, disposables };
+  }
+
   function setTileRoadblock(islandId, active, colorHex = 0xf472b6) {
     const prev = tileRoadblockMeshes.get(islandId);
     if (prev) {
@@ -2438,44 +2614,59 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     if (!isl) return;
 
     const pos = getIslandWorldPos(isl, 0.26);
-    const g = new THREE.Group();
-    g.position.set(pos.x, pos.y, pos.z + 0.62);
-    const disposables = [];
-
-    const padGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.14, 16);
-    const padMat = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: colorHex,
-      emissiveIntensity: 0.55,
-      roughness: 0.28
-    });
-    const pad = new THREE.Mesh(padGeo, padMat);
-    pad.position.y = 0.08;
-
-    const orbGeo = new THREE.SphereGeometry(0.24, 12, 10);
-    const orbMat = new THREE.MeshStandardMaterial({
-      color: 0xf472b6,
-      emissive: 0xec4899,
-      emissiveIntensity: 0.72,
-      roughness: 0.22
-    });
-    const orb = new THREE.Mesh(orbGeo, orbMat);
-    orb.scale.set(1.1, 0.65, 1.0);
-    orb.position.y = 0.26;
-    g.add(pad, orb);
-    disposables.push(padGeo, padMat, orbGeo, orbMat);
-
-    // 3 little toe-bean spheres for stylized cat paw roadblock!
-    [-0.18, 0, 0.18].forEach((tx, ti) => {
-      const toeGeo = new THREE.SphereGeometry(0.095, 8, 8);
-      const toe = new THREE.Mesh(toeGeo, orbMat);
-      toe.position.set(tx, 0.34, ti === 1 ? -0.22 : -0.15);
-      g.add(toe);
-      disposables.push(toeGeo);
-    });
-
+    const { group: g, disposables } = createPawRoadblockGroup(colorHex, { isPreview: false });
+    g.position.set(pos.x, pos.y, pos.z + 0.56);
     worldGroup.add(g);
-    tileRoadblockMeshes.set(islandId, { group: g, orb, baseY: pos.y, disposables });
+    tileRoadblockMeshes.set(islandId, { group: g, baseY: pos.y, disposables });
+  }
+
+  function setPreviewRoadblock(islandId = null, colorHex = 0xf472b6) {
+    if (previewRoadblockEntry) {
+      worldGroup.remove(previewRoadblockEntry.group);
+      previewRoadblockEntry.disposables.forEach((d) => d.dispose());
+      previewRoadblockEntry = null;
+    }
+    if (!islandId) return;
+    const isl = islandById.get(islandId);
+    if (!isl) return;
+    const pos = getIslandWorldPos(isl, 0.48);
+    const { group: g, disposables } = createPawRoadblockGroup(colorHex, { isPreview: true });
+    g.position.set(pos.x, pos.y, pos.z + 0.25);
+    g.userData.nonInteractive = true;
+    worldGroup.add(g);
+    previewRoadblockEntry = { group: g, baseY: pos.y, disposables };
+  }
+
+  function setPropertyLandmarkBuilt(islandId, built = true) {
+    const entry = propertyLandmarks.get(islandId);
+    if (!entry) return;
+    entry.built = !!built;
+    entry.mesh.visible = !!built;
+    entry.mesh.position.y = entry.baseY;
+    entry.mesh.scale.setScalar(entry.targetScale);
+  }
+
+  function animateBuildPropertyLandmark(islandId, onComplete = null) {
+    const entry = propertyLandmarks.get(islandId);
+    if (!entry) {
+      if (onComplete) onComplete();
+      return;
+    }
+    const isl = islandById.get(islandId);
+    entry.built = true;
+    entry.mesh.visible = true;
+    entry.mesh.position.y = entry.baseY - 1.9;
+    entry.mesh.scale.setScalar(entry.targetScale * 0.16);
+    if (isl) {
+      spawnBurst(getIslandWorldPos(isl, 0.5), [0xfde047, 0x38bdf8, 0xffffff], 28);
+    }
+    activeLandmarkBuilds.push({
+      entry,
+      isl,
+      t: 0,
+      duration: 1.15,
+      onComplete
+    });
   }
 
   function setHighlightTiles(islandIds = []) {
@@ -2815,6 +3006,26 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       rb.group.position.y = rb.baseY + Math.sin(elapsed * 3.5) * 0.08;
       rb.group.rotation.y = elapsed * 1.4;
     }
+    if (previewRoadblockEntry) {
+      previewRoadblockEntry.group.position.y = previewRoadblockEntry.baseY + Math.sin(elapsed * 5.2) * 0.16;
+      previewRoadblockEntry.group.rotation.y = elapsed * 2.2;
+    }
+    for (let i = activeLandmarkBuilds.length - 1; i >= 0; i--) {
+      const ab = activeLandmarkBuilds[i];
+      ab.t = Math.min(1, ab.t + dt / ab.duration);
+      const u = ab.t - 1;
+      const overshoot = 1 + 2.2 * u * u * u + 1.2 * u * u;
+      const easeY = 1 - Math.pow(1 - ab.t, 3);
+      ab.entry.mesh.position.y = (ab.entry.baseY - 1.9) + 1.9 * easeY;
+      ab.entry.mesh.scale.setScalar(ab.entry.targetScale * Math.max(0.16, Math.min(1.14, overshoot)));
+      if (ab.t >= 1) {
+        ab.entry.mesh.position.y = ab.entry.baseY;
+        ab.entry.mesh.scale.setScalar(ab.entry.targetScale);
+        if (ab.isl) spawnShockwave(getIslandWorldPos(ab.isl, 0.28), 0xfde047);
+        activeLandmarkBuilds.splice(i, 1);
+        if (ab.onComplete) ab.onComplete();
+      }
+    }
     for (const hb of highlightBeacons.values()) {
       const pulse = 0.94 + Math.sin(elapsed * 5.2) * 0.08;
       hb.mesh.scale.setScalar(pulse);
@@ -2866,6 +3077,9 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     setIslandStatusEffect,
     setDistrictResonance,
     setTileRoadblock,
+    setPreviewRoadblock,
+    setPropertyLandmarkBuilt,
+    animateBuildPropertyLandmark,
     setHighlightTiles,
     spawnBurst,
     spawnShockwave,
