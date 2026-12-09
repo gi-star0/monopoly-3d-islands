@@ -431,3 +431,132 @@ export const FLOWS = [
     desc: '穿越充滿芬多精的大樹屋森林、島心繽紛大飯店與彩虹別墅，快速抵達中央車站！'
   }
 ];
+
+export const ASTRAL_DISTRICTS = [
+  {
+    id: 'aries_fire',
+    name: '🔥 第一星區：星火白羊區',
+    shortName: '星火白羊區',
+    colorHex: '#f97316',
+    glowHex: 0xff5a36,
+    beamHex: 0xfb923c,
+    islandIds: ['aries_spark', 'mars_magma', 'leo_corona', 'solar_flare']
+  },
+  {
+    id: 'taurus_jade',
+    name: '🌿 第二星區：翡翠金牛區',
+    shortName: '翡翠金牛區',
+    colorHex: '#10b981',
+    glowHex: 0x22c55e,
+    beamHex: 0x34d399,
+    islandIds: ['taurus_jade', 'venus_rose', 'glass_barrier', 'zodiac_altar']
+  },
+  {
+    id: 'scorpio_tide',
+    name: '💧 第三星區：潮汐天蠍區',
+    shortName: '潮汐天蠍區',
+    colorHex: '#38bdf8',
+    glowHex: 0x38bdf8,
+    beamHex: 0x60a5fa,
+    islandIds: ['cancer_tide', 'lunar_spring', 'scorpio_seal', 'pluto_crystal']
+  },
+  {
+    id: 'aurora_crown',
+    name: '✨ 第四星區：極光星冠區',
+    shortName: '極光星冠區',
+    colorHex: '#a855f7',
+    glowHex: 0xc084fc,
+    beamHex: 0xe879f9,
+    islandIds: ['sagittarius_arrow', 'jupiter_storm', 'aquarius_aurora', 'neptune_shrine']
+  }
+];
+
+function makeAstralCoord(idx, elev) {
+  const step = 4.65;
+  let gx = 0;
+  let gz = 0;
+  if (idx < 8) {
+    // 0..7: Bottom-Left -> Top-Left (West edge)
+    gx = -4;
+    gz = 4 - idx;
+  } else if (idx < 16) {
+    // 8..15: Top-Left -> Top-Right (North edge)
+    gx = -4 + (idx - 8);
+    gz = -4;
+  } else if (idx < 24) {
+    // 16..23: Top-Right -> Bottom-Right (East edge)
+    gx = 4;
+    gz = -4 + (idx - 16);
+  } else {
+    // 24..31: Bottom-Right -> Bottom-Left (South edge)
+    gx = 4 - (idx - 24);
+    gz = 4;
+  }
+  const isCorner = idx % 8 === 0;
+  const mul = isCorner ? 0.91 : 1.0;
+  return {
+    worldX: Number((gx * step * mul).toFixed(2)),
+    worldZ: Number((gz * step * mul).toFixed(2)),
+    elevation: elev
+  };
+}
+
+export const ASTRAL_ISLANDS = [
+  { id: 'astral_go', num: '01', name: '啟明星起點（GO）', tileType: 'go', isSpecial: true, cost: 0, districtId: null, accentColor: '#facc15', islandScale: 1.18, ...makeAstralCoord(0, 0.35) },
+  { id: 'aries_spark', num: '02', name: '白羊星火島', tileType: 'property', cost: 1000, districtId: 'aries_fire', accentColor: '#f97316', ...makeAstralCoord(1, 0.55) },
+  { id: 'mars_magma', num: '03', name: '火星熔晶島', tileType: 'property', cost: 1100, districtId: 'aries_fire', accentColor: '#ef4444', ...makeAstralCoord(2, 0.72) },
+  { id: 'tarot_1', num: '04', name: '塔羅占星台', tileType: 'tarot', isSpecial: true, cost: 0, districtId: null, accentColor: '#c084fc', islandScale: 1.08, ...makeAstralCoord(3, 0.88) },
+  { id: 'leo_corona', num: '05', name: '獅子日冕島', tileType: 'property', cost: 1200, districtId: 'aries_fire', accentColor: '#f59e0b', ...makeAstralCoord(4, 0.95) },
+  { id: 'solar_flare', num: '06', name: '太陽耀斑島', tileType: 'property', cost: 1300, districtId: 'aries_fire', accentColor: '#fb923c', ...makeAstralCoord(5, 0.78) },
+  { id: 'mana_fountain_1', num: '07', name: '魔力星核泉', tileType: 'mana_spring', isSpecial: true, cost: 0, districtId: null, accentColor: '#38bdf8', ...makeAstralCoord(6, 0.62) },
+  { id: 'twin_gate_west', num: '08', name: '雙子星門（西側）', tileType: 'twin_gate', pairTileIdx: 23, isSpecial: true, cost: 0, districtId: null, accentColor: '#22d3ee', islandScale: 1.1, ...makeAstralCoord(7, 0.5) },
+  { id: 'arcane_academy', num: '09', name: '奧術占星學院', tileType: 'academy_rest', restTurns: 2, isSpecial: true, cost: 0, districtId: null, accentColor: '#a855f7', islandScale: 1.18, ...makeAstralCoord(8, 0.85) },
+  { id: 'taurus_jade', num: '10', name: '金牛翠玉島', tileType: 'property', cost: 1500, districtId: 'taurus_jade', accentColor: '#10b981', ...makeAstralCoord(9, 1.05) },
+  { id: 'venus_rose', num: '11', name: '金星玫瑰島', tileType: 'property', cost: 1600, districtId: 'taurus_jade', accentColor: '#34d399', ...makeAstralCoord(10, 1.18) },
+  { id: 'tarot_2', num: '12', name: '塔羅占星台', tileType: 'tarot', isSpecial: true, cost: 0, districtId: null, accentColor: '#c084fc', islandScale: 1.08, ...makeAstralCoord(11, 1.32) },
+  { id: 'glass_barrier', num: '13', name: '琉璃結界島', tileType: 'property', cost: 1700, districtId: 'taurus_jade', accentColor: '#059669', ...makeAstralCoord(12, 1.42) },
+  { id: 'zodiac_altar', num: '14', name: '黃道聖壇島', tileType: 'property', cost: 1800, districtId: 'taurus_jade', accentColor: '#22c55e', ...makeAstralCoord(13, 1.28) },
+  { id: 'meteor_pool_1', num: '15', name: '流星許願池', tileType: 'meteor_pool', isSpecial: true, cost: 0, districtId: null, accentColor: '#fde047', ...makeAstralCoord(14, 1.08) },
+  { id: 'mana_fountain_2', num: '16', name: '魔力星核泉', tileType: 'mana_spring', isSpecial: true, cost: 0, districtId: null, accentColor: '#38bdf8', ...makeAstralCoord(15, 0.92) },
+  { id: 'tarot_3', num: '17', name: '塔羅占星台', tileType: 'tarot', isSpecial: true, cost: 0, districtId: null, accentColor: '#c084fc', islandScale: 1.16, ...makeAstralCoord(16, 1.02) },
+  { id: 'cancer_tide', num: '18', name: '巨蟹潮汐島', tileType: 'property', cost: 2000, districtId: 'scorpio_tide', accentColor: '#38bdf8', ...makeAstralCoord(17, 0.85) },
+  { id: 'lunar_spring', num: '19', name: '月神聖泉島', tileType: 'property', cost: 2100, districtId: 'scorpio_tide', accentColor: '#0ea5e9', ...makeAstralCoord(18, 0.68) },
+  { id: 'meteor_pool_2', num: '20', name: '流星許願池', tileType: 'meteor_pool', isSpecial: true, cost: 0, districtId: null, accentColor: '#fde047', ...makeAstralCoord(19, 0.56) },
+  { id: 'scorpio_seal', num: '21', name: '天蠍咒印島', tileType: 'property', cost: 2200, districtId: 'scorpio_tide', accentColor: '#60a5fa', ...makeAstralCoord(20, 0.72) },
+  { id: 'pluto_crystal', num: '22', name: '冥王幽晶島', tileType: 'property', cost: 2400, districtId: 'scorpio_tide', accentColor: '#3b82f6', ...makeAstralCoord(21, 0.94) },
+  { id: 'mana_fountain_3', num: '23', name: '魔力星核泉', tileType: 'mana_spring', isSpecial: true, cost: 0, districtId: null, accentColor: '#38bdf8', ...makeAstralCoord(22, 0.74) },
+  { id: 'twin_gate_east', num: '24', name: '雙子星門（東側）', tileType: 'twin_gate', pairTileIdx: 7, isSpecial: true, cost: 0, districtId: null, accentColor: '#22d3ee', islandScale: 1.1, ...makeAstralCoord(23, 0.52) },
+  { id: 'dream_nebula', num: '25', name: '夢境星雲園', tileType: 'dream_sleep', restTurns: 1, isSpecial: true, cost: 0, districtId: null, accentColor: '#818cf8', islandScale: 1.18, ...makeAstralCoord(24, 0.42) },
+  { id: 'sagittarius_arrow', num: '26', name: '射手星矢島', tileType: 'property', cost: 2600, districtId: 'aurora_crown', accentColor: '#a855f7', ...makeAstralCoord(25, 0.64) },
+  { id: 'jupiter_storm', num: '27', name: '木星風暴島', tileType: 'property', cost: 2800, districtId: 'aurora_crown', accentColor: '#c084fc', ...makeAstralCoord(26, 0.86) },
+  { id: 'tarot_4', num: '28', name: '塔羅占星台', tileType: 'tarot', isSpecial: true, cost: 0, districtId: null, accentColor: '#c084fc', islandScale: 1.08, ...makeAstralCoord(27, 0.96) },
+  { id: 'aquarius_aurora', num: '29', name: '水瓶極光島', tileType: 'property', cost: 3200, districtId: 'aurora_crown', accentColor: '#d946ef', ...makeAstralCoord(28, 1.12) },
+  { id: 'neptune_shrine', num: '30', name: '海王星神島', tileType: 'property', cost: 3600, districtId: 'aurora_crown', accentColor: '#9333ea', ...makeAstralCoord(29, 1.26) },
+  { id: 'astral_vault', num: '31', name: '星界寶庫', tileType: 'astral_vault', isSpecial: true, cost: 0, districtId: null, accentColor: '#facc15', islandScale: 1.1, ...makeAstralCoord(30, 0.78) },
+  { id: 'wormhole_jump', num: '32', name: '蟲洞跳躍點', tileType: 'wormhole', isSpecial: true, cost: 0, districtId: null, accentColor: '#38bdf8', islandScale: 1.12, ...makeAstralCoord(31, 0.52) }
+];
+
+export const MAPS_CONFIG = {
+  classic: {
+    id: 'classic',
+    name: '經典奇幻浮島',
+    enName: 'CLASSIC FANTASY ISLES',
+    badge: '☀️ 經典地圖',
+    islands: ISLANDS,
+    districts: [],
+    theme: 'classic',
+    overviewTarget: { x: 1.5, y: 0.7, z: 0.3 },
+    overviewDistScale: 1.0
+  },
+  astral: {
+    id: 'astral',
+    name: '星夜魔法群島',
+    enName: 'STARLIGHT ASTRAL ISLES',
+    badge: '🔮 32 格星夜',
+    islands: ASTRAL_ISLANDS,
+    districts: ASTRAL_DISTRICTS,
+    theme: 'astral',
+    overviewTarget: { x: 0, y: 0.9, z: 3.2 },
+    overviewDistScale: 2.25
+  }
+};

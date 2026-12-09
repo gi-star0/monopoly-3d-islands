@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ISLANDS } from './data.js';
+import { ISLANDS, MAPS_CONFIG } from './data.js';
 
 export const HEX_R = 2.02;
 export const HEX_SPACING = 2.58;
@@ -9,6 +9,14 @@ export function axialToWorld(q, r, elevation = 0) {
   const x = HEX_SPACING * Math.sqrt(3) * (q + r / 2);
   const z = HEX_SPACING * 1.5 * r;
   return new THREE.Vector3(x, elevation, z);
+}
+
+export function getIslandWorldPos(isl, extraY = 0) {
+  if (!isl) return new THREE.Vector3(0, extraY, 0);
+  if (typeof isl.worldX === 'number' && typeof isl.worldZ === 'number') {
+    return new THREE.Vector3(isl.worldX, (isl.elevation || 0) + extraY, isl.worldZ);
+  }
+  return axialToWorld(isl.q || 0, isl.r || 0, (isl.elevation || 0) + extraY);
 }
 
 export function hexDistance(a, b) {
@@ -271,12 +279,18 @@ function createBeveledHexGeometry(radius, height, bevel = 0.08, cornerRound = 0.
   return geo;
 }
 
-export function createWorld(scene, env, renderer, { onLoaded } = {}) {
+export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded } = {}) {
   const worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
+  const activeMap = MAPS_CONFIG[mapId] || MAPS_CONFIG.classic;
+  const mapIslands = activeMap.islands;
+  const mapDistricts = activeMap.districts || [];
+  const isAstral = mapId === 'astral';
+
   const texLib = createTextureLibrary();
   const islandById = new Map();
+  const districtById = new Map();
   const islandGroups = new Map();
   const adjacency = new Map();
   const interactiveMeshes = [];
@@ -285,9 +299,13 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
   const ownerFlags = new Map();
   const ownerHalos = new Map();
   const islandStatusEffects = new Map();
+  const districtResonanceGroups = new Map();
+  const tileRoadblockMeshes = new Map();
+  const highlightBeacons = new Map();
   const shorelineRings = [];
 
-  ISLANDS.forEach((isl) => {
+  mapDistricts.forEach((d) => districtById.set(d.id, d));
+  mapIslands.forEach((isl) => {
     islandById.set(isl.id, isl);
     adjacency.set(isl.id, []);
   });
@@ -1520,183 +1538,424 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
 
   const islandHeights = new Map();
   const landmarkSpots = new Map();
+  const oceanSharks = [];
+  const seagulls = [];
+  let boat = null;
 
-  ISLANDS.forEach((isl, idx) => {
-    const group = new THREE.Group();
-    group.name = `Island_${isl.id}`;
-    const pos = axialToWorld(isl.q, isl.r, 0);
-    group.position.set(pos.x, 0, pos.z);
+  if (!isAstral) {
+    ISLANDS.forEach((isl, idx) => {
+      const group = new THREE.Group();
+      group.name = `Island_${isl.id}`;
+      const pos = axialToWorld(isl.q, isl.r, 0);
+      group.position.set(pos.x, 0, pos.z);
 
-    group.add(buildHexIslandBase(isl, idx));
-    addIslandProps(group, isl, idx);
+      group.add(buildHexIslandBase(isl, idx));
+      addIslandProps(group, isl, idx);
 
-    const lm = buildLandmark(isl);
-    lm.position.z = -0.36 * (isl.islandScale || 1.0);
-    const lmScale = 0.84 * (isl.id === 'go' ? 1.15 : isl.isSpecial ? 1.08 : 1.0);
-    lm.scale.setScalar(lmScale);
-    group.add(lm);
+      const lm = buildLandmark(isl);
+      lm.position.z = -0.36 * (isl.islandScale || 1.0);
+      const lmScale = 0.84 * (isl.id === 'go' ? 1.15 : isl.isSpecial ? 1.08 : 1.0);
+      lm.scale.setScalar(lmScale);
+      group.add(lm);
 
-    tagIslandGroup(group, isl.id);
-    worldGroup.add(group);
-    islandGroups.set(isl.id, group);
+      tagIslandGroup(group, isl.id);
+      worldGroup.add(group);
+      islandGroups.set(isl.id, group);
 
-    // Measure bounding box excluding rising smoke/beam effects so roof-jump lands cleanly on the roof
-    const box = new THREE.Box3();
-    group.traverse((child) => {
-      if (child.isMesh && !child.userData.excludeFromRoofBox && !child.userData.nonInteractive) {
-        box.expandByObject(child);
-      }
-    });
-    islandHeights.set(isl.id, box.max.y);
+      // Measure bounding box excluding rising smoke/beam effects so roof-jump lands cleanly on the roof
+      const box = new THREE.Box3();
+      group.traverse((child) => {
+        if (child.isMesh && !child.userData.excludeFromRoofBox && !child.userData.nonInteractive) {
+          box.expandByObject(child);
+        }
+      });
+      islandHeights.set(isl.id, box.max.y);
 
-    const lmBox = new THREE.Box3();
-    lm.traverse((child) => {
-      if (child.isMesh && !child.userData.excludeFromRoofBox) {
-        lmBox.expandByObject(child);
-      }
-    });
-    landmarkSpots.set(isl.id, {
-      roofWorld: new THREE.Vector3(pos.x, lmBox.max.y, pos.z + lm.position.z),
-      plazaY: isl.elevation + 0.2
-    });
-  });
-
-  // =========================================================
-  // 5. Sequential Ring Bridges (EXACTLY 2 Bridges per Island: prev & next)
-  // =========================================================
-  const bridgeWood = woodMat(0xd97706);
-  const bridgeRail = woodMat(0xfef3c7);
-  const abutmentMat = stoneMat(0x94a3b8);
-
-  for (let i = 0; i < ISLANDS.length; i++) {
-    const a = ISLANDS[i];
-    const b = ISLANDS[(i + 1) % ISLANDS.length];
-    adjacency.get(a.id).push(b.id);
-    adjacency.get(b.id).push(a.id);
-
-    const pa = axialToWorld(a.q, a.r, a.elevation + 0.14);
-    const pb = axialToWorld(b.q, b.r, b.elevation + 0.14);
-    const dirH = new THREE.Vector3(pb.x - pa.x, 0, pb.z - pa.z).normalize();
-
-    const scaleA = a.islandScale || 1.0;
-    const scaleB = b.islandScale || 1.0;
-    const edgeA = pa.clone().addScaledVector(dirH, HEX_R * 0.78 * scaleA);
-    const edgeB = pb.clone().addScaledVector(dirH, -HEX_R * 0.78 * scaleB);
-    const mid = edgeA.clone().add(edgeB).multiplyScalar(0.5);
-    const bridgeLen = Math.max(0.55, edgeA.distanceTo(edgeB));
-
-    const bridge = new THREE.Group();
-    bridge.position.copy(mid);
-    bridge.lookAt(edgeB);
-
-    // Beveled deck beam
-    const plank = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.14, bridgeLen, 2, 0.03), bridgeWood);
-    plank.castShadow = true;
-    plank.receiveShadow = true;
-    bridge.add(plank);
-
-    // Individual cross slats for handcrafted wooden bridge detail
-    const slatCount = Math.max(3, Math.floor(bridgeLen / 0.24));
-    for (let s = 0; s < slatCount; s++) {
-      const zPos = -bridgeLen / 2 + ((s + 0.5) / slatCount) * bridgeLen;
-      const slat = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.04, 0.16, 2, 0.012), woodMat(s % 2 === 0 ? 0xf59e0b : 0xd97706));
-      slat.position.set(0, 0.075, zPos);
-      slat.castShadow = true;
-      bridge.add(slat);
-    }
-
-    // Top rails & end posts
-    [-0.36, 0.36].forEach((rx) => {
-      const rail = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.07, bridgeLen, 2, 0.02), bridgeRail);
-      rail.position.set(rx, 0.26, 0);
-      rail.castShadow = true;
-      bridge.add(rail);
-
-      [-bridgeLen * 0.44, 0, bridgeLen * 0.44].forEach((pz) => {
-        const post = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.26, 0.08, 2, 0.02), bridgeRail);
-        post.position.set(rx, 0.16, pz);
-        post.castShadow = true;
-        bridge.add(post);
+      const lmBox = new THREE.Box3();
+      lm.traverse((child) => {
+        if (child.isMesh && !child.userData.excludeFromRoofBox) {
+          lmBox.expandByObject(child);
+        }
+      });
+      landmarkSpots.set(isl.id, {
+        roofWorld: new THREE.Vector3(pos.x, lmBox.max.y, pos.z + lm.position.z),
+        plazaY: isl.elevation + 0.2
       });
     });
 
-    // Stone abutments at bridge ends
-    [-bridgeLen * 0.48, bridgeLen * 0.48].forEach((az) => {
-      const abut = new THREE.Mesh(new RoundedBoxGeometry(0.86, 0.22, 0.18, 2, 0.03), abutmentMat);
-      abut.position.set(0, -0.02, az);
-      abut.receiveShadow = true;
-      bridge.add(abut);
+    // =========================================================
+    // 5. Sequential Ring Bridges (EXACTLY 2 Bridges per Island: prev & next)
+    // =========================================================
+    const bridgeWood = woodMat(0xd97706);
+    const bridgeRail = woodMat(0xfef3c7);
+    const abutmentMat = stoneMat(0x94a3b8);
+
+    for (let i = 0; i < ISLANDS.length; i++) {
+      const a = ISLANDS[i];
+      const b = ISLANDS[(i + 1) % ISLANDS.length];
+      adjacency.get(a.id).push(b.id);
+      adjacency.get(b.id).push(a.id);
+
+      const pa = axialToWorld(a.q, a.r, a.elevation + 0.14);
+      const pb = axialToWorld(b.q, b.r, b.elevation + 0.14);
+      const dirH = new THREE.Vector3(pb.x - pa.x, 0, pb.z - pa.z).normalize();
+
+      const scaleA = a.islandScale || 1.0;
+      const scaleB = b.islandScale || 1.0;
+      const edgeA = pa.clone().addScaledVector(dirH, HEX_R * 0.78 * scaleA);
+      const edgeB = pb.clone().addScaledVector(dirH, -HEX_R * 0.78 * scaleB);
+      const mid = edgeA.clone().add(edgeB).multiplyScalar(0.5);
+      const bridgeLen = Math.max(0.55, edgeA.distanceTo(edgeB));
+
+      const bridge = new THREE.Group();
+      bridge.position.copy(mid);
+      bridge.lookAt(edgeB);
+
+      const plank = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.14, bridgeLen, 2, 0.03), bridgeWood);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      bridge.add(plank);
+
+      const slatCount = Math.max(3, Math.floor(bridgeLen / 0.24));
+      for (let s = 0; s < slatCount; s++) {
+        const zPos = -bridgeLen / 2 + ((s + 0.5) / slatCount) * bridgeLen;
+        const slat = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.04, 0.16, 2, 0.012), woodMat(s % 2 === 0 ? 0xf59e0b : 0xd97706));
+        slat.position.set(0, 0.075, zPos);
+        slat.castShadow = true;
+        bridge.add(slat);
+      }
+
+      [-0.36, 0.36].forEach((rx) => {
+        const rail = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.07, bridgeLen, 2, 0.02), bridgeRail);
+        rail.position.set(rx, 0.26, 0);
+        rail.castShadow = true;
+        bridge.add(rail);
+
+        [-bridgeLen * 0.44, 0, bridgeLen * 0.44].forEach((pz) => {
+          const post = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.26, 0.08, 2, 0.02), bridgeRail);
+          post.position.set(rx, 0.16, pz);
+          post.castShadow = true;
+          bridge.add(post);
+        });
+      });
+
+      [-bridgeLen * 0.48, bridgeLen * 0.48].forEach((az) => {
+        const abut = new THREE.Mesh(new RoundedBoxGeometry(0.86, 0.22, 0.18, 2, 0.03), abutmentMat);
+        abut.position.set(0, -0.02, az);
+        abut.receiveShadow = true;
+        bridge.add(abut);
+      });
+
+      worldGroup.add(bridge);
+    }
+
+    // =========================================================
+    // 6. Ocean Life: Stylized Sharks, Sleek Sailboat & Soaring Seagulls
+    // =========================================================
+    function makeShark(colorHex) {
+      const g = new THREE.Group();
+      const mat = pbrMat(colorHex, { roughness: 0.35, metalness: 0.1 });
+      const bellyMat = pbrMat(0xf1f5f9, { roughness: 0.5 });
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), mat);
+      body.scale.set(0.66, 0.66, 2.15);
+      body.castShadow = true;
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8), bellyMat);
+      belly.scale.set(0.6, 0.42, 1.8);
+      belly.position.y = -0.1;
+
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.58, 5), mat);
+      fin.position.set(0, 0.36, -0.05);
+      fin.rotation.x = -0.25;
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.48, 4), mat);
+      tail.position.set(0, 0.06, -1.02);
+      tail.rotation.x = Math.PI / 2;
+      tail.scale.set(0.35, 1, 1.2);
+      g.add(body, belly, fin, tail);
+      return g;
+    }
+
+    oceanSharks.push(
+      { mesh: makeShark(0x334155), rx: 14.2, rz: 12.2, speed: 0.34, angle: 0.4 },
+      { mesh: makeShark(0x0284c7), rx: 16.5, rz: 14.0, speed: -0.26, angle: 3.1 }
+    );
+    oceanSharks.forEach((s) => worldGroup.add(s.mesh));
+
+    boat = new THREE.Group();
+    const hull = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.42, 1.86, 3, 0.14), pbrMat(0xef4444, { roughness: 0.45 }));
+    hull.position.y = 0.04;
+    hull.castShadow = true;
+    const deckTrim = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.12, 1.68, 2, 0.04), woodMat(0xfef3c7));
+    deckTrim.position.y = 0.24;
+    const cabin = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.28, 0.72, 2, 0.05), stuccoMat(0xffffff));
+    cabin.position.set(0, 0.42, -0.18);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.05, 8), woodMat(0x78350f));
+    mast.position.y = 1.14;
+    mast.castShadow = true;
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.48, 4), pbrMat(0xfef08a, { roughness: 0.68 }));
+    sail.position.set(0, 1.32, 0.05);
+    sail.scale.set(0.18, 1, 1.05);
+    sail.castShadow = true;
+    const boatLantern = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), matLampGlow);
+    boatLantern.position.set(0, 0.46, 0.88);
+    boat.add(hull, deckTrim, cabin, mast, sail, boatLantern);
+    worldGroup.add(boat);
+
+    for (let i = 0; i < 3; i++) {
+      const bird = new THREE.Group();
+      const wingMat = pbrMat(0xffffff, { roughness: 0.6 });
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.09), wingMat);
+      wingL.position.x = -0.14;
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.09), wingMat);
+      wingR.position.x = 0.14;
+      bird.add(wingL, wingR);
+      worldGroup.add(bird);
+      seagulls.push({ mesh: bird, wingL, wingR, angle: i * 2.1, radius: 9 + i * 2.4, y: 5.5 + i * 0.7, speed: 0.28 + i * 0.04 });
+    }
+  } else {
+    // =========================================================
+    // Astral Starlight World Builder (32 Islands + 4 Districts)
+    // =========================================================
+    const astralDarkStone = stoneMat(0x312e81);
+    const astralUnderRock = stoneMat(0x1e1b4b);
+    const astralDeckBase = stuccoMat(0x4c1d95);
+    const astralBridgeStone = stoneMat(0x6366f1);
+
+    function buildAstralLandmark(isl, district) {
+      const g = new THREE.Group();
+      const dCol = district ? district.glowHex : new THREE.Color(isl.accentColor || '#c084fc').getHex();
+      const glowMat = new THREE.MeshStandardMaterial({
+        color: dCol,
+        emissive: dCol,
+        emissiveIntensity: 0.72,
+        roughness: 0.22,
+        metalness: 0.25
+      });
+
+      if (isl.tileType === 'go') {
+        const pillarMat = stuccoMat(0xfef08a);
+        [-0.78, 0.78].forEach((px) => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.35, 10), pillarMat);
+          p.position.set(px, 0.68, 0);
+          p.castShadow = true;
+          g.add(p);
+        });
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.11, 10, 24, Math.PI), goldMat());
+        arch.position.set(0, 1.32, 0);
+        g.add(arch);
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glowMat);
+        star.position.set(0, 1.65, 0);
+        animatedProps.push({ type: 'spin_bob', mesh: star, baseY: 1.65 });
+        g.add(star);
+      } else if (isl.tileType === 'tarot') {
+        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.36, 8), astralDarkStone);
+        pedestal.position.y = 0.18;
+        const card = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.62, 0.06, 2, 0.02), glowMat);
+        card.position.y = 0.85;
+        card.rotation.z = 0.16;
+        animatedProps.push({ type: 'spin_bob', mesh: card, baseY: 0.85 });
+        g.add(pedestal, card);
+      } else if (isl.tileType === 'mana_spring') {
+        const basin = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 8, 20), astralDarkStone);
+        basin.rotation.x = Math.PI / 2;
+        basin.position.y = 0.14;
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pbrMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.85, roughness: 0.18 }));
+        crystal.scale.set(0.85, 1.45, 0.85);
+        crystal.position.y = 0.72;
+        animatedProps.push({ type: 'spin_bob', mesh: crystal, baseY: 0.72 });
+        g.add(basin, crystal);
+      } else if (isl.tileType === 'twin_gate') {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.09, 10, 24), pbrMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.88, roughness: 0.2 }));
+        ring.position.y = 0.82;
+        const core = new THREE.Mesh(new THREE.CircleGeometry(0.52, 20), new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+        core.position.y = 0.82;
+        core.userData.excludeFromRoofBox = true;
+        animatedProps.push({ type: 'spin_z', mesh: ring, speed: 0.95 });
+        g.add(ring, core);
+      } else if (isl.tileType === 'academy_rest') {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.56, 8), stuccoMat(0xddd6fe));
+        base.position.y = 0.28;
+        base.castShadow = true;
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), pbrMat(0x7c3aed, { emissive: 0x6d28d9, emissiveIntensity: 0.45, roughness: 0.28 }));
+        dome.position.y = 0.54;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 8), goldMat());
+        spire.position.y = 1.32;
+        g.add(base, dome, spire);
+      } else if (isl.tileType === 'dream_sleep') {
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.76, 0.24, 16), pbrMat(0x6366f1, { roughness: 0.5 }));
+        pad.position.y = 0.12;
+        const moon = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.11, 10, 22, Math.PI * 1.35), pbrMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.65 }));
+        moon.position.y = 0.85;
+        moon.rotation.z = 0.6;
+        animatedProps.push({ type: 'bob', mesh: moon, baseY: 0.85 });
+        g.add(pad, moon);
+      } else if (isl.tileType === 'meteor_pool') {
+        const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.2, 16), pbrMat(0x312e81, { roughness: 0.3 }));
+        pool.position.y = 0.1;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), pbrMat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.82 }));
+        star.position.y = 0.72;
+        animatedProps.push({ type: 'spin_bob', mesh: star, baseY: 0.72 });
+        g.add(pool, star);
+      } else if (isl.tileType === 'astral_vault') {
+        const chest = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.5, 0.56, 2, 0.06), goldMat());
+        chest.position.y = 0.25;
+        chest.castShadow = true;
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), pbrMat(0xf43f5e, { emissive: 0xe11d48, emissiveIntensity: 0.75 }));
+        gem.position.y = 0.82;
+        animatedProps.push({ type: 'spin_bob', mesh: gem, baseY: 0.82 });
+        g.add(chest, gem);
+      } else if (isl.tileType === 'wormhole') {
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.08, 8, 24), pbrMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 0.85 }));
+        outer.rotation.x = Math.PI / 2;
+        outer.position.y = 0.24;
+        const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 20), pbrMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.9 }));
+        swirl.rotation.x = Math.PI / 2;
+        swirl.position.y = 0.52;
+        animatedProps.push({ type: 'spin_y', mesh: outer, speed: 1.5 });
+        animatedProps.push({ type: 'spin_y', mesh: swirl, speed: -2.4 });
+        g.add(outer, swirl);
+      } else {
+        // District magical property shrines (varying heights & silhouettes)
+        const baseTower = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.54, 0.76, 2, 0.08), astralDarkStone);
+        baseTower.position.y = 0.27;
+        baseTower.castShadow = true;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.58, 6), glowMat);
+        roof.position.y = 0.83;
+        roof.castShadow = true;
+        const spireCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pbrMat(0xffffff, { emissive: dCol, emissiveIntensity: 0.9 }));
+        spireCrystal.position.y = 1.32;
+        animatedProps.push({ type: 'spin_y', mesh: spireCrystal, speed: 1.4 });
+        g.add(baseTower, roof, spireCrystal);
+      }
+      return g;
+    }
+
+    mapIslands.forEach((isl, idx) => {
+      const group = new THREE.Group();
+      group.name = `Island_${isl.id}`;
+      const pos = getIslandWorldPos(isl, 0);
+      group.position.set(pos.x, 0, pos.z);
+
+      const scale = isl.islandScale || 1.0;
+      const district = isl.districtId ? districtById.get(isl.districtId) : null;
+      const colAccent = district ? district.glowHex : new THREE.Color(isl.accentColor || '#a855f7').getHex();
+
+      // Floating dark-amethyst crystal rock platform
+      const topH = isl.elevation + 0.18;
+      const deckMesh = new THREE.Mesh(createBeveledHexGeometry(HEX_R * 0.88 * scale, 0.3, 0.07, 0.16), astralDeckBase);
+      deckMesh.position.y = isl.elevation - 0.1;
+      deckMesh.receiveShadow = true;
+      deckMesh.castShadow = true;
+
+      const bodyMesh = new THREE.Mesh(createBeveledHexGeometry(HEX_R * 0.84 * scale, topH * 0.65, 0.06, 0.14), astralUnderRock);
+      bodyMesh.position.y = (isl.elevation - 0.2) * 0.5;
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+
+      // Glowing District / Special Light Frame Ring around top rim
+      const frameGeo = new THREE.RingGeometry(HEX_R * 0.74 * scale, HEX_R * 0.87 * scale, 6);
+      const frameMat = new THREE.MeshBasicMaterial({
+        color: colAccent,
+        transparent: true,
+        opacity: district ? 0.88 : 0.55,
+        side: THREE.DoubleSide
+      });
+      const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+      frameMesh.rotation.x = -Math.PI / 2;
+      frameMesh.rotation.z = Math.PI / 6;
+      frameMesh.position.y = isl.elevation + 0.212;
+      frameMesh.userData.nonInteractive = true;
+
+      group.add(bodyMesh, deckMesh, frameMesh);
+
+      // Decorative tiny glowing corner rune crystals
+      for (let k = 0; k < 2; k++) {
+        const ang = idx * 1.3 + k * Math.PI;
+        const rDot = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.11, 0),
+          pbrMat(colAccent, { emissive: colAccent, emissiveIntensity: 0.85 })
+        );
+        rDot.position.set(Math.cos(ang) * 1.25 * scale, isl.elevation + 0.28, Math.sin(ang) * 1.25 * scale);
+        rDot.userData.nonInteractive = true;
+        group.add(rDot);
+      }
+
+      const lm = buildAstralLandmark(isl, district);
+      lm.position.z = -0.34 * scale;
+      lm.scale.setScalar(0.82 * (isl.isSpecial ? 1.06 : 1.0));
+      group.add(lm);
+
+      tagIslandGroup(group, isl.id);
+      worldGroup.add(group);
+      islandGroups.set(isl.id, group);
+
+      const box = new THREE.Box3();
+      group.traverse((child) => {
+        if (child.isMesh && !child.userData.excludeFromRoofBox && !child.userData.nonInteractive) {
+          box.expandByObject(child);
+        }
+      });
+      islandHeights.set(isl.id, box.max.y);
+
+      const lmBox = new THREE.Box3();
+      lm.traverse((child) => {
+        if (child.isMesh && !child.userData.excludeFromRoofBox) {
+          lmBox.expandByObject(child);
+        }
+      });
+      landmarkSpots.set(isl.id, {
+        roofWorld: new THREE.Vector3(pos.x, Math.max(isl.elevation + 0.8, lmBox.max.y), pos.z + lm.position.z),
+        plazaY: isl.elevation + 0.2
+      });
     });
 
-    worldGroup.add(bridge);
-  }
+    // 32 Sequential Luminous Rune Stone Bridges
+    for (let i = 0; i < mapIslands.length; i++) {
+      const a = mapIslands[i];
+      const b = mapIslands[(i + 1) % mapIslands.length];
+      adjacency.get(a.id).push(b.id);
+      adjacency.get(b.id).push(a.id);
 
-  // =========================================================
-  // 6. Ocean Life: Stylized Sharks, Sleek Sailboat & Soaring Seagulls
-  // =========================================================
-  function makeShark(colorHex) {
-    const g = new THREE.Group();
-    const mat = pbrMat(colorHex, { roughness: 0.35, metalness: 0.1 });
-    const bellyMat = pbrMat(0xf1f5f9, { roughness: 0.5 });
+      const pa = getIslandWorldPos(a, 0.14);
+      const pb = getIslandWorldPos(b, 0.14);
+      const dir = new THREE.Vector3().subVectors(pb, pa).normalize();
+      const edgeA = pa.clone().addScaledVector(dir, HEX_R * 0.72 * (a.islandScale || 1.0));
+      const edgeB = pb.clone().addScaledVector(dir, -HEX_R * 0.72 * (b.islandScale || 1.0));
+      const mid = edgeA.clone().add(edgeB).multiplyScalar(0.5);
+      const bridgeLen = Math.max(0.55, edgeA.distanceTo(edgeB));
 
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), mat);
-    body.scale.set(0.66, 0.66, 2.15);
-    body.castShadow = true;
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8), bellyMat);
-    belly.scale.set(0.6, 0.42, 1.8);
-    belly.position.y = -0.1;
+      const bridge = new THREE.Group();
+      bridge.position.copy(mid);
+      bridge.lookAt(edgeB);
 
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.58, 5), mat);
-    fin.position.set(0, 0.36, -0.05);
-    fin.rotation.x = -0.25;
+      const plank = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.14, bridgeLen, 2, 0.03), astralBridgeStone);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      bridge.add(plank);
 
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.48, 4), mat);
-    tail.position.set(0, 0.06, -1.02);
-    tail.rotation.x = Math.PI / 2;
-    tail.scale.set(0.35, 1, 1.2);
-    g.add(body, belly, fin, tail);
-    return g;
-  }
+      const runeStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.03, Math.max(0.3, bridgeLen - 0.2)),
+        pbrMat(0xa5f3fc, { emissive: 0x38bdf8, emissiveIntensity: 0.75 })
+      );
+      runeStrip.position.y = 0.08;
+      bridge.add(runeStrip);
 
-  const oceanSharks = [
-    { mesh: makeShark(0x334155), rx: 14.2, rz: 12.2, speed: 0.34, angle: 0.4 },
-    { mesh: makeShark(0x0284c7), rx: 16.5, rz: 14.0, speed: -0.26, angle: 3.1 }
-  ];
-  oceanSharks.forEach((s) => worldGroup.add(s.mesh));
+      worldGroup.add(bridge);
+    }
 
-  // Sleek Stylized Sailboat
-  const boat = new THREE.Group();
-  const hull = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.42, 1.86, 3, 0.14), pbrMat(0xef4444, { roughness: 0.45 }));
-  hull.position.y = 0.04;
-  hull.castShadow = true;
-  const deckTrim = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.12, 1.68, 2, 0.04), woodMat(0xfef3c7));
-  deckTrim.position.y = 0.24;
-  const cabin = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.28, 0.72, 2, 0.05), stuccoMat(0xffffff));
-  cabin.position.set(0, 0.42, -0.18);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.05, 8), woodMat(0x78350f));
-  mast.position.y = 1.14;
-  mast.castShadow = true;
-  const sail = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.48, 4), pbrMat(0xfef08a, { roughness: 0.68 }));
-  sail.position.set(0, 1.32, 0.05);
-  sail.scale.set(0.18, 1, 1.05);
-  sail.castShadow = true;
-  const boatLantern = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), matLampGlow);
-  boatLantern.position.set(0, 0.46, 0.88);
-  boat.add(hull, deckTrim, cabin, mast, sail, boatLantern);
-  worldGroup.add(boat);
-
-  // Subtle soaring seagulls high above the islands
-  const seagulls = [];
-  for (let i = 0; i < 3; i++) {
-    const bird = new THREE.Group();
-    const wingMat = pbrMat(0xffffff, { roughness: 0.6 });
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.09), wingMat);
-    wingL.position.x = -0.14;
-    const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.09), wingMat);
-    wingR.position.x = 0.14;
-    bird.add(wingL, wingR);
-    worldGroup.add(bird);
-    seagulls.push({ mesh: bird, wingL, wingR, angle: i * 2.1, radius: 9 + i * 2.4, y: 5.5 + i * 0.7, speed: 0.28 + i * 0.04 });
+    // Floating Astral Resonance Crystals hovering in center sky
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const rad = 6 + (i % 3) * 3.8;
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.26 + (i % 2) * 0.12, 0),
+        pbrMat(i % 2 === 0 ? 0xc084fc : 0x38bdf8, { emissive: i % 2 === 0 ? 0xa855f7 : 0x0ea5e9, emissiveIntensity: 0.85 })
+      );
+      crystal.position.set(Math.cos(ang) * rad, 2.2 + (i % 4) * 0.85, Math.sin(ang) * rad);
+      worldGroup.add(crystal);
+      animatedProps.push({ type: 'spin_bob', mesh: crystal, baseY: crystal.position.y });
+    }
   }
 
   // =========================================================
@@ -1778,7 +2037,7 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     }
     if (!isl) return new THREE.Vector3();
     const scale = isl.islandScale || 1.0;
-    return axialToWorld(isl.q, isl.r, isl.elevation + 0.18).add(
+    return getIslandWorldPos(isl, 0.18).add(
       new THREE.Vector3(-1.18 * scale, 0, 0.88 * scale)
     );
   }
@@ -2099,9 +2358,157 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       mat: outerMat,
       spinMesh,
       effectType,
-      phase: (isl.num || 1) * 0.7,
+      phase: Number(isl.num || 1) * 0.7,
       disposables
     });
+  }
+
+  function setDistrictResonance(districtId, active, glowHex = null) {
+    const existing = districtResonanceGroups.get(districtId);
+    if (existing) {
+      worldGroup.remove(existing.group);
+      existing.disposables.forEach((d) => d.dispose());
+      districtResonanceGroups.delete(districtId);
+    }
+    if (!active) return;
+    const district = districtById.get(districtId);
+    if (!district || !district.islandIds || district.islandIds.length === 0) return;
+
+    const grp = new THREE.Group();
+    const disposables = [];
+    const col = glowHex || district.glowHex || 0xfacc15;
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const beamMat = new THREE.LineBasicMaterial({
+      color: district.beamHex || col,
+      transparent: true,
+      opacity: 0.88
+    });
+    disposables.push(ringMat, beamMat);
+
+    const ringMeshes = [];
+    const pts = [];
+    district.islandIds.forEach((islId) => {
+      const isl = islandById.get(islId);
+      if (!isl) return;
+      const wp = getIslandWorldPos(isl, 0.26);
+      pts.push(wp);
+      const scale = isl.islandScale || 1.0;
+      const rg = new THREE.RingGeometry(HEX_R * 0.94 * scale, HEX_R * 1.12 * scale, 6);
+      const rm = new THREE.Mesh(rg, ringMat);
+      rm.position.copy(wp);
+      rm.rotation.x = -Math.PI / 2;
+      rm.rotation.z = Math.PI / 6;
+      rm.userData.nonInteractive = true;
+      grp.add(rm);
+      disposables.push(rg);
+      ringMeshes.push(rm);
+    });
+
+    if (pts.length >= 2) {
+      const linePts = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        linePts.push(pts[i].x, pts[i].y + 0.14, pts[i].z, pts[i + 1].x, pts[i + 1].y + 0.14, pts[i + 1].z);
+      }
+      const lineGeo = new THREE.BufferGeometry();
+      lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
+      const lineSegs = new THREE.LineSegments(lineGeo, beamMat);
+      grp.add(lineSegs);
+      disposables.push(lineGeo);
+    }
+
+    worldGroup.add(grp);
+    districtResonanceGroups.set(districtId, { group: grp, ringMat, beamMat, ringMeshes, disposables });
+  }
+
+  function setTileRoadblock(islandId, active, colorHex = 0xf472b6) {
+    const prev = tileRoadblockMeshes.get(islandId);
+    if (prev) {
+      worldGroup.remove(prev.group);
+      prev.disposables.forEach((d) => d.dispose());
+      tileRoadblockMeshes.delete(islandId);
+    }
+    if (!active) return;
+    const isl = islandById.get(islandId);
+    if (!isl) return;
+
+    const pos = getIslandWorldPos(isl, 0.26);
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y, pos.z + 0.62);
+    const disposables = [];
+
+    const padGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.14, 16);
+    const padMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: colorHex,
+      emissiveIntensity: 0.55,
+      roughness: 0.28
+    });
+    const pad = new THREE.Mesh(padGeo, padMat);
+    pad.position.y = 0.08;
+
+    const orbGeo = new THREE.SphereGeometry(0.24, 12, 10);
+    const orbMat = new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      emissive: 0xec4899,
+      emissiveIntensity: 0.72,
+      roughness: 0.22
+    });
+    const orb = new THREE.Mesh(orbGeo, orbMat);
+    orb.scale.set(1.1, 0.65, 1.0);
+    orb.position.y = 0.26;
+    g.add(pad, orb);
+    disposables.push(padGeo, padMat, orbGeo, orbMat);
+
+    // 3 little toe-bean spheres for stylized cat paw roadblock!
+    [-0.18, 0, 0.18].forEach((tx, ti) => {
+      const toeGeo = new THREE.SphereGeometry(0.095, 8, 8);
+      const toe = new THREE.Mesh(toeGeo, orbMat);
+      toe.position.set(tx, 0.34, ti === 1 ? -0.22 : -0.15);
+      g.add(toe);
+      disposables.push(toeGeo);
+    });
+
+    worldGroup.add(g);
+    tileRoadblockMeshes.set(islandId, { group: g, orb, baseY: pos.y, disposables });
+  }
+
+  function setHighlightTiles(islandIds = []) {
+    for (const entry of highlightBeacons.values()) {
+      worldGroup.remove(entry.mesh);
+      entry.geo.dispose();
+      entry.mat.dispose();
+    }
+    highlightBeacons.clear();
+    (islandIds || []).forEach((id) => {
+      const isl = islandById.get(id);
+      if (!isl) return;
+      const wp = getIslandWorldPos(isl, 0.29);
+      const scale = isl.islandScale || 1.0;
+      const geo = new THREE.RingGeometry(HEX_R * 0.65 * scale, HEX_R * 0.92 * scale, 18);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf472b6,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(wp);
+      m.rotation.x = -Math.PI / 2;
+      m.userData.nonInteractive = true;
+      worldGroup.add(m);
+      highlightBeacons.set(id, { mesh: m, geo, mat });
+    });
+  }
+
+  function dispose() {
+    scene.remove(worldGroup);
   }
 
   function resolveIslandId(obj) {
@@ -2400,13 +2807,29 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
       s.mesh.rotation.x = -Math.cos(elapsed * 3.2 + s.angle) * 0.14;
     }
 
-    // Sailboat
-    const ba = elapsed * 0.16;
-    const brx = 15.2;
-    const brz = 13.0;
-    boat.position.set(Math.cos(ba) * brx + 1.5, -0.14 + Math.sin(elapsed * 2.6) * 0.1, Math.sin(ba) * brz);
-    boat.rotation.y = Math.atan2(-brx * Math.sin(ba), brz * Math.cos(ba));
-    boat.rotation.z = Math.sin(elapsed * 2.2) * 0.1;
+    for (const dr of districtResonanceGroups.values()) {
+      dr.ringMat.opacity = 0.62 + Math.sin(elapsed * 3.4) * 0.24;
+      dr.beamMat.opacity = 0.65 + Math.sin(elapsed * 4.2 + 1.0) * 0.25;
+    }
+    for (const rb of tileRoadblockMeshes.values()) {
+      rb.group.position.y = rb.baseY + Math.sin(elapsed * 3.5) * 0.08;
+      rb.group.rotation.y = elapsed * 1.4;
+    }
+    for (const hb of highlightBeacons.values()) {
+      const pulse = 0.94 + Math.sin(elapsed * 5.2) * 0.08;
+      hb.mesh.scale.setScalar(pulse);
+      hb.mat.opacity = 0.68 + Math.sin(elapsed * 5.2) * 0.22;
+    }
+
+    // Sailboat (classic only)
+    if (boat) {
+      const ba = elapsed * 0.16;
+      const brx = 15.2;
+      const brz = 13.0;
+      boat.position.set(Math.cos(ba) * brx + 1.5, -0.14 + Math.sin(elapsed * 2.6) * 0.1, Math.sin(ba) * brz);
+      boat.rotation.y = Math.atan2(-brx * Math.sin(ba), brz * Math.cos(ba));
+      boat.rotation.z = Math.sin(elapsed * 2.2) * 0.1;
+    }
 
     // Seagulls
     for (const b of seagulls) {
@@ -2441,8 +2864,12 @@ export function createWorld(scene, env, renderer, { onLoaded } = {}) {
     spawnCoinTransfer,
     setIslandOwner,
     setIslandStatusEffect,
+    setDistrictResonance,
+    setTileRoadblock,
+    setHighlightTiles,
     spawnBurst,
     spawnShockwave,
+    dispose,
     update
   };
 }

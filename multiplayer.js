@@ -52,10 +52,12 @@ export function createMultiplayerClient(callbacks = {}) {
     onConnected = () => {},
     onMessage = () => {},
     onDisconnected = () => {},
+    onRosterChange = () => {},
     onError = () => {},
   } = callbacks;
 
   let role = null; // 'host' | 'guest' | null
+  let slotIdx = 0; // 0 (host) or 1..3 (guests)
   let roomCode = '';
   let peerToken = '';
   let outSeq = 0;
@@ -66,6 +68,9 @@ export function createMultiplayerClient(callbacks = {}) {
   let bc = null;
   let peer = null;
   let dataConn = null;
+  const guestConns = new Map();
+  const peerSlots = new Map();
+  let connectedSlots = [0];
   let joinTimer = null;
   let bcRetryTimer = null;
   let rtcCloseCheckTimer = null;
@@ -98,7 +103,7 @@ export function createMultiplayerClient(callbacks = {}) {
     }
   }
 
-  function rawPost(envelope) {
+  function rawPost(envelope, skipConn = null) {
     if (bc) {
       try {
         bc.postMessage(envelope);
@@ -106,7 +111,13 @@ export function createMultiplayerClient(callbacks = {}) {
         // Ignore closed channel
       }
     }
-    if (dataConn && dataConn.open) {
+    if (role === 'host') {
+      for (const conn of guestConns.values()) {
+        if (conn !== skipConn && conn.open) {
+          try { conn.send(envelope); } catch { /* ignore */ }
+        }
+      }
+    } else if (dataConn && dataConn.open && dataConn !== skipConn) {
       try {
         dataConn.send(envelope);
       } catch {
@@ -126,14 +137,40 @@ export function createMultiplayerClient(callbacks = {}) {
     return true;
   }
 
+  function getSortedSlots() {
+    const set = new Set([0, ...peerSlots.values()]);
+    return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function allocSlotForPeer(fromToken, preferredSlot) {
+    if (peerSlots.has(fromToken)) return peerSlots.get(fromToken);
+    const used = new Set(peerSlots.values());
+    const pref = Number(preferredSlot);
+    if (pref >= 1 && pref <= 3 && !used.has(pref)) {
+      peerSlots.set(fromToken, pref);
+      return pref;
+    }
+    for (let s = 1; s <= 3; s++) {
+      if (!used.has(s)) {
+        peerSlots.set(fromToken, s);
+        return s;
+      }
+    }
+    return -1;
+  }
+
   function markConnected() {
-    if (connected) return;
+    if (connected) {
+      onRosterChange([...connectedSlots]);
+      return;
+    }
     connected = true;
     const isReconnect = hasConnectedOnce;
     hasConnectedOnce = true;
     clearTimers();
-    onStatus('已成功連線好友！可開始選角與對戰', 'connected');
-    onConnected({ role, roomCode, isReconnect });
+    onStatus(`已成功連線（目前 ${connectedSlots.length} 人在房內）！`, 'connected');
+    onConnected({ role, roomCode, slotIdx, connectedSlots: [...connectedSlots], isReconnect });
+    onRosterChange([...connectedSlots]);
   }
 
   function triggerDisconnected(reason) {
@@ -142,10 +179,13 @@ export function createMultiplayerClient(callbacks = {}) {
     if (role === 'host') {
       clearTimers();
       connected = false;
-      if (dataConn) {
-        try { dataConn.close(); } catch { /* ignore */ }
-        dataConn = null;
+      peerSlots.clear();
+      connectedSlots = [0];
+      for (const conn of guestConns.values()) {
+        try { conn.close(); } catch { /* ignore */ }
       }
+      guestConns.clear();
+      dataConn = null;
       seenMsgKeys.clear();
       if (wasConnected) {
         onStatus(`好友暫時斷線，房間 ${roomCode} 仍保持開啟等待重連…`, 'disconnected');
@@ -160,7 +200,7 @@ export function createMultiplayerClient(callbacks = {}) {
     }
   }
 
-  function handleIncomingEnvelope(envelope) {
+  function handleIncomingEnvelope(envelope, fromConn = null) {
     if (!envelope || typeof envelope !== 'object') return;
     if (!envelope._from || envelope._from === peerToken) return;
 
@@ -170,14 +210,45 @@ export function createMultiplayerClient(callbacks = {}) {
     const type = envelope.type;
     if (type === '__sys_join') {
       if (role === 'host') {
-        send({ type: '__sys_welcome' });
+        const assigned = allocSlotForPeer(envelope._from, envelope.preferredSlot);
+        if (assigned < 0) {
+          send({ type: '__sys_full', target: envelope._from });
+          return;
+        }
+        if (fromConn) fromConn._peerToken = envelope._from;
+        connectedSlots = getSortedSlots();
+        send({ type: '__sys_welcome', target: envelope._from, slotIdx: assigned, connectedSlots });
+        send({ type: '__sys_roster', connectedSlots });
+        if (connected) {
+          onStatus(`已連線 ${connectedSlots.length} 位玩家，可隨時開始對戰！`, 'connected');
+        }
         markConnected();
       }
       return;
     }
     if (type === '__sys_welcome') {
-      if (role === 'guest') {
+      if (role === 'guest' && (!envelope.target || envelope.target === peerToken)) {
+        slotIdx = Math.max(1, Math.min(3, Number(envelope.slotIdx) || 1));
+        connectedSlots = Array.isArray(envelope.connectedSlots) ? envelope.connectedSlots : [0, slotIdx];
         markConnected();
+      }
+      return;
+    }
+    if (type === '__sys_roster') {
+      if (Array.isArray(envelope.connectedSlots)) {
+        connectedSlots = [...envelope.connectedSlots];
+        if (connected) {
+          onStatus(`已連線 ${connectedSlots.length} 位玩家在房間 ${roomCode} 中`, 'connected');
+        }
+        onRosterChange([...connectedSlots]);
+      }
+      return;
+    }
+    if (type === '__sys_full') {
+      if (role === 'guest' && envelope.target === peerToken) {
+        cleanupTransportOnly();
+        onStatus('房間人數已滿（最多 4 人）', 'error');
+        onError('此房間已達 4 人上限，請換一間或自行開房！');
       }
       return;
     }
@@ -190,8 +261,23 @@ export function createMultiplayerClient(callbacks = {}) {
       return;
     }
     if (type === '__sys_leave') {
-      triggerDisconnected('好友已離開房間');
+      if (role === 'host') {
+        peerSlots.delete(envelope._from);
+        connectedSlots = getSortedSlots();
+        send({ type: '__sys_roster', connectedSlots });
+        onRosterChange([...connectedSlots]);
+        if (connectedSlots.length <= 1) {
+          triggerDisconnected('所有好友已離開房間');
+        }
+      } else if (String(envelope._from).startsWith('host-')) {
+        triggerDisconnected('房主已離開房間');
+      }
       return;
+    }
+
+    // Relay guest messages to other WebRTC guests when acting as host star hub
+    if (role === 'host' && fromConn) {
+      rawPost(envelope, fromConn);
     }
 
     onMessage(envelope);
@@ -199,10 +285,14 @@ export function createMultiplayerClient(callbacks = {}) {
 
   function attachDataConn(conn) {
     if (!conn) return;
-    if (dataConn && dataConn !== conn) {
-      try { dataConn.close(); } catch { /* ignore */ }
+    if (role === 'host') {
+      guestConns.set(conn.peer || `c-${Math.random()}`, conn);
+    } else {
+      if (dataConn && dataConn !== conn) {
+        try { dataConn.close(); } catch { /* ignore */ }
+      }
+      dataConn = conn;
     }
-    dataConn = conn;
 
     conn.on('open', () => {
       if (role === 'guest') {
@@ -211,13 +301,34 @@ export function createMultiplayerClient(callbacks = {}) {
     });
 
     conn.on('data', (data) => {
-      handleIncomingEnvelope(data);
+      handleIncomingEnvelope(data, conn);
     });
 
     conn.on('close', () => {
+      if (role === 'host') {
+        for (const [k, c] of guestConns.entries()) {
+          if (c === conn) guestConns.delete(k);
+        }
+        if (conn._peerToken && peerSlots.has(conn._peerToken)) {
+          peerSlots.delete(conn._peerToken);
+          connectedSlots = getSortedSlots();
+          send({ type: '__sys_roster', connectedSlots });
+          onRosterChange([...connectedSlots]);
+        }
+        if (guestConns.size === 0 && connectedSlots.length <= 1 && connected) {
+          const checkStart = Date.now();
+          send({ type: '__sys_ping' });
+          clearTimeout(rtcCloseCheckTimer);
+          rtcCloseCheckTimer = setTimeout(() => {
+            if (lastBcPongAt < checkStart && connected && connectedSlots.length <= 1) {
+              triggerDisconnected('好友連線已中斷');
+            }
+          }, 1400);
+        }
+        return;
+      }
       if (dataConn === conn) dataConn = null;
       if (!connected) return;
-      // Verify via BroadcastChannel ping before declaring disconnect in case tabs are same-browser
       const checkStart = Date.now();
       send({ type: '__sys_ping' });
       clearTimeout(rtcCloseCheckTimer);
@@ -237,7 +348,14 @@ export function createMultiplayerClient(callbacks = {}) {
     clearTimers();
     connected = false;
     role = null;
+    slotIdx = 0;
     roomCode = '';
+    peerSlots.clear();
+    connectedSlots = [0];
+    for (const conn of guestConns.values()) {
+      try { conn.close(); } catch { /* ignore */ }
+    }
+    guestConns.clear();
     if (dataConn) {
       try { dataConn.close(); } catch { /* ignore */ }
       dataConn = null;
@@ -420,6 +538,8 @@ export function createMultiplayerClient(callbacks = {}) {
     disconnect,
     isConnected: () => connected,
     getRole: () => role,
+    getSlotIdx: () => slotIdx,
+    getConnectedSlots: () => [...connectedSlots],
     getRoomCode: () => roomCode,
   };
 }

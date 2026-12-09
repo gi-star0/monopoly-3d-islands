@@ -81,6 +81,26 @@ const PRESETS = {
     starIntensity: 1.0,
     emissiveFactor: 1.0,
     exposure: 1.04
+  },
+  astral: {
+    zenith: new THREE.Color(0x0c0324),
+    horizon: new THREE.Color(0x2e1065),
+    ground: new THREE.Color(0x130833),
+    fog: new THREE.Color(0x1e0e47),
+    waterShallow: new THREE.Color(0x4c1d95),
+    waterDeep: new THREE.Color(0x170b3b),
+    sunColor: new THREE.Color(0xe9d5ff),
+    sunIntensity: 1.35,
+    fillColor: new THREE.Color(0x38bdf8),
+    fillIntensity: 0.68,
+    hemiSky: new THREE.Color(0xc084fc),
+    hemiGround: new THREE.Color(0x1e1b4b),
+    hemiIntensity: 0.92,
+    envIntensity: 0.48,
+    cloudColor: new THREE.Color(0x4c1d95),
+    starIntensity: 1.35,
+    emissiveFactor: 1.05,
+    exposure: 1.12
   }
 };
 
@@ -398,6 +418,76 @@ export function createEnvironment(scene, renderer) {
   const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
   scene.add(fireflies);
 
+  // Astral map dedicated deep-space nebula dust & constellation sky art
+  const astralSkyGroup = new THREE.Group();
+  astralSkyGroup.visible = false;
+  const nebulaCount = 160;
+  const nebGeo = new THREE.BufferGeometry();
+  const nebPos = new Float32Array(nebulaCount * 3);
+  const nebCol = new Float32Array(nebulaCount * 3);
+  const nebPalette = [
+    new THREE.Color(0xc084fc),
+    new THREE.Color(0x38bdf8),
+    new THREE.Color(0xf472b6),
+    new THREE.Color(0xfef08a)
+  ];
+  for (let i = 0; i < nebulaCount; i++) {
+    const theta = (i * 2.39996) % (Math.PI * 2);
+    const rad = 28 + (i % 7) * 8.5;
+    nebPos[i * 3] = Math.cos(theta) * rad;
+    nebPos[i * 3 + 1] = 10 + (i % 5) * 6.5;
+    nebPos[i * 3 + 2] = Math.sin(theta) * rad;
+    const c = nebPalette[i % nebPalette.length];
+    nebCol[i * 3] = c.r;
+    nebCol[i * 3 + 1] = c.g;
+    nebCol[i * 3 + 2] = c.b;
+  }
+  nebGeo.setAttribute('position', new THREE.BufferAttribute(nebPos, 3));
+  nebGeo.setAttribute('color', new THREE.BufferAttribute(nebCol, 3));
+  const nebMat = new THREE.PointsMaterial({
+    size: 0.72,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  astralSkyGroup.add(new THREE.Points(nebGeo, nebMat));
+
+  // Constellation sky lines across the northern/eastern/western dome
+  const constellationChains = [
+    [[-34, 24, -46], [-24, 29, -42], [-14, 25, -45], [-5, 32, -40], [5, 27, -44]],
+    [[26, 22, -38], [34, 28, -30], [42, 23, -20], [38, 30, -10]],
+    [[-40, 22, 16], [-35, 29, 24], [-25, 25, 34], [-18, 31, 40]]
+  ];
+  const linePts = [];
+  const starDotPts = [];
+  constellationChains.forEach((chain) => {
+    for (let i = 0; i < chain.length; i++) {
+      starDotPts.push(...chain[i]);
+      if (i < chain.length - 1) {
+        linePts.push(...chain[i], ...chain[i + 1]);
+      }
+    }
+  });
+  const conLineGeo = new THREE.BufferGeometry();
+  conLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
+  astralSkyGroup.add(
+    new THREE.LineSegments(
+      conLineGeo,
+      new THREE.LineBasicMaterial({ color: 0xa5f3fc, transparent: true, opacity: 0.42, depthWrite: false })
+    )
+  );
+  const conStarGeo = new THREE.BufferGeometry();
+  conStarGeo.setAttribute('position', new THREE.Float32BufferAttribute(starDotPts, 3));
+  astralSkyGroup.add(
+    new THREE.Points(
+      conStarGeo,
+      new THREE.PointsMaterial({ color: 0xfef9c3, size: 1.05, transparent: true, opacity: 0.92, depthWrite: false })
+    )
+  );
+  scene.add(astralSkyGroup);
+
   const hemiLight = new THREE.HemisphereLight(
     target.hemiSky.clone(),
     target.hemiGround.clone(),
@@ -430,13 +520,71 @@ export function createEnvironment(scene, renderer) {
   const currentWaterShallow = target.waterShallow.clone();
   const currentWaterDeep = target.waterDeep.clone();
   let shadowLerpTimer = 0;
+  let activeMapTheme = 'classic';
 
   function registerEmissive(mat, maxIntensity = 1.6) {
     emissiveRegistry.push({ mat, maxIntensity });
   }
 
+  function applyAstralPalette() {
+    const a = PRESETS.astral;
+    target = {
+      zenith: a.zenith.clone(),
+      horizon: a.horizon.clone(),
+      ground: a.ground.clone(),
+      fog: a.fog.clone(),
+      waterShallow: a.waterShallow.clone(),
+      waterDeep: a.waterDeep.clone(),
+      sunPos: new THREE.Vector3(-18, 30, 20),
+      sunColor: a.sunColor.clone(),
+      sunIntensity: a.sunIntensity,
+      fillColor: a.fillColor.clone(),
+      fillIntensity: a.fillIntensity,
+      hemiSky: a.hemiSky.clone(),
+      hemiGround: a.hemiGround.clone(),
+      hemiIntensity: a.hemiIntensity,
+      envIntensity: a.envIntensity,
+      cloudColor: a.cloudColor.clone(),
+      starIntensity: a.starIntensity,
+      emissiveFactor: a.emissiveFactor,
+      exposure: a.exposure,
+      isNight: true,
+      phaseKey: 'night'
+    };
+  }
+
+  function setMapTheme(themeKey = 'classic') {
+    activeMapTheme = themeKey === 'astral' ? 'astral' : 'classic';
+    const isAstral = activeMapTheme === 'astral';
+    astralSkyGroup.visible = isAstral;
+    cloudGroup.visible = !isAstral;
+    if (isAstral) {
+      applyAstralPalette();
+      document.body.dataset.theme = 'night';
+      sunLight.shadow.camera.left = -38;
+      sunLight.shadow.camera.right = 38;
+      sunLight.shadow.camera.top = 38;
+      sunLight.shadow.camera.bottom = -38;
+      sunLight.shadow.camera.updateProjectionMatrix();
+      shadowLerpTimer = 1.6;
+      renderer.shadowMap.needsUpdate = true;
+    } else {
+      sunLight.shadow.camera.left = -25;
+      sunLight.shadow.camera.right = 25;
+      sunLight.shadow.camera.top = 25;
+      sunLight.shadow.camera.bottom = -25;
+      sunLight.shadow.camera.updateProjectionMatrix();
+      setWorldHour(currentHour);
+    }
+  }
+
   function setWorldHour(hour) {
     currentHour = ((hour % 24) + 24) % 24;
+    if (activeMapTheme === 'astral') {
+      applyAstralPalette();
+      document.body.dataset.theme = 'night';
+      return;
+    }
     target = sampleStateForHour(currentHour);
     document.body.dataset.theme = target.isNight ? 'night' : 'day';
     shadowLerpTimer = 1.6;
@@ -543,6 +691,8 @@ export function createEnvironment(scene, renderer) {
       fp.needsUpdate = true;
     }
 
+    astralSkyGroup.rotation.y = elapsed * 0.008;
+
     waterNormalMap.offset.x = (elapsed * 0.018) % 1;
     waterNormalMap.offset.y = (elapsed * 0.012) % 1;
 
@@ -562,6 +712,8 @@ export function createEnvironment(scene, renderer) {
   return {
     registerEmissive,
     setWorldHour,
+    setMapTheme,
+    getMapTheme: () => activeMapTheme,
     getWorldHour: () => currentHour,
     getTimePhase: (h = currentHour) => getTimePhase(h),
     setTimeOfDay,

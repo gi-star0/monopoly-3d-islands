@@ -5764,3 +5764,172 @@ body[data-theme="night"] .skill-btn.locked {
   .manual-footer { padding: 10px 12px; }
   .manual-nav-btn { padding: 8px 12px; font-size: 12px; }
 }
+
+/* =========================================================
+   星夜魔法群島地圖選擇 / 2～4人對戰 / 卡牌必殺技 / 連棟與路障標記
+   ========================================================= */
+.map-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.map-card.map-astral.selected {
+  background: linear-gradient(145deg, #f3e8ff 0%, #e0e7ff 100%);
+  border-color: #7c3aed;
+  box-shadow: 5px 5px 0px #4c1d95;
+}
+
+.player-count-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.player-count-label {
+  font-size: 13px;
+  font-weight: 900;
+  color: #111111;
+}
+
+.pcount-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #111111;
+  background: #ffffff;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px #111111;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.pcount-pill.active {
+  background: #facc15;
+  color: #111111;
+  transform: translateY(-1px);
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.card-skill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: linear-gradient(135deg, #312e81 0%, #7c3aed 100%);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.skill-btn.is-card-skill {
+  border-color: #7c3aed;
+}
+
+#skill-fx-overlay.is-card-skill:not(.hidden) .sf-cutin-art-wrap {
+  animation: astralCardFlyIn 0.62s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+}
+
+@keyframes astralCardFlyIn {
+  0% {
+    opacity: 0;
+    transform: translate(-45px, 60px) scale(0.45) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(6px, -6px) scale(1.06) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.local2p-char-bar {
+  flex-wrap: wrap;
+}
+
+.char-entity-slot-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.island-district-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #111111;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.island-set-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #111111;
+  font-size: 10px;
+  font-weight: 900;
+  border: 1.5px solid #111111;
+}
+
+.island-roadblock-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f472b6;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  border: 1.5px solid #111111;
+}
+
+.island-set-badge:empty,
+.island-roadblock-badge:empty {
+  display: none;
+}
+
+.noah-step-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.noah-step-btn {
+  padding: 10px 8px !important;
+  font-size: 15px !important;
+}
+
+.settlement-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+@media (max-width: 600px) {
+  .map-grid {
+    grid-template-columns: 1fr;
+  }
+  .pcount-pill {
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+}

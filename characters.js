@@ -10,7 +10,11 @@ const MODEL_3D_BY_STYLE = {
   zimilu: './assets/char_3d_zimilu.png',
   wizard: './assets/char_3d_zimilu.png',
   afu: './assets/char_3d_afu.png',
-  magnate: './assets/char_3d_afu.png'
+  magnate: './assets/char_3d_afu.png',
+  noah: './assets/char_card_noah.png',
+  luna: './assets/char_card_luna.png',
+  momo: './assets/char_card_momo.png',
+  vivian: './assets/char_card_vivian.png'
 };
 
 function loadFigurineTexture(url, onReady) {
@@ -182,6 +186,60 @@ export function createChibiWalker({
   }
   group.add(shieldGroup);
 
+  // 薇薇安「星盾守護」藍色半透明星光防護罩＋星環
+  const astralGuardGroup = new THREE.Group();
+  astralGuardGroup.position.y = 0.68;
+  astralGuardGroup.visible = false;
+  const astralDomeMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.72,
+    transparent: true,
+    opacity: 0.24,
+    roughness: 0.15,
+    depthWrite: false
+  });
+  const astralDome = new THREE.Mesh(new THREE.SphereGeometry(0.76, 22, 16), astralDomeMat);
+  const astralRingMat = new THREE.MeshStandardMaterial({
+    color: 0xbae6fd,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 0.9,
+    transparent: true,
+    opacity: 0.85,
+    roughness: 0.2
+  });
+  const astralRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.03, 10, 32), astralRingMat);
+  astralRing.rotation.x = Math.PI / 2;
+  astralGuardGroup.add(astralDome, astralRing);
+  group.add(astralGuardGroup);
+
+  // 夢境星雲園「沉睡狀態」紫星環
+  const sleepGroup = new THREE.Group();
+  sleepGroup.position.y = 1.48;
+  sleepGroup.visible = false;
+  const sleepRingMat = new THREE.MeshBasicMaterial({
+    color: 0xc084fc,
+    transparent: true,
+    opacity: 0.82
+  });
+  const sleepRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 8, 24), sleepRingMat);
+  sleepRing.rotation.x = Math.PI / 2;
+  sleepGroup.add(sleepRing);
+  group.add(sleepGroup);
+
+  let astralGuardActive = false;
+  let sleepActive = false;
+
+  function setAstralGuard(active) {
+    astralGuardActive = !!active;
+    astralGuardGroup.visible = astralGuardActive;
+  }
+
+  function setSleepState(active) {
+    sleepActive = !!active;
+    sleepGroup.visible = sleepActive;
+  }
+
   let activeShieldCount = 0;
   let breakingShield = null;
 
@@ -222,6 +280,15 @@ export function createChibiWalker({
   }
 
   function updateShields(dt, elapsed) {
+    if (astralGuardActive && astralGuardGroup.visible) {
+      astralRing.rotation.z = elapsed * 1.9;
+      astralDomeMat.opacity = 0.2 + 0.08 * Math.sin(elapsed * 4.0);
+      astralGuardGroup.position.y = 0.68 + Math.sin(elapsed * 3.0) * 0.04;
+    }
+    if (sleepActive && sleepGroup.visible) {
+      sleepGroup.rotation.y = elapsed * 1.6;
+      sleepGroup.position.y = 1.48 + Math.sin(elapsed * 2.5) * 0.06;
+    }
     if (!shieldGroup.visible) return;
     auraRing.rotation.z = elapsed * 1.4;
     auraMat.opacity = 0.45 + 0.25 * Math.sin(elapsed * 4.5);
@@ -270,6 +337,8 @@ export function createChibiWalker({
       figPivot.rotation.y = yawToCam - group.rotation.y;
     },
     setShieldCount,
+    setAstralGuard,
+    setSleepState,
     animateBreakOneShield,
     updateShields,
     animateIdle(time) {

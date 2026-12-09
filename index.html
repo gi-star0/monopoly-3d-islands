@@ -119,11 +119,7 @@
           <span id="hud-toggle-arrow">▾</span>
           <span id="hud-toggle-text">收起</span>
         </button>
-        <div class="hud-mini-cash" id="hud-mini-cash" aria-live="polite">
-          <span class="mini-cash-item"><span class="player-dot mini" id="mini-p1-dot" style="background:#ef4444"></span><span id="mini-p1-name">你</span> <strong id="mini-p1-money">$5,000</strong></span>
-          <span class="mini-cash-sep">｜</span>
-          <span class="mini-cash-item"><span class="player-dot mini" id="mini-p2-dot" style="background:#0ea5e9"></span><span id="mini-p2-name">電腦</span> <strong id="mini-p2-money">$5,000</strong></span>
-        </div>
+        <div class="hud-mini-cash" id="hud-mini-cash" aria-live="polite"></div>
         <div class="monopoly-bar-content" id="monopoly-bar-content">
           <div class="player-pill active-turn" id="active-player-pill">
             <img class="player-hud-avatar" id="active-player-avatar" src="./assets/emote_richie_normal.png" alt="角色頭像" />
@@ -327,8 +323,8 @@
           <span class="intro-sp sp3">✦</span>
           <span class="intro-sp sp4">★</span>
         </div>
-        <div class="modal-badge intro-top-badge">🎮 ISLAND PARTY MODE・玩法與賽制設定</div>
-        <h2 class="char-heading intro-heading">選擇你的大富翁玩法與賽制！</h2>
+        <div class="modal-badge intro-top-badge">🎮 ISLAND PARTY MODE・地圖、人數與賽制設定</div>
+        <h2 class="char-heading intro-heading">選擇地圖、人數與對戰玩法！</h2>
         <div class="resume-room-card hidden" id="resume-room-card">
           <div class="resume-room-info">
             <span class="resume-room-badge">🔄 未結束房間</span>
@@ -339,29 +335,70 @@
             <button type="button" class="online-mini-btn danger" id="btn-discard-room">✖ 放棄舊局</button>
           </div>
         </div>
+        <div class="mode-section-title">🗺️ 請選擇 3D 對戰地圖 🗺️</div>
+        <div class="map-grid" id="map-grid">
+          <button type="button" class="mode-card map-card selected" id="map-card-classic" data-map="classic">
+            <span class="mode-ribbon">☀️ 經典原版</span>
+            <span class="mode-selected-check">✓ 已選擇</span>
+            <div class="mode-card-head">
+              <div class="mode-icon">🏝️</div>
+              <div>
+                <div class="char-name">經典奇幻浮島</div>
+                <div class="mode-sub">CLASSIC FANTASY ISLES</div>
+              </div>
+            </div>
+            <div class="mode-desc">16 格海灣浮空島嶼、日夜天色輪轉、火山溫泉傳送與快節奏搶地對決！</div>
+            <div class="mode-chips">
+              <span class="mode-chip">🏝️ 16 格浮島</span>
+              <span class="mode-chip">☀️ 日夜天色</span>
+            </div>
+          </button>
+          <button type="button" class="mode-card map-card map-astral" id="map-card-astral" data-map="astral">
+            <span class="mode-ribbon">✨ 全新登場</span>
+            <span class="mode-selected-check">✓ 已選擇</span>
+            <div class="mode-card-head">
+              <div class="mode-icon">🔮</div>
+              <div>
+                <div class="char-name">星夜魔法群島</div>
+                <div class="mode-sub">STARLIGHT ASTRAL ISLES</div>
+              </div>
+            </div>
+            <div class="mode-desc">32 格深紫星空星座地圖！集齊同星區 4 座島嶼觸發 55% 連棟星象共鳴與奇幻星門！</div>
+            <div class="mode-chips">
+              <span class="mode-chip">🪐 32 格・4 大星區</span>
+              <span class="mode-chip">⚡ 連棟 55%・最多 4 人</span>
+            </div>
+          </button>
+        </div>
         <div class="mode-section-title">🎮 請選擇遊玩人數 / 對戰方式 🎮</div>
+        <div class="player-count-row" id="player-count-row" role="group" aria-label="選擇遊玩人數">
+          <span class="player-count-label">👥 同場人數：</span>
+          <button type="button" class="pcount-pill active" data-pcount="2">2 人對戰</button>
+          <button type="button" class="pcount-pill" data-pcount="3">3 人對戰</button>
+          <button type="button" class="pcount-pill" data-pcount="4">4 人對戰</button>
+        </div>
         <div class="play-mode-row" id="play-mode-grid">
           <div class="local-switch-card selected" id="local-switch-card">
             <span class="play-mode-badge">同畫面遊玩</span>
             <div class="local-switch-head">
-              <strong>🖥️ 滑動切換遊玩人數</strong>
-              <small id="local-switch-hint">目前：單人模式（你 vs 電腦 AI）</small>
+              <strong>🖥️ 滑動切換本機／AI 對戰</strong>
+              <small id="local-switch-hint">目前：單人模式（你 vs 1 位電腦 AI）</small>
             </div>
             <div
               class="player-slide-switch"
               id="player-slide-switch"
               role="switch"
               aria-checked="false"
-              aria-label="滑動切換單人與電腦玩或雙人同機輪流"
+              aria-label="滑動切換單人與電腦玩或多人同機輪流"
               tabindex="0"
             >
               <div class="slide-switch-thumb" id="slide-switch-thumb" aria-hidden="true"></div>
               <button type="button" class="slide-opt active" id="btn-slide-single" data-localmode="single">
                 <span>🤖 單人</span>
-                <small>與電腦玩</small>
+                <small>對戰電腦</small>
               </button>
               <button type="button" class="slide-opt" id="btn-slide-local2p" data-localmode="local2p">
-                <span>👥 雙人</span>
+                <span>👥 多人</span>
                 <small>同機輪流</small>
               </button>
             </div>
@@ -371,7 +408,7 @@
             <span class="play-mode-icon">🌐</span>
             <div class="play-mode-text">
               <strong>聯機模式（4位數房號）</strong>
-              <small>產生或輸入 4 位數字代碼邀請好友</small>
+              <small>支援 2～4 位好友即時同房連線</small>
             </div>
           </button>
         </div>
@@ -459,10 +496,7 @@
           <span class="online-room-chip" id="char-room-badge">🌐 房號 ----</span>
           <span id="online-char-status-text">等待雙方選擇角色…</span>
         </div>
-        <div class="local2p-char-bar hidden" id="local2p-char-bar">
-          <button type="button" class="local2p-slot-btn active" id="btn-pick-p1" data-slot="0">🔴 正在選「玩家 1」：里奇</button>
-          <button type="button" class="local2p-slot-btn" id="btn-pick-p2" data-slot="1">🔵 點此選「玩家 2」：洛奇</button>
-        </div>
+        <div class="local2p-char-bar hidden" id="local2p-char-bar"></div>
         <div class="char-no-dup-hint" id="char-no-dup-hint">⚠️ 雙方不可選擇相同角色</div>
         <div class="char-carousel-shell">
           <button type="button" class="char-arrow-btn prev" id="btn-char-prev" aria-label="上一位角色" title="上一位角色 (←)">◀</button>
