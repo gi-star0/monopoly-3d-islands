@@ -472,34 +472,35 @@ export const ASTRAL_DISTRICTS = [
 ];
 
 function makeAstralCoord(idx, elev) {
-  // Asymmetric red-line polygon: GO(0) bottom-center-left -> top-left(8) -> top-right(18) -> bottom-right(25) -> GO
-  const cA = { x: -8.0, z: 14.6 };
-  const cB = { x: -23.2, z: -14.6 };
-  const cC = { x: 21.8, z: -14.6 };
-  const cD = { x: 21.8, z: 14.6 };
+  // 4-edge isometric diamond ring (8 segments per edge, corners at 0, 8, 16, 24)
+  const c0 = { x: 0, z: 23.0 };
+  const c1 = { x: 23.0, z: 0 };
+  const c2 = { x: 0, z: -23.0 };
+  const c3 = { x: -23.0, z: 0 };
   let x = 0;
   let z = 0;
   if (idx <= 8) {
     const t = idx / 8;
-    x = cA.x + (cB.x - cA.x) * t;
-    z = cA.z + (cB.z - cA.z) * t;
-  } else if (idx <= 18) {
-    const t = (idx - 8) / 10;
-    x = cB.x + (cC.x - cB.x) * t;
-    z = cB.z + (cC.z - cB.z) * t;
-  } else if (idx <= 25) {
-    const t = (idx - 18) / 7;
-    x = cC.x + (cD.x - cC.x) * t;
-    z = cC.z + (cD.z - cC.z) * t;
+    x = c0.x + (c1.x - c0.x) * t;
+    z = c0.z + (c1.z - c0.z) * t;
+  } else if (idx <= 16) {
+    const t = (idx - 8) / 8;
+    x = c1.x + (c2.x - c1.x) * t;
+    z = c1.z + (c2.z - c1.z) * t;
+  } else if (idx <= 24) {
+    const t = (idx - 16) / 8;
+    x = c2.x + (c3.x - c2.x) * t;
+    z = c2.z + (c3.z - c2.z) * t;
   } else {
-    const t = (idx - 25) / 7;
-    x = cD.x + (cA.x - cD.x) * t;
-    z = cD.z + (cA.z - cD.z) * t;
+    const t = (idx - 24) / 8;
+    x = c3.x + (c0.x - c3.x) * t;
+    z = c3.z + (c0.z - c3.z) * t;
   }
+  const harmonizedElev = Number((0.35 + Math.max(0, (elev || 0.35) - 0.35) * 0.56).toFixed(2));
   return {
     worldX: Number(x.toFixed(2)),
     worldZ: Number(z.toFixed(2)),
-    elevation: elev
+    elevation: Math.min(0.95, harmonizedElev)
   };
 }
 
@@ -558,7 +559,7 @@ export const MAPS_CONFIG = {
     islands: ASTRAL_ISLANDS,
     districts: ASTRAL_DISTRICTS,
     theme: 'astral',
-    overviewTarget: { x: 0.5, y: 0.9, z: 2.2 },
-    overviewDistScale: 2.02
+    overviewTarget: { x: 0, y: 0.5, z: 5.8 },
+    overviewDistScale: 2.36
   }
 };

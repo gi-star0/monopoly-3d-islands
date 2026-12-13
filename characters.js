@@ -4,17 +4,17 @@ const textureLoader = new THREE.TextureLoader();
 const textureCache = new Map();
 
 const MODEL_3D_BY_STYLE = {
-  richie: './assets/char_3d_rich.png',
-  rocky: './assets/char_3d_rocky.png',
-  explorer: './assets/char_3d_rocky.png',
-  zimilu: './assets/char_3d_zimilu.png',
-  wizard: './assets/char_3d_zimilu.png',
-  afu: './assets/char_3d_afu.png',
-  magnate: './assets/char_3d_afu.png',
-  noah: './assets/char_3d_noah.png',
-  luna: './assets/char_3d_luna.png',
-  momo: './assets/char_3d_momo.png',
-  vivian: './assets/char_3d_vivian.png'
+  richie: './assets/char_3d_rich.png?v=20261213v37',
+  rocky: './assets/char_3d_rocky.png?v=20261213v37',
+  explorer: './assets/char_3d_rocky.png?v=20261213v37',
+  zimilu: './assets/char_3d_zimilu.png?v=20261213v37',
+  wizard: './assets/char_3d_zimilu.png?v=20261213v37',
+  afu: './assets/char_3d_afu.png?v=20261213v37',
+  magnate: './assets/char_3d_afu.png?v=20261213v37',
+  noah: './assets/char_3d_noah.png?v=20261213v37',
+  luna: './assets/char_3d_luna.png?v=20261213v37',
+  momo: './assets/char_3d_momo.png?v=20261213v37',
+  vivian: './assets/char_3d_vivian.png?v=20261213v37'
 };
 
 function loadFigurineTexture(url, onReady) {
@@ -84,29 +84,28 @@ export function createChibiWalker({
   const group = new THREE.Group();
   group.userData.walkerName = name;
 
-  const isAfu = style === 'afu' || style === 'magnate';
   const accentColor = colorHex ? new THREE.Color(colorHex).getHex() : shirtColor;
 
-  // 軟陰影圓盤
+  // 軟陰影圓盤 (與腳底齊平)
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(isAfu ? 0.4 : 0.36, 22),
+    new THREE.CircleGeometry(0.36, 22),
     new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.015;
+  shadow.position.y = 0.006;
   group.add(shadow);
 
-  // 實體 3D 金邊雙層棋子底座
+  // 實體 3D 金邊雙層棋子底座 (底部精準落於 y=0.000)
   const goldRim = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.35, 0.075, 24),
+    new THREE.CylinderGeometry(0.32, 0.35, 0.07, 24),
     new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.55 })
   );
-  goldRim.position.y = 0.038;
+  goldRim.position.y = 0.035;
   goldRim.castShadow = true;
   goldRim.receiveShadow = true;
 
   const baseDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.31, 0.055, 24),
+    new THREE.CylinderGeometry(0.28, 0.31, 0.05, 24),
     new THREE.MeshStandardMaterial({
       color: accentColor,
       roughness: 0.42,
@@ -120,12 +119,12 @@ export function createChibiWalker({
   baseDisc.receiveShadow = true;
   group.add(goldRim, baseDisc);
 
-  // 立體 Q 版正面公仔層 (無論從任何視角觀看，始終朝向攝影機正面)
+  // 立體 Q 版正面公仔層 (八位角色統一 1.32 高度，腳底貼合底座)
   const figPivot = new THREE.Group();
-  const basePivotY = 0.085;
+  const basePivotY = 0.092;
   figPivot.position.y = basePivotY;
 
-  const figHeight = isAfu ? 1.24 : 1.32;
+  const figHeight = 1.32;
   const imgUrl = model3dImage || MODEL_3D_BY_STYLE[style] || MODEL_3D_BY_STYLE.richie;
 
   const mat = new THREE.MeshBasicMaterial({

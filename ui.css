@@ -39,11 +39,13 @@ html, body {
   margin: 0;
   padding: 0;
   width: 100%;
+  max-width: 100%;
   height: 100%;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   overflow: hidden;
+  overflow-x: hidden;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -202,6 +204,26 @@ body.is-overview .island-label[data-owner="mine"] .island-owner-tag,
 body.is-overview .island-label[data-owner="opp"] .island-owner-tag,
 .island-label.active .island-owner-tag {
   display: inline-block;
+}
+
+body.is-overview .island-label {
+  padding: 2px 6px 2px 4px;
+  gap: 4px;
+  font-size: 10px;
+  border-width: 2px;
+  border-radius: 7px;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+body[data-theme="night"].is-overview .island-label {
+  box-shadow: 2px 2px 0px #ffe600;
+}
+
+body.is-overview .island-label-num {
+  min-width: 17px;
+  height: 15px;
+  font-size: 8.5px;
+  padding: 0 3px;
 }
 
 /* 漫畫對話氣泡 & 狀聲詞 (Comic Onomatopoeia & Speech Bubbles) */
@@ -905,8 +927,11 @@ body.sidebar-collapsed #sidebar {
 .monopoly-bar {
   position: absolute;
   bottom: 16px;
-  left: calc(50% - 76px);
-  transform: translateX(-50%);
+  left: 16px;
+  right: 168px;
+  margin-inline: auto;
+  width: fit-content;
+  transform: none;
   z-index: 9;
   display: flex;
   align-items: center;
@@ -918,7 +943,7 @@ body.sidebar-collapsed #sidebar {
   background: var(--cream-glass);
   border: 3px solid var(--line);
   box-shadow: var(--comic-shadow);
-  max-width: calc(100% - 196px);
+  max-width: calc(100% - 184px);
   transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
 }
 
@@ -1544,8 +1569,11 @@ body[data-theme="night"] .skill-btn.locked {
   .dock-pip.p3 { width: 17px; height: 17px; }
   .dice-dock-label { font-size: 11px; padding: 1px 8px; }
   .monopoly-bar {
-    left: calc(50% - 54px);
-    max-width: calc(100% - 128px);
+    left: 12px;
+    right: 120px;
+    margin-inline: auto;
+    width: fit-content;
+    max-width: calc(100% - 132px);
   }
 }
 
@@ -1704,8 +1732,9 @@ body[data-theme="night"] .skill-btn.locked {
 .modal-price-list {
   list-style: none;
   margin: 0 auto;
-  padding: 10px 16px;
-  max-width: 260px;
+  padding: 10px 14px;
+  max-width: 340px;
+  width: 100%;
   border-radius: 12px;
   border: 2px solid #111111;
   background: #fffbeb;
@@ -1719,8 +1748,8 @@ body[data-theme="night"] .skill-btn.locked {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
+  gap: 10px;
+  font-size: 13.5px;
   font-weight: 800;
   color: #111111;
 }
@@ -1730,17 +1759,22 @@ body[data-theme="night"] .skill-btn.locked {
   color: #ff2e4c;
   font-weight: 900;
   margin-right: -6px;
+  flex-shrink: 0;
 }
 
 .modal-price-label {
-  flex: 1;
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: #334155;
 }
 
 .modal-price-val {
+  flex: 1 1 auto;
+  text-align: right;
   font-family: var(--font-mono);
   font-weight: 900;
   color: #111111;
+  line-height: 1.35;
 }
 
 .modal-actions {
@@ -4396,8 +4430,11 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 .monopoly-bar.collapsed {
-  left: 50%;
-  transform: translateX(-50%);
+  left: 12px;
+  right: 12px;
+  margin-inline: auto;
+  width: fit-content;
+  transform: none;
   max-width: calc(100vw - 24px);
   padding: 6px 12px;
   border-radius: 999px;
@@ -4480,7 +4517,7 @@ body[data-theme="night"] .skill-btn.locked {
 }
 
 #stage.moving-cinematic .monopoly-bar {
-  transform: translateX(-50%) translateY(170%);
+  transform: translateY(170%);
   opacity: 0;
   pointer-events: none;
 }
@@ -4984,6 +5021,7 @@ body[data-theme="night"] .skill-btn.locked {
     left: 12px;
     right: 132px;
     bottom: max(12px, env(safe-area-inset-bottom));
+    margin-inline: 0;
     transform: none;
     max-width: none;
     width: auto;
@@ -5055,6 +5093,7 @@ body[data-theme="night"] .skill-btn.locked {
     bottom: max(8px, env(safe-area-inset-bottom));
     left: max(8px, env(safe-area-inset-left));
     right: calc(88px + env(safe-area-inset-right));
+    margin-inline: 0;
     transform: none;
     max-width: none;
     width: auto;
@@ -5063,9 +5102,11 @@ body[data-theme="night"] .skill-btn.locked {
     justify-content: flex-start;
   }
   .monopoly-bar.collapsed {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
+    left: 8px;
+    right: 8px;
+    margin-inline: auto;
+    width: fit-content;
+    transform: none;
     padding: 5px 10px;
     gap: 6px;
     max-width: calc(100vw - 16px);
@@ -5295,6 +5336,7 @@ body[data-theme="night"] .skill-btn.locked {
     bottom: max(6px, env(safe-area-inset-bottom));
     left: max(8px, env(safe-area-inset-left));
     right: calc(84px + env(safe-area-inset-right));
+    margin-inline: 0;
     transform: none;
     max-width: none;
     width: auto;
@@ -5304,9 +5346,11 @@ body[data-theme="night"] .skill-btn.locked {
     justify-content: flex-start;
   }
   .monopoly-bar.collapsed {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
+    left: 8px;
+    right: 8px;
+    margin-inline: auto;
+    width: fit-content;
+    transform: none;
     padding: 4px 10px;
     max-width: calc(100% - 16px);
   }
@@ -6058,5 +6102,276 @@ body[data-theme="night"] .skill-btn.locked {
   }
   .momo-rb-title {
     font-size: 12.5px;
+  }
+}
+
+/* =========================================================
+   Skill Card Color Highlighting, Tooltips, Float Text & Luna/Zimilu Bars
+   ========================================================= */
+.hl-gold {
+  color: #b45309;
+  font-weight: 900;
+}
+
+.hl-cyan {
+  color: #0369a1;
+  font-weight: 900;
+}
+
+.hl-coral {
+  color: #e11d48;
+  font-weight: 900;
+}
+
+#skill-fx-overlay .hl-gold,
+.world-float-text .hl-gold,
+.momo-roadblock-bar .hl-gold {
+  color: #fde047;
+  text-shadow: 0 1px 0 rgba(17, 17, 17, 0.75);
+}
+
+.momo-roadblock-bar .hl-gold {
+  color: #b45309;
+  text-shadow: none;
+}
+
+#skill-fx-overlay .hl-cyan,
+.world-float-text .hl-cyan {
+  color: #67e8f9;
+}
+
+#skill-fx-overlay .hl-coral,
+.world-float-text .hl-coral {
+  color: #fb7185;
+}
+
+.char-role-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: #fef08a;
+  color: #111111;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.char-skill-desc-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.skill-btn-text-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.08;
+}
+
+.skill-energy-sub {
+  font-size: 9.5px;
+  font-weight: 800;
+  opacity: 0.92;
+  letter-spacing: 0.2px;
+}
+
+.shield-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.shield-chip-group.hidden {
+  display: none !important;
+}
+
+.status-pill-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: help;
+}
+
+.status-pill-item.buff {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-pill-item.buff-cyan {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.status-pill-item.debuff {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.has-skill-tooltip,
+.status-pill-item[data-tooltip] {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .has-skill-tooltip:hover::after,
+  .status-pill-item[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 260px;
+    white-space: normal;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 2px solid #111111;
+    background: rgba(15, 23, 42, 0.96);
+    color: #f8fafc;
+    font-size: 11.5px;
+    line-height: 1.38;
+    font-weight: 700;
+    box-shadow: 3px 3px 0px #111111;
+    pointer-events: none;
+    z-index: 95;
+  }
+}
+
+.world-float-text {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 2.5px solid #111111;
+  background: rgba(15, 23, 42, 0.94);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0px #111111;
+  pointer-events: none;
+  animation: worldFloatUpFade 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.world-float-text.variant-gold {
+  border-color: #facc15;
+}
+
+.world-float-text.variant-cyan {
+  border-color: #38bdf8;
+}
+
+.world-float-text.variant-coral {
+  border-color: #fb7185;
+}
+
+.world-float-text.variant-muted {
+  background: rgba(51, 65, 85, 0.92);
+  color: #e2e8f0;
+}
+
+@keyframes worldFloatUpFade {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(0px) scale(1.05);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-34px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-56px) scale(0.94);
+  }
+}
+
+.luna-opp-bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.luna-opp-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 2.5px solid #111111;
+  background: #ffffff;
+  color: #111111;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px #111111;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.luna-opp-bubble.active {
+  background: linear-gradient(135deg, #4b5563, #1e293b);
+  color: #ffffff;
+  transform: translate(-1px, -1px);
+}
+
+.luna-opp-bubble img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.luna-confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1.5px dashed rgba(17, 17, 17, 0.22);
+}
+
+.luna-confirm-row.hidden {
+  display: none !important;
+}
+
+.luna-confirm-prompt {
+  font-size: 13px;
+  font-weight: 900;
+  color: #111111;
+}
+
+.noah-opp-tag {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #fde047;
+  font-weight: 900;
+}
+
+@media (max-width: 600px) {
+  .char-selected-info {
+    padding: 10px 12px;
+  }
+  .char-skill-box {
+    padding: 7px 9px;
+  }
+  .char-skill-desc-text {
+    font-size: 11.5px;
+    line-height: 1.38;
+  }
+  .skill-energy-sub {
+    display: none;
   }
 }

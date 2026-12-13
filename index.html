@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MONOPOLY ISLANDS. 3D 高低起伏大富翁浮島地圖</title>
-  <link rel="stylesheet" href="./ui.css?v=20261210v36" />
+  <link rel="stylesheet" href="./ui.css?v=20261213v37" />
   <script type="importmap">
     {
       "imports": {
@@ -122,14 +122,24 @@
         <div class="hud-mini-cash" id="hud-mini-cash" aria-live="polite"></div>
         <div class="monopoly-bar-content" id="monopoly-bar-content">
           <div class="player-pill active-turn" id="active-player-pill">
-            <img class="player-hud-avatar" id="active-player-avatar" src="./assets/emote_richie_normal.png" alt="角色頭像" />
+            <img class="player-hud-avatar" id="active-player-avatar" src="./assets/emote_richie_normal.png?v=20261213v37" alt="角色頭像" />
             <span id="active-player-name">你 (里奇)</span>
             <span class="player-money" id="active-player-money">$5,000</span>
-            <span class="shield-chip hidden" id="active-player-shield-chip" title="阿福專屬免租防護盾剩餘次數">🛡️×0</span>
+            <span class="shield-chip-group hidden" id="active-player-shield-chip"></span>
           </div>
-          <button type="button" class="skill-btn locked" id="btn-use-skill" disabled title="付給同一位對手 5 次過路費後即可使用專屬必殺技">
+          <button
+            type="button"
+            class="skill-btn locked has-skill-tooltip"
+            id="btn-use-skill"
+            disabled
+            title="累積繳納 5 次過路費（實際支付金額 > $0 計 1 次）或踩中【星能充能格】，即可發動角色必殺技。"
+            data-tooltip="累積繳納 5 次過路費（實際支付金額 > $0 計 1 次）或踩中【星能充能格】，即可發動角色必殺技。"
+          >
             <span class="skill-btn-icon">⚡</span>
-            <span class="skill-btn-label" id="skill-btn-label">必殺技能</span>
+            <span class="skill-btn-text-col">
+              <span class="skill-btn-label" id="skill-btn-label">必殺技能</span>
+              <span class="skill-energy-sub" id="skill-energy-sub">星能充能：0 / 5</span>
+            </span>
             <span class="skill-charge-pill" id="skill-charge-pill">0/5</span>
           </button>
           <div class="emote-control-wrap" id="emote-control-wrap">
@@ -249,15 +259,40 @@
         </div>
       </div>
 
-      <!-- 莫莫 1~6 步移動肉球路障確認列 -->
+      <!-- 莫莫 1~8 步移動肉球路障確認列 -->
       <div class="momo-roadblock-bar hidden" id="momo-roadblock-bar" role="region" aria-label="莫莫放置肉球路障">
         <div class="momo-rb-head">
-          <span class="momo-rb-title">🐾 選擇前方 1～6 步島嶼移動肉球路障</span>
+          <span class="momo-rb-title">🐾 請點選前方 1～8 步內的高亮格子放置路障</span>
           <span class="momo-rb-selected" id="momo-roadblock-selected">已選：—</span>
         </div>
         <div class="momo-rb-chips" id="momo-roadblock-chips"></div>
         <div class="momo-rb-actions">
           <button type="button" class="modal-btn primary momo-confirm-btn" id="btn-momo-confirm">✅ 確認放置路障</button>
+        </div>
+      </div>
+
+      <!-- 紫米露全圖指定對手地產進行星光封鎖 -->
+      <div class="momo-roadblock-bar zimilu-target-bar hidden" id="zimilu-target-bar" role="region" aria-label="紫米露選擇星光封鎖目標">
+        <div class="momo-rb-head">
+          <span class="momo-rb-title">🔮 請點選地圖上任一塊「對手地產」進行星光封鎖</span>
+          <span class="momo-rb-selected" id="zimilu-target-selected">已選：—</span>
+        </div>
+        <div class="momo-rb-chips" id="zimilu-target-chips"></div>
+        <div class="momo-rb-actions">
+          <button type="button" class="modal-btn primary momo-confirm-btn" id="btn-zimilu-confirm">🔮 確認施放星光封鎖</button>
+        </div>
+      </div>
+
+      <!-- 露娜全圖位置預覽＆選擇換位對象 -->
+      <div class="momo-roadblock-bar luna-preview-bar hidden" id="luna-preview-bar" role="region" aria-label="露娜選擇星位置換對象">
+        <div class="momo-rb-head">
+          <span class="momo-rb-title">🃏 點擊對手頭像氣泡框預覽地圖位置，確認後進行換位</span>
+          <span class="momo-rb-selected" id="luna-preview-selected">尚未選擇對手</span>
+        </div>
+        <div class="luna-opp-bubbles" id="luna-opp-bubbles"></div>
+        <div class="luna-confirm-row hidden" id="luna-confirm-row">
+          <span class="luna-confirm-prompt" id="luna-confirm-prompt">確定與對手交換位置並抽取 $600 嗎？</span>
+          <button type="button" class="modal-btn primary momo-confirm-btn" id="btn-luna-confirm">🃏 確認交換位置</button>
         </div>
       </div>
 
@@ -481,10 +516,10 @@
                 <div class="mode-sub">SURVIVAL TYCOON</div>
               </div>
             </div>
-            <div class="mode-desc">不限時間全力囤地收租，直到其中一方破產或「現金＋地產」達 $100,000 立即獲勝！</div>
+            <div class="mode-desc">不限時間全力囤地收租，直到其中一方破產或「現金＋地產」達 $50,000 立即獲勝！</div>
             <div class="mode-chips">
               <span class="mode-chip">💥 破產決勝負</span>
-              <span class="mode-chip">💰 總資產達 $100,000</span>
+              <span class="mode-chip">💰 總資產達 $50,000</span>
             </div>
           </button>
         </div>
@@ -596,6 +631,6 @@
 
   </div>
 
-  <script type="module" src="./app.js?v=20261210v36"></script>
+  <script type="module" src="./app.js?v=20261213v37"></script>
 </body>
 </html>

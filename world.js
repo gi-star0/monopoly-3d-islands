@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ISLANDS, MAPS_CONFIG } from './data.js?v=20261210v36';
+import { ISLANDS, MAPS_CONFIG } from './data.js?v=20261213v37';
 
 export const HEX_R = 2.02;
 export const HEX_SPACING = 2.58;
@@ -276,6 +276,35 @@ function createBeveledHexGeometry(radius, height, bevel = 0.08, cornerRound = 0.
     curveSegments: 4
   });
   geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+// Build a beveled rounded diamond-square deck geometry (rotated PI/4 for 45° diamond edges)
+function createBeveledDiamondSquareGeo(halfSize, height, bevel = 0.06, cornerRound = 0.22) {
+  const s = halfSize;
+  const r = Math.min(cornerRound, s * 0.45);
+  const shape = new THREE.Shape();
+  shape.moveTo(-s + r, -s);
+  shape.lineTo(s - r, -s);
+  shape.quadraticCurveTo(s, -s, s, -s + r);
+  shape.lineTo(s, s - r);
+  shape.quadraticCurveTo(s, s, s - r, s);
+  shape.lineTo(-s + r, s);
+  shape.quadraticCurveTo(-s, s, -s, s - r);
+  shape.lineTo(-s, -s + r);
+  shape.quadraticCurveTo(-s, -s, -s + r, -s);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 4
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.rotateY(Math.PI / 4);
   return geo;
 }
 
@@ -1546,6 +1575,104 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
   const seagulls = [];
   let boat = null;
 
+  function getTileSurfaceY(islandOrId) {
+    const isl = typeof islandOrId === 'string' ? islandById.get(islandOrId) : islandOrId;
+    if (!isl) return 0.215;
+    return (isl.elevation || 0) + (isAstral ? 0.26 : 0.215);
+  }
+
+  function createStarCompassTex() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.save();
+    ctx.translate(128, 128);
+    // Outer luminous golden circle
+    ctx.beginPath();
+    ctx.arc(0, 0, 106, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.24)';
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#facc15';
+    ctx.stroke();
+    // 8-point compass star
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      const r = i % 2 === 0 ? 92 : (i % 4 === 1 ? 30 : 48);
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fde047';
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#b45309';
+    ctx.stroke();
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function buildClassicHouseStages(isl) {
+    const root = new THREE.Group();
+    const colHex = new THREE.Color(isl.accentColor || '#f59e0b').getHex();
+
+    // Stage 1: Cozy timber-and-stucco cottage
+    const s1 = new THREE.Group();
+    const s1Plinth = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.1, 0.56, 2, 0.025), stoneMat(0xe2e8f0));
+    s1Plinth.position.y = 0.05;
+    const s1Body = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.44, 0.48, 2, 0.03), stuccoMat(0xfffbeb));
+    s1Body.position.y = 0.32;
+    s1Body.castShadow = true;
+    const s1Roof = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.36, 4), shingleMat(colHex));
+    s1Roof.rotation.y = Math.PI / 4;
+    s1Roof.position.y = 0.72;
+    s1Roof.castShadow = true;
+    const s1Door = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.24, 0.04, 1, 0.01), woodMat(0x92400e));
+    s1Door.position.set(0, 0.22, 0.25);
+    s1.add(s1Plinth, s1Body, s1Roof, s1Door);
+    s1.visible = false;
+
+    // Stage 2: Side wing + upper turret
+    const s2 = new THREE.Group();
+    const s2Wing = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.56, 0.4, 2, 0.03), stuccoMat(0xfef3c7));
+    s2Wing.position.set(-0.34, 0.38, 0.02);
+    s2Wing.castShadow = true;
+    const s2Roof = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.34, 6), shingleMat(0xef4444));
+    s2Roof.position.set(-0.34, 0.82, 0.02);
+    s2Roof.castShadow = true;
+    const s2Win = createFramedWindow(0.14, 0.14, matWinWarm);
+    s2Win.position.set(-0.34, 0.44, 0.23);
+    s2.add(s2Wing, s2Roof, s2Win);
+    s2.visible = false;
+
+    // Stage 3: Grand golden-crowned manor spire
+    const s3 = new THREE.Group();
+    const s3Tower = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.86, 8), stuccoMat(0xf8fafc));
+    s3Tower.position.set(0.22, 0.52, -0.08);
+    s3Tower.castShadow = true;
+    const s3Cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.42, 8), goldMat());
+    s3Cap.position.set(0.22, 1.14, -0.08);
+    s3Cap.castShadow = true;
+    const s3Star = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), pbrMat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.9 }));
+    s3Star.position.set(0.22, 1.48, -0.08);
+    animatedProps.push({ type: 'spin_bob', mesh: s3Star, baseY: 1.48 });
+    s3.add(s3Tower, s3Cap, s3Star);
+    s3.visible = false;
+
+    root.add(s1, s2, s3);
+    return { root, stages: [s1, s2, s3] };
+  }
+
   if (!isAstral) {
     ISLANDS.forEach((isl, idx) => {
       const group = new THREE.Group();
@@ -1556,11 +1683,28 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       group.add(buildHexIslandBase(isl, idx));
       addIslandProps(group, isl, idx);
 
+      const scale = isl.islandScale || 1.0;
+      const surfaceY = getTileSurfaceY(isl);
       const lm = buildLandmark(isl);
-      lm.position.z = -0.36 * (isl.islandScale || 1.0);
-      const lmScale = 0.84 * (isl.id === 'go' ? 1.15 : isl.isSpecial ? 1.08 : 1.0);
+      lm.position.z = -0.42 * scale;
+      const lmScale = 0.8 * (isl.id === 'go' ? 1.15 : isl.isSpecial ? 1.06 : 1.0);
       lm.scale.setScalar(lmScale);
       group.add(lm);
+
+      if (!isl.isSpecial && isl.cost > 0) {
+        const houseBuild = buildClassicHouseStages(isl);
+        houseBuild.root.position.set(0.74 * scale, surfaceY, -0.48 * scale);
+        houseBuild.root.scale.setScalar(0.95 * scale);
+        group.add(houseBuild.root);
+        propertyLandmarks.set(isl.id, {
+          mesh: houseBuild.root,
+          stages: houseBuild.stages,
+          baseY: surfaceY,
+          targetScale: 0.95 * scale,
+          level: 0,
+          built: false
+        });
+      }
 
       tagIslandGroup(group, isl.id);
       worldGroup.add(group);
@@ -1583,7 +1727,7 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       });
       landmarkSpots.set(isl.id, {
         roofWorld: new THREE.Vector3(pos.x, lmBox.max.y, pos.z + lm.position.z),
-        plazaY: isl.elevation + 0.2
+        plazaY: surfaceY
       });
     });
 
@@ -1719,12 +1863,21 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     }
   } else {
     // =========================================================
-    // Astral Starlight World Builder (32 Islands + 4 Districts)
+    // Astral Starlight World Builder (Isometric 4-Biome Diamond Ring)
     // =========================================================
-    const astralDarkStone = stoneMat(0x312e81);
-    const astralUnderRock = stoneMat(0x1e1b4b);
-    const astralDeckBase = stuccoMat(0x4c1d95);
-    const astralBridgeStone = stoneMat(0x6366f1);
+    const astralDarkStone = stoneMat(0x2e1f47);
+    const astralStoneCream = stuccoMat(0xf5f0e1);
+    const astralBridgeStone = stoneMat(0xd6d3d1);
+    const starCompassTex = createStarCompassTex();
+
+    function getAstralBiome(isl, idx) {
+      if (isl.id === 'astral_go') return 'go';
+      if (isl.districtId) return isl.districtId;
+      if (idx >= 1 && idx <= 7) return 'aries_fire';
+      if (idx >= 8 && idx <= 15) return 'taurus_jade';
+      if (idx >= 16 && idx <= 23) return 'scorpio_tide';
+      return 'aurora_crown';
+    }
 
     function getDistrictFloorEmblemTex(district) {
       if (!district) return null;
@@ -1738,14 +1891,13 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       ctx.clearRect(0, 0, 256, 256);
 
       const glyphs = {
-        aries_fire: { sym: '♈', icon: '🔥', ring: '#fb923c', fill: 'rgba(249, 115, 22, 0.24)' },
-        taurus_jade: { sym: '♉', icon: '🌿', ring: '#34d399', fill: 'rgba(16, 185, 129, 0.24)' },
-        scorpio_tide: { sym: '♏', icon: '💧', ring: '#38bdf8', fill: 'rgba(56, 189, 248, 0.24)' },
-        aurora_crown: { sym: '✦', icon: '✨', ring: '#c084fc', fill: 'rgba(168, 85, 247, 0.24)' }
+        aries_fire: { sym: '♈', icon: '🔥', ring: '#fb923c', fill: 'rgba(249, 115, 22, 0.28)' },
+        taurus_jade: { sym: '♉', icon: '🌿', ring: '#34d399', fill: 'rgba(16, 185, 129, 0.28)' },
+        scorpio_tide: { sym: '♏', icon: '💧', ring: '#38bdf8', fill: 'rgba(56, 189, 248, 0.28)' },
+        aurora_crown: { sym: '✦', icon: '✨', ring: '#c084fc', fill: 'rgba(168, 85, 247, 0.28)' }
       };
-      const cfg = glyphs[district.id] || { sym: '★', icon: '✨', ring: district.colorHex || '#facc15', fill: 'rgba(168, 85, 247, 0.22)' };
+      const cfg = glyphs[district.id] || { sym: '★', icon: '✨', ring: district.colorHex || '#facc15', fill: 'rgba(168, 85, 247, 0.24)' };
 
-      // Translucent astral medallion disc
       ctx.beginPath();
       ctx.arc(128, 128, 108, 0, Math.PI * 2);
       ctx.fillStyle = cfg.fill;
@@ -1754,17 +1906,15 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       ctx.strokeStyle = cfg.ring;
       ctx.stroke();
 
-      // Inner rune dotted orbit
       ctx.save();
       ctx.beginPath();
       ctx.arc(128, 128, 84, 0, Math.PI * 2);
       ctx.setLineDash([12, 10]);
       ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
       ctx.stroke();
       ctx.restore();
 
-      // Bold zodiac/element symbol
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = 'bold 74px "Segoe UI Symbol", "Noto Sans TC", sans-serif';
@@ -1783,7 +1933,7 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       return tex;
     }
 
-    function buildAstralLandmark(isl, district) {
+    function buildAstralSpecialLandmark(isl, district) {
       const g = new THREE.Group();
       const dCol = district ? district.glowHex : new THREE.Color(isl.accentColor || '#c084fc').getHex();
       const glowMat = new THREE.MeshStandardMaterial({
@@ -1795,140 +1945,220 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       });
 
       if (isl.tileType === 'go') {
-        const pillarMat = stuccoMat(0xfef08a);
-        [-0.78, 0.78].forEach((px) => {
-          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.35, 10), pillarMat);
-          p.position.set(px, 0.68, 0);
-          p.castShadow = true;
-          g.add(p);
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), pbrMat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.92 }));
+        star.position.set(0, 0.75, 0);
+        animatedProps.push({ type: 'spin_bob', mesh: star, baseY: 0.75 });
+        [-0.45, 0.45].forEach((px, idx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.48, 8), goldMat());
+          post.position.set(px, 0.24, 0.1);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), pbrMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.85 }));
+          orb.position.set(px, 0.54, 0.1);
+          g.add(post, orb);
+          if (idx === 0) g.add(star);
         });
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.11, 10, 24, Math.PI), goldMat());
-        arch.position.set(0, 1.32, 0);
-        g.add(arch);
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glowMat);
-        star.position.set(0, 1.65, 0);
-        animatedProps.push({ type: 'spin_bob', mesh: star, baseY: 1.65 });
-        g.add(star);
+      } else if (isl.tileType === 'academy_rest') {
+        // 2-story cream-stone observatory dome + brass telescope + pitched-roof library wing
+        const mainHall = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.62, 10), astralStoneCream);
+        mainHall.position.set(-0.18, 0.31, 0);
+        mainHall.castShadow = true;
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.54, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          pbrMat(0x5b21b6, { emissive: 0x4c1d95, emissiveIntensity: 0.48, roughness: 0.28 })
+        );
+        dome.position.set(-0.18, 0.62, 0);
+        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.48, 8), brassMat());
+        scope.position.set(0.14, 0.96, 0.18);
+        scope.rotation.z = -Math.PI / 3.5;
+        const wing = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.44, 0.48, 2, 0.03), astralStoneCream);
+        wing.position.set(0.42, 0.22, 0.06);
+        wing.castShadow = true;
+        const wingRoof = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.32, 4), pbrMat(0x6d28d9, { roughness: 0.45 }));
+        wingRoof.rotation.y = Math.PI / 4;
+        wingRoof.position.set(0.42, 0.6, 0.06);
+        g.add(mainHall, dome, scope, wing, wingRoof);
+      } else if (isl.tileType === 'twin_gate') {
+        const isWest = isl.id === 'twin_gate_west';
+        const vCol = isWest ? 0x22d3ee : 0xa855f7;
+        const archCol = isWest ? 0x67e8f9 : 0xd8b4fe;
+        const plinth = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.14, 0.52, 2, 0.03), stoneMat(0x94a3b8));
+        plinth.position.y = 0.07;
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.1, 10, 22, Math.PI), stoneMat(0xcbd5e1));
+        arch.position.y = 0.58;
+        [-0.52, 0.52].forEach((px) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.54, 8), stoneMat(0xcbd5e1));
+          col.position.set(px, 0.32, 0);
+          g.add(col);
+        });
+        const vortex = new THREE.Mesh(
+          new THREE.CircleGeometry(0.42, 20),
+          new THREE.MeshBasicMaterial({ color: vCol, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+        );
+        vortex.position.set(0, 0.56, 0);
+        vortex.userData.excludeFromRoofBox = true;
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 20), pbrMat(archCol, { emissive: vCol, emissiveIntensity: 0.95 }));
+        halo.position.set(0, 0.56, 0.02);
+        animatedProps.push({ type: 'spin_z', mesh: halo, speed: isWest ? 1.4 : -1.4 });
+        g.add(plinth, arch, vortex, halo);
       } else if (isl.tileType === 'tarot') {
-        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.36, 8), astralDarkStone);
-        pedestal.position.y = 0.18;
-        const card = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.62, 0.06, 2, 0.02), glowMat);
-        card.position.y = 0.85;
-        card.rotation.z = 0.16;
-        animatedProps.push({ type: 'spin_bob', mesh: card, baseY: 0.85 });
+        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.34, 8), astralDarkStone);
+        pedestal.position.y = 0.17;
+        const card = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.56, 0.06, 2, 0.02), glowMat);
+        card.position.y = 0.78;
+        card.rotation.z = 0.14;
+        animatedProps.push({ type: 'spin_bob', mesh: card, baseY: 0.78 });
         g.add(pedestal, card);
       } else if (isl.tileType === 'mana_spring') {
-        const basin = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 8, 20), astralDarkStone);
+        const basin = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.09, 8, 20), astralDarkStone);
         basin.rotation.x = Math.PI / 2;
-        basin.position.y = 0.14;
-        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pbrMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.85, roughness: 0.18 }));
+        basin.position.y = 0.1;
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), pbrMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.9, roughness: 0.16 }));
         crystal.scale.set(0.85, 1.45, 0.85);
-        crystal.position.y = 0.72;
-        animatedProps.push({ type: 'spin_bob', mesh: crystal, baseY: 0.72 });
+        crystal.position.y = 0.62;
+        animatedProps.push({ type: 'spin_bob', mesh: crystal, baseY: 0.62 });
         g.add(basin, crystal);
-      } else if (isl.tileType === 'twin_gate') {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.09, 10, 24), pbrMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.88, roughness: 0.2 }));
-        ring.position.y = 0.82;
-        const core = new THREE.Mesh(new THREE.CircleGeometry(0.52, 20), new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
-        core.position.y = 0.82;
-        core.userData.excludeFromRoofBox = true;
-        animatedProps.push({ type: 'spin_z', mesh: ring, speed: 0.95 });
-        g.add(ring, core);
-      } else if (isl.tileType === 'academy_rest') {
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.56, 8), stuccoMat(0xddd6fe));
-        base.position.y = 0.28;
-        base.castShadow = true;
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), pbrMat(0x7c3aed, { emissive: 0x6d28d9, emissiveIntensity: 0.45, roughness: 0.28 }));
-        dome.position.y = 0.54;
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 8), goldMat());
-        spire.position.y = 1.32;
-        g.add(base, dome, spire);
       } else if (isl.tileType === 'dream_sleep') {
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.76, 0.24, 16), pbrMat(0x6366f1, { roughness: 0.5 }));
-        pad.position.y = 0.12;
-        const moon = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.11, 10, 22, Math.PI * 1.35), pbrMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.65 }));
-        moon.position.y = 0.85;
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.2, 16), pbrMat(0x6366f1, { roughness: 0.45 }));
+        pad.position.y = 0.1;
+        const moon = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.095, 10, 22, Math.PI * 1.35), pbrMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.75 }));
+        moon.position.y = 0.72;
         moon.rotation.z = 0.6;
-        animatedProps.push({ type: 'bob', mesh: moon, baseY: 0.85 });
+        animatedProps.push({ type: 'bob', mesh: moon, baseY: 0.72 });
         g.add(pad, moon);
       } else if (isl.tileType === 'meteor_pool') {
-        const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.2, 16), pbrMat(0x312e81, { roughness: 0.3 }));
-        pool.position.y = 0.1;
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), pbrMat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.82 }));
-        star.position.y = 0.72;
-        animatedProps.push({ type: 'spin_bob', mesh: star, baseY: 0.72 });
+        const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 0.18, 16), pbrMat(0x312e81, { roughness: 0.3 }));
+        pool.position.y = 0.09;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), pbrMat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.85 }));
+        star.position.y = 0.62;
+        animatedProps.push({ type: 'spin_bob', mesh: star, baseY: 0.62 });
         g.add(pool, star);
       } else if (isl.tileType === 'astral_vault') {
-        const chest = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.5, 0.56, 2, 0.06), goldMat());
-        chest.position.y = 0.25;
+        const chest = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.44, 0.5, 2, 0.05), goldMat());
+        chest.position.y = 0.22;
         chest.castShadow = true;
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), pbrMat(0xf43f5e, { emissive: 0xe11d48, emissiveIntensity: 0.75 }));
-        gem.position.y = 0.82;
-        animatedProps.push({ type: 'spin_bob', mesh: gem, baseY: 0.82 });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), pbrMat(0xf43f5e, { emissive: 0xe11d48, emissiveIntensity: 0.8 }));
+        gem.position.y = 0.72;
+        animatedProps.push({ type: 'spin_bob', mesh: gem, baseY: 0.72 });
         g.add(chest, gem);
-      } else if (isl.tileType === 'wormhole') {
-        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.08, 8, 24), pbrMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 0.85 }));
+      } else {
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.075, 8, 24), pbrMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 0.85 }));
         outer.rotation.x = Math.PI / 2;
-        outer.position.y = 0.24;
-        const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 20), pbrMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.9 }));
+        outer.position.y = 0.16;
+        const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.055, 8, 20), pbrMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.9 }));
         swirl.rotation.x = Math.PI / 2;
-        swirl.position.y = 0.52;
+        swirl.position.y = 0.42;
         animatedProps.push({ type: 'spin_y', mesh: outer, speed: 1.5 });
         animatedProps.push({ type: 'spin_y', mesh: swirl, speed: -2.4 });
         g.add(outer, swirl);
-      } else {
-        // District-themed magical landmarks (hidden on empty land, rise on 2nd owner visit)
-        const variant = (isl.num ? Number(isl.num) : 0) % 2;
-        if (district?.id === 'aries_fire') {
-          const forge = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.56, 6), astralDarkStone);
-          forge.position.y = 0.28;
-          forge.castShadow = true;
-          const flameRoof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.76, 6), glowMat);
-          flameRoof.position.y = 0.94;
-          flameRoof.castShadow = true;
-          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), pbrMat(0xfde047, { emissive: 0xf97316, emissiveIntensity: 0.95 }));
-          orb.position.y = 1.52;
-          animatedProps.push({ type: 'spin_bob', mesh: orb, baseY: 1.52 });
-          g.add(forge, flameRoof, orb);
-        } else if (district?.id === 'taurus_jade') {
-          const hall = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.54, 0.92, 2, 0.08), stuccoMat(0xecfdf5));
-          hall.position.y = 0.27;
-          hall.castShadow = true;
-          const emerald = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), glowMat);
-          emerald.scale.set(1.0, 1.35, 1.0);
-          emerald.position.y = 1.02;
-          animatedProps.push({ type: 'spin_y', mesh: emerald, speed: 1.1 });
-          if (variant === 0) {
-            const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 20), goldMat());
-            halo.rotation.x = Math.PI / 2;
-            halo.position.y = 0.68;
-            g.add(halo);
-          }
-          g.add(hall, emerald);
-        } else if (district?.id === 'scorpio_tide') {
-          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.95, 10), stuccoMat(0xe0f2fe));
-          tower.position.y = 0.475;
-          tower.castShadow = true;
-          const cap = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.48, 10), glowMat);
-          cap.position.y = 1.18;
-          const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), pbrMat(0x67e8f9, { emissive: 0x06b6d4, emissiveIntensity: 0.9 }));
-          pearl.position.y = 1.56;
-          animatedProps.push({ type: 'bob', mesh: pearl, baseY: 1.56 });
-          g.add(tower, cap, pearl);
-        } else {
-          const base = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.52, 0.9, 2, 0.08), astralDarkStone);
-          base.position.y = 0.26;
-          base.castShadow = true;
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), glowMat);
-          dome.position.y = 0.52;
-          const crown = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 16), goldMat());
-          crown.rotation.x = Math.PI / 2;
-          crown.position.y = 1.18;
-          animatedProps.push({ type: 'spin_y', mesh: crown, speed: 1.4 });
-          g.add(base, dome, crown);
-        }
       }
       return g;
+    }
+
+    function buildAstralHouseStages(isl, district) {
+      const root = new THREE.Group();
+      const dId = district?.id || 'aurora_crown';
+      const dCol = district ? district.glowHex : new THREE.Color(isl.accentColor || '#c084fc').getHex();
+      const glowMat = pbrMat(dCol, { emissive: dCol, emissiveIntensity: 0.72, roughness: 0.24 });
+
+      const s1 = new THREE.Group();
+      const s2 = new THREE.Group();
+      const s3 = new THREE.Group();
+
+      if (dId === 'aries_fire') {
+        const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 0.48, 8), stuccoMat(0xfef3c7));
+        b1.position.y = 0.24;
+        const r1 = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.36, 8), pbrMat(0xf59e0b, { emissive: 0xea580c, emissiveIntensity: 0.35 }));
+        r1.position.y = 0.64;
+        s1.add(b1, r1);
+
+        const b2 = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.44, 0.36, 2, 0.03), stoneMat(0x7c2d12));
+        b2.position.set(0.34, 0.22, 0);
+        const brazier = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), pbrMat(0xfde047, { emissive: 0xff5400, emissiveIntensity: 1.0 }));
+        brazier.position.set(0.34, 0.56, 0);
+        s2.add(b2, brazier);
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.85, 8), astralStoneCream);
+        spire.position.set(-0.22, 0.425, -0.05);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.38, 8), goldMat());
+        crown.position.set(-0.22, 1.02, -0.05);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), pbrMat(0xfde047, { emissive: 0xf97316, emissiveIntensity: 0.95 }));
+        orb.position.set(-0.22, 1.38, -0.05);
+        animatedProps.push({ type: 'spin_bob', mesh: orb, baseY: 1.38 });
+        s3.add(spire, crown, orb);
+      } else if (dId === 'taurus_jade') {
+        const cottage = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.44, 0.5, 2, 0.04), stuccoMat(0xecfdf5));
+        cottage.position.y = 0.22;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.36, 4), pbrMat(0x16a34a, { roughness: 0.55 }));
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 0.6;
+        s1.add(cottage, roof);
+
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 8, 14, Math.PI), stoneMat(0xcbd5e1));
+        arch.position.set(-0.34, 0.28, 0.06);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pbrMat(0x34d399, { emissive: 0x10b981, emissiveIntensity: 0.85 }));
+        gem.position.set(-0.34, 0.72, 0.06);
+        s2.add(arch, gem);
+
+        const tree = createStylizedTree('blossom', 0.85, mulberry32(41 + Number(isl.num || 1)));
+        tree.position.set(0.42, 0, -0.04);
+        const crown = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 18), goldMat());
+        crown.rotation.x = Math.PI / 2;
+        crown.position.set(0, 0.96, 0);
+        s3.add(tree, crown);
+      } else if (dId === 'scorpio_tide') {
+        const base = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.14, 0.54, 2, 0.03), stoneMat(0xe0f2fe));
+        base.position.y = 0.07;
+        [-0.22, 0.22].forEach((px) => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.5, 8), stoneMat(0xf1f5f9));
+          p.position.set(px, 0.36, 0.12);
+          s1.add(p);
+        });
+        const roof = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.12, 0.5, 2, 0.03), pbrMat(0x0ea5e9, { emissive: 0x0284c7, emissiveIntensity: 0.45 }));
+        roof.position.y = 0.66;
+        s1.add(base, roof);
+
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.62, 10), stoneMat(0xe0f2fe));
+        tower.position.set(0.34, 0.31, -0.04);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.28, 10), glowMat);
+        cap.position.set(0.34, 0.76, -0.04);
+        s2.add(tower, cap);
+
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), pbrMat(0x67e8f9, { emissive: 0x06b6d4, emissiveIntensity: 0.95 }));
+        pearl.position.set(0, 1.08, 0);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 8, 20), goldMat());
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, 1.08, 0);
+        animatedProps.push({ type: 'bob', mesh: pearl, baseY: 1.08 });
+        s3.add(pearl, ring);
+      } else {
+        const b1 = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.38, 0.52, 2, 0.05), astralDarkStone);
+        b1.position.y = 0.19;
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), glowMat);
+        dome.position.y = 0.38;
+        s1.add(b1, dome);
+
+        const wing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.56, 8), stuccoMat(0xe9d5ff));
+        wing.position.set(-0.34, 0.28, 0);
+        const wGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pbrMat(0xe879f9, { emissive: 0xc026d3, emissiveIntensity: 0.9 }));
+        wGem.position.set(-0.34, 0.74, 0);
+        s2.add(wing, wGem);
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.68, 8), astralDarkStone);
+        spire.position.set(0.24, 0.56, -0.04);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 18), goldMat());
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(0, 1.08, 0);
+        animatedProps.push({ type: 'spin_y', mesh: halo, speed: 1.5 });
+        s3.add(spire, halo);
+      }
+
+      [s1, s2, s3].forEach((st) => {
+        st.visible = false;
+        st.traverse((c) => {
+          if (c.isMesh) c.castShadow = true;
+        });
+        root.add(st);
+      });
+      return { root, stages: [s1, s2, s3] };
     }
 
     mapIslands.forEach((isl, idx) => {
@@ -1939,40 +2169,133 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
 
       const scale = isl.islandScale || 1.0;
       const district = isl.districtId ? districtById.get(isl.districtId) : null;
+      const biome = getAstralBiome(isl, idx);
       const colAccent = district ? district.glowHex : new THREE.Color(isl.accentColor || '#a855f7').getHex();
+      const surfaceY = getTileSurfaceY(isl);
 
-      // Floating dark-amethyst crystal rock platform
-      const topH = isl.elevation + 0.18;
-      const deckMesh = new THREE.Mesh(createBeveledHexGeometry(HEX_R * 0.88 * scale, 0.3, 0.07, 0.16), astralDeckBase);
-      deckMesh.position.y = isl.elevation - 0.1;
+      const biomePalette = {
+        go: { deck: 0xfef3c7, rock: 0xd97706, rim: 0xfacc15, tex: texLib.getCobble() },
+        aries_fire: { deck: 0x9a3412, rock: 0x451a03, rim: 0xf97316, tex: texLib.getStone() },
+        taurus_jade: { deck: 0x22c55e, rock: 0x6b4423, rim: 0x4ade80, tex: texLib.getTurf() },
+        scorpio_tide: { deck: 0x0284c7, rock: 0x1e3a5f, rim: 0x38bdf8, tex: texLib.getStone() },
+        aurora_crown: { deck: 0x6d28d9, rock: 0x2e1065, rim: 0xc084fc, tex: texLib.getCobble() }
+      };
+      const pal = biomePalette[biome] || biomePalette.aurora_crown;
+
+      // Floating diamond-square deck top at y = elev - 0.12 => top surface = elev + 0.26
+      const deckMesh = new THREE.Mesh(
+        createBeveledDiamondSquareGeo(1.46 * scale, 0.32, 0.06, 0.22),
+        pbrMat(pal.deck, { map: pal.tex, roughness: biome === 'go' ? 0.5 : 0.72 })
+      );
+      deckMesh.position.y = isl.elevation - 0.12;
       deckMesh.receiveShadow = true;
       deckMesh.castShadow = true;
 
-      const bodyMesh = new THREE.Mesh(createBeveledHexGeometry(HEX_R * 0.84 * scale, topH * 0.65, 0.06, 0.14), astralUnderRock);
-      bodyMesh.position.y = (isl.elevation - 0.2) * 0.5;
-      bodyMesh.castShadow = true;
-      bodyMesh.receiveShadow = true;
+      // Faceted tapered floating rock stalactite underneath
+      const rockStalactite = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.62 * scale, 0.42 * scale, 1.35 + isl.elevation * 0.45, 6),
+        stoneMat(pal.rock, { roughness: 0.9 })
+      );
+      rockStalactite.rotation.y = Math.PI / 4 + idx * 0.4;
+      rockStalactite.position.y = isl.elevation - 0.85;
+      rockStalactite.castShadow = true;
+      rockStalactite.receiveShadow = true;
 
-      // Glowing District / Special Light Frame Ring around top rim
-      const frameGeo = new THREE.RingGeometry(HEX_R * 0.74 * scale, HEX_R * 0.87 * scale, 6);
-      const frameMat = new THREE.MeshBasicMaterial({
-        color: colAccent,
+      // Smaller suspended rock chunk underneath for carved floating-isle silhouette
+      const subChunk = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.45 * scale, 0),
+        stoneMat(pal.rock, { roughness: 0.92 })
+      );
+      subChunk.position.set(0.35 * scale, isl.elevation - 1.55, 0.22 * scale);
+      subChunk.rotation.set(idx * 0.7, idx * 1.1, 0.4);
+
+      // Glowing chamfered diamond rim highlight
+      const rimGeo = new THREE.RingGeometry(1.76 * scale, 1.98 * scale, 4);
+      const rimMat = new THREE.MeshBasicMaterial({
+        color: biome === 'go' ? 0xfacc15 : (district ? district.glowHex : colAccent),
         transparent: true,
-        opacity: district ? 0.88 : 0.55,
+        opacity: biome === 'go' ? 0.92 : (district ? 0.82 : 0.62),
         side: THREE.DoubleSide
       });
-      const frameMesh = new THREE.Mesh(frameGeo, frameMat);
-      frameMesh.rotation.x = -Math.PI / 2;
-      frameMesh.rotation.z = Math.PI / 6;
-      frameMesh.position.y = isl.elevation + 0.212;
-      frameMesh.userData.nonInteractive = true;
+      const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+      rimMesh.rotation.x = -Math.PI / 2;
+      rimMesh.position.y = surfaceY + 0.004;
+      rimMesh.userData.nonInteractive = true;
 
-      group.add(bodyMesh, deckMesh, frameMesh);
+      group.add(rockStalactite, subChunk, deckMesh, rimMesh);
+
+      // Biome-specific visual dressings seated cleanly off the player walkway
+      if (biome === 'go') {
+        const compass = new THREE.Mesh(
+          new THREE.CircleGeometry(1.16 * scale, 28),
+          new THREE.MeshBasicMaterial({ map: starCompassTex, transparent: true, opacity: 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+        );
+        compass.rotation.x = -Math.PI / 2;
+        compass.position.set(0, surfaceY + 0.008, 0.08);
+        compass.userData.nonInteractive = true;
+        group.add(compass);
+      } else if (biome === 'aries_fire') {
+        const lavaCrack = new THREE.Mesh(new THREE.BoxGeometry(1.1 * scale, 0.03, 0.14), matLavaGlow);
+        lavaCrack.position.set(-0.3 * scale, surfaceY + 0.005, 0.18 * scale);
+        lavaCrack.rotation.y = 0.65;
+        lavaCrack.userData.nonInteractive = true;
+        const drip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.95, 0.08), matLavaGlow);
+        drip.position.set(-0.98 * scale, isl.elevation - 0.35, 0.72 * scale);
+        drip.userData.nonInteractive = true;
+        const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.26, 8), astralDarkStone);
+        brazier.position.set(0.92 * scale, surfaceY + 0.13, -0.58 * scale);
+        const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), pbrMat(0xfde047, { emissive: 0xff5400, emissiveIntensity: 0.95 }));
+        flame.position.set(0.92 * scale, surfaceY + 0.34, -0.58 * scale);
+        group.add(lavaCrack, drip, brazier, flame);
+      } else if (biome === 'taurus_jade') {
+        const tree = createStylizedTree(idx % 2 === 0 ? 'broadleaf' : 'blossom', 0.68, mulberry32(700 + idx));
+        tree.position.set(-0.96 * scale, surfaceY, -0.55 * scale);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pbrMat(0x34d399, { emissive: 0x10b981, emissiveIntensity: 0.72 }));
+        gem.scale.set(0.8, 1.4, 0.8);
+        gem.position.set(0.98 * scale, surfaceY + 0.18, -0.45 * scale);
+        group.add(tree, gem);
+      } else if (biome === 'scorpio_tide') {
+        const pool = new THREE.Mesh(
+          new THREE.CircleGeometry(0.92 * scale, 18),
+          pbrMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.38, roughness: 0.15, transparent: true, opacity: 0.78 })
+        );
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(0, surfaceY + 0.006, 0.04);
+        pool.userData.nonInteractive = true;
+        const fallMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.68, side: THREE.DoubleSide });
+        const waterfall = new THREE.Mesh(new THREE.PlaneGeometry(0.46 * scale, 1.15), fallMat);
+        waterfall.position.set(-0.96 * scale, isl.elevation - 0.36, 0.78 * scale);
+        waterfall.rotation.y = -Math.PI / 4;
+        waterfall.userData.nonInteractive = true;
+        const ice = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), pbrMat(0x67e8f9, { emissive: 0x0ea5e9, emissiveIntensity: 0.78 }));
+        ice.scale.set(0.85, 1.45, 0.85);
+        ice.position.set(0.96 * scale, surfaceY + 0.22, -0.52 * scale);
+        group.add(pool, waterfall, ice);
+      } else {
+        const curtain = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.5 * scale, 0.75),
+          new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x34d399 : 0xe879f9, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+        );
+        curtain.position.set(0, surfaceY + 0.95, -0.95 * scale);
+        curtain.userData.excludeFromRoofBox = true;
+        curtain.userData.nonInteractive = true;
+        group.add(curtain);
+        if (idx === 29) {
+          const saturn = new THREE.Group();
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), pbrMat(0xfde047, { emissive: 0xc084fc, emissiveIntensity: 0.45 }));
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 8, 20), pbrMat(0xa5f3fc, { emissive: 0x38bdf8, emissiveIntensity: 0.6 }));
+          ring.rotation.x = Math.PI * 0.42;
+          saturn.add(ball, ring);
+          saturn.position.set(1.0 * scale, surfaceY + 1.15, -0.75 * scale);
+          animatedProps.push({ type: 'bob', mesh: saturn, baseY: surfaceY + 1.15 });
+          group.add(saturn);
+        }
+      }
 
       if (!isl.isSpecial && district) {
         const emblemTex = getDistrictFloorEmblemTex(district);
         if (emblemTex) {
-          const emGeo = new THREE.CircleGeometry(HEX_R * 0.54 * scale, 24);
+          const emGeo = new THREE.CircleGeometry(0.92 * scale, 24);
           const emMat = new THREE.MeshBasicMaterial({
             map: emblemTex,
             transparent: true,
@@ -1983,38 +2306,34 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
           });
           const emMesh = new THREE.Mesh(emGeo, emMat);
           emMesh.rotation.x = -Math.PI / 2;
-          emMesh.position.y = isl.elevation + 0.22;
+          emMesh.position.set(0, surfaceY + 0.01, 0.14);
           emMesh.userData.nonInteractive = true;
           group.add(emMesh);
         }
       }
 
-      // Decorative tiny glowing corner rune crystals
-      for (let k = 0; k < 2; k++) {
-        const ang = idx * 1.3 + k * Math.PI;
-        const rDot = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.11, 0),
-          pbrMat(colAccent, { emissive: colAccent, emissiveIntensity: 0.85 })
-        );
-        rDot.position.set(Math.cos(ang) * 1.25 * scale, isl.elevation + 0.28, Math.sin(ang) * 1.25 * scale);
-        rDot.userData.nonInteractive = true;
-        group.add(rDot);
-      }
-
-      const lm = buildAstralLandmark(isl, district);
-      const lmScale = isl.isSpecial ? 1.12 * scale : 0.96 * scale;
-      lm.position.set(0, isl.elevation + 0.2, -0.26 * scale);
-      lm.scale.setScalar(lmScale);
-      if (!isl.isSpecial && isl.tileType === 'property') {
-        lm.visible = false;
+      let lm;
+      const lmScale = isl.isSpecial ? 0.92 * scale : 0.92 * scale;
+      if (isl.isSpecial) {
+        lm = buildAstralSpecialLandmark(isl, district);
+        lm.position.set(0, surfaceY, -0.62 * scale);
+        lm.scale.setScalar(lmScale);
+        group.add(lm);
+      } else {
+        const houseBuild = buildAstralHouseStages(isl, district);
+        lm = houseBuild.root;
+        lm.position.set(0, surfaceY, -0.62 * scale);
+        lm.scale.setScalar(lmScale);
+        group.add(lm);
         propertyLandmarks.set(isl.id, {
           mesh: lm,
-          baseY: isl.elevation + 0.2,
+          stages: houseBuild.stages,
+          baseY: surfaceY,
           targetScale: lmScale,
+          level: 0,
           built: false
         });
       }
-      group.add(lm);
 
       tagIslandGroup(group, isl.id);
       worldGroup.add(group);
@@ -2035,12 +2354,12 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
         }
       });
       landmarkSpots.set(isl.id, {
-        roofWorld: new THREE.Vector3(pos.x, Math.max(isl.elevation + 0.8, lmBox.max.y), pos.z + lm.position.z),
-        plazaY: isl.elevation + 0.2
+        roofWorld: new THREE.Vector3(pos.x, Math.max(surfaceY + 0.6, lmBox.max.y), pos.z + lm.position.z),
+        plazaY: surfaceY
       });
     });
 
-    // 32 Sequential Luminous Rune Stone Bridges
+    // 32 Sequential Curved Biome Stone Arch Bridges
     for (let i = 0; i < mapIslands.length; i++) {
       const a = mapIslands[i];
       const b = mapIslands[(i + 1) % mapIslands.length];
@@ -2049,9 +2368,9 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
 
       const pa = getIslandWorldPos(a, 0.14);
       const pb = getIslandWorldPos(b, 0.14);
-      const dir = new THREE.Vector3().subVectors(pb, pa).normalize();
-      const edgeA = pa.clone().addScaledVector(dir, HEX_R * 0.72 * (a.islandScale || 1.0));
-      const edgeB = pb.clone().addScaledVector(dir, -HEX_R * 0.72 * (b.islandScale || 1.0));
+      const dirH = new THREE.Vector3(pb.x - pa.x, 0, pb.z - pa.z).normalize();
+      const edgeA = pa.clone().addScaledVector(dirH, 1.34 * (a.islandScale || 1.0));
+      const edgeB = pb.clone().addScaledVector(dirH, -1.34 * (b.islandScale || 1.0));
       const mid = edgeA.clone().add(edgeB).multiplyScalar(0.5);
       const bridgeLen = Math.max(0.55, edgeA.distanceTo(edgeB));
 
@@ -2059,30 +2378,42 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       bridge.position.copy(mid);
       bridge.lookAt(edgeB);
 
-      const plank = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.14, bridgeLen, 2, 0.03), astralBridgeStone);
-      plank.castShadow = true;
-      plank.receiveShadow = true;
-      bridge.add(plank);
+      const segs = 5;
+      const segLen = bridgeLen / segs;
+      for (let s = 0; s < segs; s++) {
+        const u = (s + 0.5) / segs;
+        const archY = Math.sin(u * Math.PI) * 0.16;
+        const zPos = -bridgeLen / 2 + u * bridgeLen;
+        const plank = new THREE.Mesh(
+          new RoundedBoxGeometry(0.76, 0.12, segLen + 0.04, 2, 0.025),
+          astralBridgeStone
+        );
+        plank.position.set(0, archY, zPos);
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        bridge.add(plank);
 
-      const runeStrip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 0.03, Math.max(0.3, bridgeLen - 0.2)),
-        pbrMat(0xa5f3fc, { emissive: 0x38bdf8, emissiveIntensity: 0.75 })
-      );
-      runeStrip.position.y = 0.08;
-      bridge.add(runeStrip);
-
+        [-0.35, 0.35].forEach((rx) => {
+          const wall = new THREE.Mesh(
+            new RoundedBoxGeometry(0.08, 0.16, segLen + 0.02, 1, 0.015),
+            stoneMat(0x94a3b8)
+          );
+          wall.position.set(rx, archY + 0.1, zPos);
+          bridge.add(wall);
+        });
+      }
       worldGroup.add(bridge);
     }
 
-    // Floating Astral Resonance Crystals hovering in center sky
+    // Subtle floating Astral Resonance Crystals in center sky
     for (let i = 0; i < 10; i++) {
       const ang = (i / 10) * Math.PI * 2;
-      const rad = 6 + (i % 3) * 3.8;
+      const rad = 6.5 + (i % 3) * 3.8;
       const crystal = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.26 + (i % 2) * 0.12, 0),
+        new THREE.OctahedronGeometry(0.24 + (i % 2) * 0.1, 0),
         pbrMat(i % 2 === 0 ? 0xc084fc : 0x38bdf8, { emissive: i % 2 === 0 ? 0xa855f7 : 0x0ea5e9, emissiveIntensity: 0.85 })
       );
-      crystal.position.set(Math.cos(ang) * rad, 2.2 + (i % 4) * 0.85, Math.sin(ang) * rad);
+      crystal.position.set(Math.cos(ang) * rad, 2.0 + (i % 4) * 0.75, Math.sin(ang) * rad);
       worldGroup.add(crystal);
       animatedProps.push({ type: 'spin_bob', mesh: crystal, baseY: crystal.position.y });
     }
@@ -2337,23 +2668,26 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
 
     const isMine = ownerMeta ? ownerMeta.isMine !== false : true;
     const scale = isl.islandScale || 1.0;
+    const surfaceY = getTileSurfaceY(isl);
 
-    // 1. Low-clutter hex territory perimeter halo matching island top hex rotation
+    // 1. Low-clutter territory perimeter halo matching island top silhouette
     const haloGrp = new THREE.Group();
-    haloGrp.position.set(0, isl.elevation + 0.218, 0);
+    haloGrp.position.set(0, surfaceY + 0.015, 0);
     const disposables = [];
 
-    const outerGeo = new THREE.RingGeometry(HEX_R * 0.89 * scale, HEX_R * 1.01 * scale, 6);
+    const outerGeo = isAstral
+      ? new THREE.RingGeometry(1.88 * scale, 2.08 * scale, 4)
+      : new THREE.RingGeometry(HEX_R * 0.89 * scale, HEX_R * 1.01 * scale, 6);
     const outerMat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: isMine ? 0.62 : 0.72,
+      opacity: isMine ? 0.68 : 0.78,
       side: THREE.DoubleSide,
       depthWrite: false
     });
     const outerRing = new THREE.Mesh(outerGeo, outerMat);
     outerRing.rotation.x = -Math.PI / 2;
-    outerRing.rotation.z = Math.PI / 6;
+    outerRing.rotation.z = isAstral ? 0 : Math.PI / 6;
     outerRing.userData.nonInteractive = true;
     haloGrp.add(outerRing);
     disposables.push(outerGeo, outerMat);
@@ -2361,7 +2695,9 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     // Opponent territories add a thin dark double-rim silhouette for quick visual contrast
     let innerMat = null;
     if (!isMine) {
-      const innerGeo = new THREE.RingGeometry(HEX_R * 0.82 * scale, HEX_R * 0.865 * scale, 6);
+      const innerGeo = isAstral
+        ? new THREE.RingGeometry(1.74 * scale, 1.84 * scale, 4)
+        : new THREE.RingGeometry(HEX_R * 0.82 * scale, HEX_R * 0.865 * scale, 6);
       innerMat = new THREE.MeshBasicMaterial({
         color: 0x0f172a,
         transparent: true,
@@ -2371,7 +2707,7 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       });
       const innerRing = new THREE.Mesh(innerGeo, innerMat);
       innerRing.rotation.x = -Math.PI / 2;
-      innerRing.rotation.z = Math.PI / 6;
+      innerRing.rotation.z = isAstral ? 0 : Math.PI / 6;
       innerRing.position.y = 0.002;
       innerRing.userData.nonInteractive = true;
       haloGrp.add(innerRing);
@@ -2389,9 +2725,9 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       disposables
     });
 
-    // 2. Stylized crisp owner pennant flag
+    // 2. Stylized crisp owner pennant flag (seated cleanly on back corner away from front players)
     const flagGrp = new THREE.Group();
-    flagGrp.position.set(-1.18 * scale, isl.elevation + 0.18, 0.88 * scale);
+    flagGrp.position.set(isAstral ? -0.98 * scale : -1.18 * scale, surfaceY, isAstral ? -0.15 * scale : 0.88 * scale);
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.11, 10), stoneMat(0xe2e8f0));
     plinth.position.y = 0.055;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 1.42, 8), goldMat());
@@ -2433,7 +2769,7 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
 
     const scale = isl.islandScale || 1.0;
     const fxGrp = new THREE.Group();
-    fxGrp.position.set(0, isl.elevation + 0.28, 0);
+    fxGrp.position.set(0, getTileSurfaceY(isl) + 0.035, 0);
     const disposables = [];
 
     const ringColor =
@@ -2449,7 +2785,9 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
           ? 0x1e3a8a
           : 0xffffff;
 
-    const outerGeo = new THREE.RingGeometry(HEX_R * 0.72 * scale, HEX_R * 0.84 * scale, 6);
+    const outerGeo = isAstral
+      ? new THREE.RingGeometry(1.52 * scale, 1.76 * scale, 4)
+      : new THREE.RingGeometry(HEX_R * 0.72 * scale, HEX_R * 0.84 * scale, 6);
     const outerMat = new THREE.MeshBasicMaterial({
       color: ringColor,
       transparent: true,
@@ -2459,14 +2797,14 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     });
     const outerMesh = new THREE.Mesh(outerGeo, outerMat);
     outerMesh.rotation.x = -Math.PI / 2;
-    outerMesh.rotation.z = Math.PI / 6;
+    outerMesh.rotation.z = isAstral ? 0 : Math.PI / 6;
     outerMesh.userData.nonInteractive = true;
     fxGrp.add(outerMesh);
     disposables.push(outerGeo, outerMat);
 
     let spinMesh = null;
     if (effectType === 'starlight' || effectType === 'storm') {
-      const innerGeo = new THREE.TorusGeometry(HEX_R * 0.56 * scale, 0.042, 8, 6);
+      const innerGeo = new THREE.TorusGeometry(HEX_R * 0.52 * scale, 0.042, 8, isAstral ? 4 : 6);
       const innerMat = new THREE.MeshBasicMaterial({
         color: innerColor,
         transparent: true,
@@ -2526,14 +2864,17 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     district.islandIds.forEach((islId) => {
       const isl = islandById.get(islId);
       if (!isl) return;
-      const wp = getIslandWorldPos(isl, 0.26);
+      const wp = getIslandWorldPos(isl, 0);
+      wp.y = getTileSurfaceY(isl) + 0.025;
       pts.push(wp);
       const scale = isl.islandScale || 1.0;
-      const rg = new THREE.RingGeometry(HEX_R * 0.94 * scale, HEX_R * 1.12 * scale, 6);
+      const rg = isAstral
+        ? new THREE.RingGeometry(1.86 * scale, 2.12 * scale, 4)
+        : new THREE.RingGeometry(HEX_R * 0.94 * scale, HEX_R * 1.12 * scale, 6);
       const rm = new THREE.Mesh(rg, ringMat);
       rm.position.copy(wp);
       rm.rotation.x = -Math.PI / 2;
-      rm.rotation.z = Math.PI / 6;
+      rm.rotation.z = isAstral ? 0 : Math.PI / 6;
       rm.userData.nonInteractive = true;
       grp.add(rm);
       disposables.push(rg);
@@ -2613,9 +2954,10 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     const isl = islandById.get(islandId);
     if (!isl) return;
 
-    const pos = getIslandWorldPos(isl, 0.26);
+    const pos = getIslandWorldPos(isl, 0);
+    pos.y = getTileSurfaceY(isl) + 0.02;
     const { group: g, disposables } = createPawRoadblockGroup(colorHex, { isPreview: false });
-    g.position.set(pos.x, pos.y, pos.z + 0.56);
+    g.position.set(pos.x, pos.y, pos.z + 0.42);
     worldGroup.add(g);
     tileRoadblockMeshes.set(islandId, { group: g, baseY: pos.y, disposables });
   }
@@ -2629,47 +2971,85 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     if (!islandId) return;
     const isl = islandById.get(islandId);
     if (!isl) return;
-    const pos = getIslandWorldPos(isl, 0.48);
+    const pos = getIslandWorldPos(isl, 0);
+    pos.y = getTileSurfaceY(isl) + 0.16;
     const { group: g, disposables } = createPawRoadblockGroup(colorHex, { isPreview: true });
-    g.position.set(pos.x, pos.y, pos.z + 0.25);
+    g.position.set(pos.x, pos.y, pos.z + 0.24);
     g.userData.nonInteractive = true;
     worldGroup.add(g);
     previewRoadblockEntry = { group: g, baseY: pos.y, disposables };
   }
 
-  function setPropertyLandmarkBuilt(islandId, built = true) {
+  function setPropertyHouseLevel(islandId, level = 0) {
     const entry = propertyLandmarks.get(islandId);
     if (!entry) return;
-    entry.built = !!built;
-    entry.mesh.visible = !!built;
+    const lv = Math.max(0, Math.min(3, Math.round(Number(level) || 0)));
+    entry.level = lv;
+    entry.built = lv > 0;
+    entry.mesh.visible = lv > 0;
     entry.mesh.position.y = entry.baseY;
     entry.mesh.scale.setScalar(entry.targetScale);
+    if (Array.isArray(entry.stages)) {
+      entry.stages.forEach((st, idx) => {
+        st.visible = idx < lv;
+        st.position.y = 0;
+        st.scale.setScalar(1);
+      });
+    }
   }
 
-  function animateBuildPropertyLandmark(islandId, onComplete = null) {
+  function animateBuildPropertyHouse(islandId, level = 1, onComplete = null) {
     const entry = propertyLandmarks.get(islandId);
     if (!entry) {
       if (onComplete) onComplete();
       return;
     }
+    const targetLv = Math.max(1, Math.min(3, Math.round(Number(level) || 1)));
     const isl = islandById.get(islandId);
+    entry.level = targetLv;
     entry.built = true;
     entry.mesh.visible = true;
-    entry.mesh.position.y = entry.baseY - 1.9;
-    entry.mesh.scale.setScalar(entry.targetScale * 0.16);
+    entry.mesh.position.y = entry.baseY;
+    entry.mesh.scale.setScalar(entry.targetScale);
+
+    let stageMesh = null;
+    if (Array.isArray(entry.stages) && entry.stages[targetLv - 1]) {
+      entry.stages.forEach((st, idx) => {
+        st.visible = idx < targetLv;
+        st.position.y = 0;
+        st.scale.setScalar(1);
+      });
+      stageMesh = entry.stages[targetLv - 1];
+      stageMesh.position.y = -1.5;
+      stageMesh.scale.setScalar(0.18);
+    } else {
+      entry.mesh.position.y = entry.baseY - 1.5;
+      entry.mesh.scale.setScalar(entry.targetScale * 0.18);
+    }
     if (isl) {
-      spawnBurst(getIslandWorldPos(isl, 0.5), [0xfde047, 0x38bdf8, 0xffffff], 28);
+      const bPos = getIslandWorldPos(isl, 0);
+      bPos.y = getTileSurfaceY(isl) + 0.35;
+      spawnBurst(bPos, [0xfde047, 0x38bdf8, 0xffffff], 28);
     }
     activeLandmarkBuilds.push({
       entry,
+      stageMesh,
       isl,
       t: 0,
-      duration: 1.15,
+      duration: 1.05,
       onComplete
     });
   }
 
-  function setHighlightTiles(islandIds = []) {
+  function setPropertyLandmarkBuilt(islandId, built = true) {
+    setPropertyHouseLevel(islandId, built ? 1 : 0);
+  }
+
+  function animateBuildPropertyLandmark(islandId, onComplete = null) {
+    animateBuildPropertyHouse(islandId, 1, onComplete);
+  }
+
+  function setHighlightTiles(islandIds = [], highlightColor = 0xf472b6) {
     for (const entry of highlightBeacons.values()) {
       worldGroup.remove(entry.mesh);
       entry.geo.dispose();
@@ -2679,13 +3059,16 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     (islandIds || []).forEach((id) => {
       const isl = islandById.get(id);
       if (!isl) return;
-      const wp = getIslandWorldPos(isl, 0.29);
+      const wp = getIslandWorldPos(isl, 0);
+      wp.y = getTileSurfaceY(isl) + 0.03;
       const scale = isl.islandScale || 1.0;
-      const geo = new THREE.RingGeometry(HEX_R * 0.65 * scale, HEX_R * 0.92 * scale, 18);
+      const geo = isAstral
+        ? new THREE.RingGeometry(1.56 * scale, 1.92 * scale, 4)
+        : new THREE.RingGeometry(HEX_R * 0.65 * scale, HEX_R * 0.92 * scale, 18);
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xf472b6,
+        color: highlightColor,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
         side: THREE.DoubleSide,
         depthWrite: false
       });
@@ -3016,12 +3399,26 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
       const u = ab.t - 1;
       const overshoot = 1 + 2.2 * u * u * u + 1.2 * u * u;
       const easeY = 1 - Math.pow(1 - ab.t, 3);
-      ab.entry.mesh.position.y = (ab.entry.baseY - 1.9) + 1.9 * easeY;
-      ab.entry.mesh.scale.setScalar(ab.entry.targetScale * Math.max(0.16, Math.min(1.14, overshoot)));
+      if (ab.stageMesh) {
+        ab.stageMesh.position.y = -1.5 + 1.5 * easeY;
+        ab.stageMesh.scale.setScalar(Math.max(0.18, Math.min(1.12, overshoot)));
+      } else {
+        ab.entry.mesh.position.y = (ab.entry.baseY - 1.5) + 1.5 * easeY;
+        ab.entry.mesh.scale.setScalar(ab.entry.targetScale * Math.max(0.18, Math.min(1.12, overshoot)));
+      }
       if (ab.t >= 1) {
-        ab.entry.mesh.position.y = ab.entry.baseY;
-        ab.entry.mesh.scale.setScalar(ab.entry.targetScale);
-        if (ab.isl) spawnShockwave(getIslandWorldPos(ab.isl, 0.28), 0xfde047);
+        if (ab.stageMesh) {
+          ab.stageMesh.position.y = 0;
+          ab.stageMesh.scale.setScalar(1);
+        } else {
+          ab.entry.mesh.position.y = ab.entry.baseY;
+          ab.entry.mesh.scale.setScalar(ab.entry.targetScale);
+        }
+        if (ab.isl) {
+          const swPos = getIslandWorldPos(ab.isl, 0);
+          swPos.y = getTileSurfaceY(ab.isl) + 0.05;
+          spawnShockwave(swPos, 0xfde047);
+        }
         activeLandmarkBuilds.splice(i, 1);
         if (ab.onComplete) ab.onComplete();
       }
@@ -3078,8 +3475,11 @@ export function createWorld(scene, env, renderer, { mapId = 'classic', onLoaded 
     setDistrictResonance,
     setTileRoadblock,
     setPreviewRoadblock,
+    setPropertyHouseLevel,
+    animateBuildPropertyHouse,
     setPropertyLandmarkBuilt,
     animateBuildPropertyLandmark,
+    getTileSurfaceY,
     setHighlightTiles,
     spawnBurst,
     spawnShockwave,

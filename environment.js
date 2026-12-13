@@ -83,24 +83,24 @@ const PRESETS = {
     exposure: 1.04
   },
   astral: {
-    zenith: new THREE.Color(0x0c0324),
-    horizon: new THREE.Color(0x2e1065),
-    ground: new THREE.Color(0x130833),
-    fog: new THREE.Color(0x1e0e47),
+    zenith: new THREE.Color(0x0a0824),
+    horizon: new THREE.Color(0x1b1444),
+    ground: new THREE.Color(0x0d0928),
+    fog: new THREE.Color(0x150e38),
     waterShallow: new THREE.Color(0x4c1d95),
     waterDeep: new THREE.Color(0x170b3b),
-    sunColor: new THREE.Color(0xe9d5ff),
-    sunIntensity: 1.35,
-    fillColor: new THREE.Color(0x38bdf8),
-    fillIntensity: 0.68,
-    hemiSky: new THREE.Color(0xc084fc),
+    sunColor: new THREE.Color(0xf5f3ff),
+    sunIntensity: 1.45,
+    fillColor: new THREE.Color(0x60a5fa),
+    fillIntensity: 0.72,
+    hemiSky: new THREE.Color(0xc4b5fd),
     hemiGround: new THREE.Color(0x1e1b4b),
-    hemiIntensity: 0.92,
-    envIntensity: 0.48,
+    hemiIntensity: 0.96,
+    envIntensity: 0.52,
     cloudColor: new THREE.Color(0x4c1d95),
-    starIntensity: 1.35,
+    starIntensity: 1.45,
     emissiveFactor: 1.05,
-    exposure: 1.12
+    exposure: 1.14
   }
 };
 
@@ -418,10 +418,47 @@ export function createEnvironment(scene, renderer) {
   const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
   scene.add(fireflies);
 
-  // Astral map dedicated deep-space nebula dust & constellation sky art
+  // Astral map dedicated deep-space Milky Way nebula, constellations & floating cosmic accents
   const astralSkyGroup = new THREE.Group();
   astralSkyGroup.visible = false;
-  const nebulaCount = 160;
+
+  const nebCanvas = document.createElement('canvas');
+  nebCanvas.width = 512;
+  nebCanvas.height = 512;
+  const nCtx = nebCanvas.getContext('2d');
+  nCtx.fillStyle = '#070518';
+  nCtx.fillRect(0, 0, 512, 512);
+  const drawNebulaBlob = (cx, cy, r, c0, c1) => {
+    const grad = nCtx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+    grad.addColorStop(0, c0);
+    grad.addColorStop(0.55, c1);
+    grad.addColorStop(1, 'rgba(7,5,24,0)');
+    nCtx.fillStyle = grad;
+    nCtx.fillRect(0, 0, 512, 512);
+  };
+  drawNebulaBlob(256, 256, 220, 'rgba(99, 102, 241, 0.34)', 'rgba(139, 92, 246, 0.14)');
+  drawNebulaBlob(195, 290, 145, 'rgba(56, 189, 248, 0.28)', 'rgba(30, 58, 138, 0.08)');
+  drawNebulaBlob(320, 215, 155, 'rgba(217, 70, 239, 0.24)', 'rgba(76, 29, 149, 0.08)');
+  for (let i = 0; i < 380; i++) {
+    const sx = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 512;
+    const sy = (Math.sin(i * 78.233) * 28471.135 % 1 + 1) % 1 * 512;
+    const sr = 0.6 + (i % 3) * 0.65;
+    nCtx.fillStyle = i % 5 === 0 ? 'rgba(186,230,253,0.85)' : 'rgba(255,255,255,0.68)';
+    nCtx.beginPath();
+    nCtx.arc(sx, sy, sr, 0, Math.PI * 2);
+    nCtx.fill();
+  }
+  const nebPlaneTex = new THREE.CanvasTexture(nebCanvas);
+  nebPlaneTex.colorSpace = THREE.SRGBColorSpace;
+  const nebFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(180, 180),
+    new THREE.MeshBasicMaterial({ map: nebPlaneTex, transparent: true, opacity: 0.94, depthWrite: false })
+  );
+  nebFloor.rotation.x = -Math.PI / 2;
+  nebFloor.position.y = -13;
+  astralSkyGroup.add(nebFloor);
+
+  const nebulaCount = 190;
   const nebGeo = new THREE.BufferGeometry();
   const nebPos = new Float32Array(nebulaCount * 3);
   const nebCol = new Float32Array(nebulaCount * 3);
@@ -433,9 +470,9 @@ export function createEnvironment(scene, renderer) {
   ];
   for (let i = 0; i < nebulaCount; i++) {
     const theta = (i * 2.39996) % (Math.PI * 2);
-    const rad = 28 + (i % 7) * 8.5;
+    const rad = 26 + (i % 8) * 8.0;
     nebPos[i * 3] = Math.cos(theta) * rad;
-    nebPos[i * 3 + 1] = 10 + (i % 5) * 6.5;
+    nebPos[i * 3 + 1] = 8 + (i % 6) * 5.2;
     nebPos[i * 3 + 2] = Math.sin(theta) * rad;
     const c = nebPalette[i % nebPalette.length];
     nebCol[i * 3] = c.r;
@@ -448,17 +485,18 @@ export function createEnvironment(scene, renderer) {
     size: 0.72,
     vertexColors: true,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.82,
     depthWrite: false,
     blending: THREE.AdditiveBlending
   });
   astralSkyGroup.add(new THREE.Points(nebGeo, nebMat));
 
-  // Constellation sky lines across the northern/eastern/western dome
+  // 4 subtle constellation line clusters around outer sky corners
   const constellationChains = [
-    [[-34, 24, -46], [-24, 29, -42], [-14, 25, -45], [-5, 32, -40], [5, 27, -44]],
-    [[26, 22, -38], [34, 28, -30], [42, 23, -20], [38, 30, -10]],
-    [[-40, 22, 16], [-35, 29, 24], [-25, 25, 34], [-18, 31, 40]]
+    [[-36, 22, -44], [-26, 27, -40], [-16, 23, -43], [-7, 30, -38], [3, 25, -42]],
+    [[26, 21, -36], [35, 27, -28], [42, 22, -18], [37, 29, -8]],
+    [[-40, 21, 16], [-34, 28, 24], [-24, 24, 34], [-17, 30, 39]],
+    [[20, 21, 35], [29, 26, 29], [36, 22, 20], [41, 28, 12]]
   ];
   const linePts = [];
   const starDotPts = [];
@@ -475,7 +513,7 @@ export function createEnvironment(scene, renderer) {
   astralSkyGroup.add(
     new THREE.LineSegments(
       conLineGeo,
-      new THREE.LineBasicMaterial({ color: 0xa5f3fc, transparent: true, opacity: 0.42, depthWrite: false })
+      new THREE.LineBasicMaterial({ color: 0xa5f3fc, transparent: true, opacity: 0.45, depthWrite: false })
     )
   );
   const conStarGeo = new THREE.BufferGeometry();
@@ -486,6 +524,41 @@ export function createEnvironment(scene, renderer) {
       new THREE.PointsMaterial({ color: 0xfef9c3, size: 1.05, transparent: true, opacity: 0.92, depthWrite: false })
     )
   );
+
+  // Perimeter ring of stylized small clouds & floating mini crystal rocks
+  const astralCloudMat = new THREE.MeshStandardMaterial({
+    color: 0xe0e7ff,
+    emissive: 0x312e81,
+    emissiveIntensity: 0.35,
+    roughness: 0.85,
+    transparent: true,
+    opacity: 0.72
+  });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.35;
+    const r = 30.5 + (i % 2) * 3.5;
+    const cg = new THREE.Group();
+    [[0, 0, 0, 0.9], [-0.8, -0.1, 0.1, 0.65], [0.8, -0.08, -0.1, 0.68]].forEach(([px, py, pz, pr]) => {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(pr, 1), astralCloudMat);
+      m.position.set(px, py, pz);
+      m.scale.set(1.25, 0.68, 1.0);
+      cg.add(m);
+    });
+    cg.position.set(Math.cos(a) * r, 2.6 + (i % 3) * 1.4, Math.sin(a) * r);
+    astralSkyGroup.add(cg);
+
+    const rk = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42 + (i % 2) * 0.18, 0),
+      new THREE.MeshStandardMaterial({
+        color: i % 2 === 0 ? 0x67e8f9 : 0xc084fc,
+        emissive: i % 2 === 0 ? 0x06b6d4 : 0x9333ea,
+        emissiveIntensity: 0.65,
+        roughness: 0.25
+      })
+    );
+    rk.position.set(Math.cos(a + 0.22) * (r - 2.2), -0.6 + (i % 3) * 0.9, Math.sin(a + 0.22) * (r - 2.2));
+    astralSkyGroup.add(rk);
+  }
   scene.add(astralSkyGroup);
 
   const hemiLight = new THREE.HemisphereLight(
@@ -558,6 +631,7 @@ export function createEnvironment(scene, renderer) {
     const isAstral = activeMapTheme === 'astral';
     astralSkyGroup.visible = isAstral;
     cloudGroup.visible = !isAstral;
+    waterMesh.visible = !isAstral;
     if (isAstral) {
       applyAstralPalette();
       document.body.dataset.theme = 'night';
