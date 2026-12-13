@@ -238,6 +238,14 @@ function switchActiveMap(nextMapId, { force = false } = {}) {
     applyWorldHour(worldHour);
   }
   document.body.dataset.mapId = safeId;
+  const brandLogoEl = document.getElementById('brand-logo-img');
+  if (brandLogoEl) {
+    const isAstralMap = safeId === 'astral';
+    brandLogoEl.src = isAstralMap
+      ? './assets/brand_logo_astral.png?v=20261213v38'
+      : './assets/brand_logo_title.png';
+    brandLogoEl.alt = isAstralMap ? '星夜群島' : '奇幻浮島';
+  }
   const mapClassicEl = document.getElementById('map-card-classic');
   const mapAstralEl = document.getElementById('map-card-astral');
   if (mapClassicEl) mapClassicEl.classList.toggle('selected', safeId === 'classic');
